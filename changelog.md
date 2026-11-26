@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Add section.toml metadata, empty/no-index sections, template inheritance with
+  provenance, and section warnings/diagnostics without inheriting page-specific fields.
+- Add explicit page routes and alias reservations with typed registry lookups.
+  Redirect generation remains deferred.
+- Validate all page/alias/asset/built-in routes and outputs before rendering,
+  including file/directory and ASCII case-only conflicts with producer diagnostics.
+- Separate template selection from rendering; valid custom names may be inherited
+  and overridden, while included custom selections fail explicitly during planning.
+- Extend directory discovery to preserve real empty sections while excluding
+  incidental parents of nested output/config/input paths from the source model.
+- Add section/route guides, example configurations, and regression coverage.
+
 - Parse optional TOML frontmatter with BOM/CRLF handling, original body locations,
   source-aware failures, validated page metadata, and protected generated fields.
 - Add typed source documents/pages/site models, custom page metadata, root-hosted

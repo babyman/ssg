@@ -126,9 +126,9 @@ export val knownMetadataTypesAreChecked = fn() {
     defer { fs.removeAll(root) }
     val config = site.load(root, {strict: false})
     each([
-        "title = 1", "title = ''", "description = false", "template = []", "template = 'custom'",
+        "title = 1", "title = ''", "description = false", "template = []",
         "order = 'first'", "draft = 'true'", "hidden = 1", "tags = 'one'", "tags = [1]",
-        "tags = ['ok', false]", "aliases = 'old'", "aliases = ['/old/']", "url = '/override/'", "url = 1",
+        "tags = ['ok', false]", "aliases = 'old'", "url = 1",
     ], fn(metadata:str) {
         test.assertThrows(fn() {
             content.resolve(frontmatter.parse("page.md", "+++\n$metadata\n+++\n# Page"), config)
@@ -144,7 +144,7 @@ export val derivedFieldsCannotBeOverridden = fn() {
     val root = temporaryProject()
     defer { fs.removeAll(root) }
     val config = site.load(root)
-    each(["source", "origin", "markdown", "bodyLine", "html", "route", "output", "canonical_url", "metadata"], fn(key:str) {
+    each(["source", "origin", "markdown", "bodyLine", "html", "route", "output", "canonical_url", "metadata", "section", "templateSource"], fn(key:str) {
         val failure = test.assertThrows(fn() {
             content.resolve(frontmatter.parse("page.md", "+++\n$key = 'injected'\n+++\n# Page", "content/page.md"), config)
         }, "ssg.content")

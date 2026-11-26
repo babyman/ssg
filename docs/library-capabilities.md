@@ -59,3 +59,22 @@ for this slice; profiling larger sites remains a later milestone.
 Heading titles still use the existing simple line scan. Rich heading/plain-text
 extraction, source-relative link transformation, section navigation, and full
 URL handling continue to depend on the gaps recorded above.
+
+## Sections and route registry increment — 2026-11-25
+
+Filesystem list/stat operations are sufficient to collect both files and
+empty directories in one application traversal. io.scan now exposes that
+snapshot while io.walk retains its file-list API. Incidental parents of
+excluded output/config/input paths are omitted from sections unless real
+source content justifies them. No new native operations were needed.
+
+Section TOML uses the same verified parser; only template is inheritable.
+Explicit route parsing/normalization remains application-owned and limited
+to root-hosted ASCII directory/.html routes. The complete registry validates
+page, alias, asset, and built-in destinations before rendering. Output path
+comparisons conservatively reject ASCII case-only conflicts across hosts.
+
+Valid custom template names can now be inherited and overridden, but selected
+custom templates still fail planning until milestone 3 adds actual loading
+and rendering. The earlier Mustache missing-partial/recursion gaps still apply.
+See [sections](sections.md) and [routes](routes.md) for current contracts.

@@ -1,0 +1,175 @@
+val test = import("slug.test")
+val fs = import("slug.io.fs")
+val io = import("ssg.io")
+val site = import("ssg.site")
+val routes = import("ssg.routes")
+val registry = import("ssg.registry")
+val std = import("slug.std")
+val {temporaryProject, find} = import("support")
+
+@test
+export val routeShapes = fn() {
+    test.assertEqual(routes.parse("/"), {route: "/", output: "index.html"})
+    test.assertEqual(routes.parse("/guide"), {route: "/guide/", output: "guide/index.html"})
+    test.assertEqual(routes.parse("/guide/"), {route: "/guide/", output: "guide/index.html"})
+    test.assertEqual(routes.parse("/guide/index.html"), {route: "/guide/index.html", output: "guide/index.html"})
+    test.assertEqual(routes.parse("/index.html"), {route: "/index.html", output: "index.html"})
+    test.assertEqual(routes.infer("guide/page.md", false), {route: "/guide/page.html", output: "guide/page.html"})
+}
+
+@test
+export val unsafeRoutesHaveSourceContext = fn() {
+    std.each(["", "relative", "//host/path", "/../escape/", "/a/./b/", "/a//b/", "/a?query", "/a/#fragment", "/%2e%2e/", "/a\\b/", "/a b/", "/é/", "https://host/", "/a.json", "/a\n/"], fn(value:str) {
+        val failure = test.assertThrows(fn() { routes.parse(value, "content/page.md", "aliases") }, "ssg.validation")
+        match failure {
+            {code: code, data: data} => {
+                test.assertEqual(code, "SSG-ROUTE-001")
+                test.assertEqual(data.source, "content/page.md")
+                test.assertEqual(data.property, "aliases")
+            }
+            _ => test.fail("expected source-aware route error")
+        }
+    })
+}
+
+@test
+export val overridesAndAliasReservations = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/site.toml", "[site]\nurl = 'https://example.com'\n[build]\nclean_urls = false")
+    io.write(root + "/content/guide/page.md", "+++\nurl = '/language/start/'\naliases = ['/old', '/previous.html']\n+++\n# Start")
+    val model = site.discover(site.load(root))
+    val page = model.pages[0]
+    test.assertEqual(page.source, "guide/page.md")
+    test.assertEqual(page.route, "/language/start/")
+    test.assertEqual(page.url, "/language/start/")
+    test.assertEqual(page.output, "language/start/index.html")
+    test.assertEqual(page.canonical_url, "https://example.com/language/start/")
+    test.assertEqual(page.aliases, ["/old/", "/previous.html"])
+    val plan = site.plan(model)
+    test.assertEqual(plan.registry.bySource["guide/page.md"], {route: "/language/start/", output: "language/start/index.html"})
+    test.assertEqual(plan.registry.byRoute["/old/"].kind, "alias")
+    test.assertEqual(plan.registry.byRoute["/previous.html"].output, "previous.html")
+    test.assertEqual(fs.stat(root + "/dist"), nil)
+    site.write(plan)
+    val html = io.text(root + "/dist/language/start/index.html")
+    test.assertTrue(find(html, 'href="/language/start/"') != nil)
+    test.assertEqual(fs.stat(root + "/dist/old"), nil, "aliases reserve paths without generating redirects")
+    test.assertEqual(fs.stat(root + "/dist/previous.html"), nil)
+}
+
+@test
+export val overrideCanCreateRootOrHtmlPage = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/content/home.md", "+++\nurl = '/'\n+++\n# Home")
+    io.write(root + "/content/about.md", "+++\nurl = '/company.html'\n+++\n# About")
+    site.build(root)
+    test.assertTrue(fs.stat(root + "/dist/index.html") != nil)
+    test.assertTrue(fs.stat(root + "/dist/company.html") != nil)
+    test.assertEqual(fs.stat(root + "/dist/home"), nil)
+}
+
+@test
+export val routeAndOutputCollisionMatrix = fn() {
+    std.each([
+        ["url = '/same/'", "url = '/same/'"],
+        ["url = '/docs/'", "url = '/docs/index.html'"],
+        ["aliases = ['/old/']", "url = '/old/'"],
+        ["aliases = ['/old/']", "aliases = ['/old/']"],
+        ["aliases = ['/docs/']", "url = '/docs/index.html'"],
+        ["url = '/Guide/'", "url = '/guide/'"],
+        ["url = '/file.html'", "url = '/file.html/child/'"],
+        ["url = '/.ssg-output/'", ""],
+        ["url = '/assets/ssg.css/'", ""],
+    ], fn(pair:list<str>) {
+        val root = temporaryProject()
+        defer { fs.removeAll(root) }
+        io.write(root + "/content/a.md", "+++\n${pair[0]}\n+++\n# A")
+        io.write(root + "/content/b.md", "+++\n${pair[1]}\n+++\n# B")
+        val failure = test.assertThrows(fn() { site.build(root) }, "ssg.validation")
+        match failure {
+            {code: code} => test.assertEqual(code, "SSG-ROUTE-002")
+            _ => test.fail("expected registry collision")
+        }
+        test.assertEqual(fs.stat(root + "/dist"), nil)
+        test.assertEqual(fs.stat(root + "/dist.ssg-stage"), nil)
+    })
+}
+
+@test
+export val selfAndDuplicateAliasesFail = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    std.each(["aliases = ['/a/']", "aliases = ['/old', '/old/']", "url = '/'\naliases = ['/index.html']"], fn(metadata:str) {
+        io.write(root + "/content/a.md", "+++\n$metadata\n+++\n# A")
+        test.assertThrows(fn() { site.plan(site.discover(site.load(root))) }, "ssg.validation")
+    })
+}
+
+@test
+export val pagesAndAliasesCannotCollideWithAssets = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/assets/logo.html", "an asset")
+    std.each(["url = '/assets/logo.html'", "aliases = ['/assets/logo.html']", "url = '/assets/logo.html/child/'"], fn(metadata:str) {
+        io.write(root + "/content/page.md", "+++\n$metadata\n+++\n# Page")
+        val failure = test.assertThrows(fn() { site.build(root) }, "ssg.validation")
+        match failure {
+            {code: code, data: data} => {
+                test.assertEqual(code, "SSG-ROUTE-002")
+                test.assertTrue(find(data.source, "logo.html") != nil)
+                test.assertTrue(find(data.related_source, "page.md") != nil)
+            }
+            _ => test.fail("expected both conflicting sources")
+        }
+    })
+    test.assertThrows(fn() {
+        registry.build([], [{source: "A", output: "assets/Logo.html"}, {source: "B", output: "assets/logo.html"}])
+    }, "ssg.validation")
+}
+
+@test
+export val registryFailuresPrecedeRenderingAndPreserveOutput = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/content/index.md", "# Original")
+    site.build(root)
+    val previous = io.text(root + "/dist/index.html")
+    io.write(root + "/content/a.md", "+++\nurl = '/same/'\n+++\n" + ("> " * 40) + "too deep")
+    io.write(root + "/content/b.md", "+++\nurl = '/same/'\n+++\n# B")
+    val failure = test.assertThrows(fn() { site.build(root) }, "ssg.validation")
+    match failure {
+        {code: code} => test.assertEqual(code, "SSG-ROUTE-002")
+        _ => test.fail("expected collision before Markdown limits")
+    }
+    test.assertEqual(io.text(root + "/dist/index.html"), previous)
+    io.write(root + "/content/a.md", "+++\ntemplate = 'custom'\nurl = '/same/'\n+++\n# A")
+    test.assertThrows(fn() { site.build(root) }, "ssg.validation")
+    fs.remove(root + "/content/b.md")
+    test.assertThrows(fn() { site.build(root) }, "ssg.template")
+    test.assertEqual(io.text(root + "/dist/index.html"), previous)
+}
+
+@test
+export val draftAndHiddenRoutesParticipateCorrectly = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/content/index.md", "# Home")
+    io.write(root + "/content/draft.md", "+++\ndraft = true\naliases = ['/index.html']\n+++\n# Draft")
+    site.build(root)
+    test.assertThrows(fn() { site.build(root, {drafts: true}) }, "ssg.validation")
+    io.write(root + "/content/draft.md", "+++\nhidden = true\naliases = ['/index.html']\n+++\n# Hidden")
+    test.assertThrows(fn() { site.build(root) }, "ssg.validation")
+}
+
+@test
+export val registryRejectsForgedPageOutput = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/content/index.md", "# Home")
+    val page = site.discover(site.load(root)).pages[0]
+    test.assertThrows(fn() { registry.build([page copy {output: "../escape"}], []) }, "ssg.validation")
+    test.assertThrows(fn() { registry.build([page copy {route: "//external/"}], []) }, "ssg.validation")
+    test.assertThrows(fn() { registry.validateOutputs([{path: "../escape"}]) }, "ssg.validation")
+}

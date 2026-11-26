@@ -3,11 +3,14 @@ val paths = import("ssg.paths")
 val configuration = import("ssg.config")
 val frontmatter = import("ssg.frontmatter")
 val diagnostic = import("ssg.diagnostics")
+val sections = import("ssg.sections")
+val templates = import("ssg.templates")
+val routes = import("ssg.routes")
 val {each, contains} = import("slug.std")
 
 export type Page = {
     source:str, origin:str, markdown:str, bodyLine:num, title:str, description:str,
-    template:str, order:num|nil, draft:bool, hidden:bool, tags:list<str>, aliases:list<str>,
+    template:str, templateSource:str, section:str, order:num|nil, draft:bool, hidden:bool, tags:list<str>, aliases:list<str>,
     metadata:map, route:str, url:str, canonical_url:str, output:str,
 }
 
@@ -58,10 +61,10 @@ val stringList = fn(raw:map, key:str, source:str):list<str> {
     result
 }
 
-export val resolve = fn(document:frontmatter.SourceDocument, config:configuration.SiteConfig):Page {
+export val resolve = fn(document:frontmatter.SourceDocument, config:configuration.SiteConfig, inherited:sections.Defaults|nil = nil):Page {
     val raw = document.frontmatter
     val source = document.origin
-    val reserved = ["source", "origin", "markdown", "bodyLine", "html", "route", "output", "canonical_url", "metadata"]
+    val reserved = ["source", "origin", "markdown", "bodyLine", "html", "route", "output", "canonical_url", "metadata", "templateSource", "section"]
     each(reserved, fn(key:str) {
         if (raw[key] != nil) { diagnostic.content(source, key, "reserved for the generator") }
     })
@@ -70,17 +73,17 @@ export val resolve = fn(document:frontmatter.SourceDocument, config:configuratio
     // Resolve the presentation fallback without replacing an explicitly empty value.
     val siteDescription:str = config.site.description
     val description = text(raw, "description", siteDescription, source)
-    val template = text(raw, "template", config.defaultTemplate, source)
-    if (template != "default") { diagnostic.content(source, "template", "custom templates are not supported yet") }
+    val defaults:sections.Defaults = inherited ?? {template: config.defaultTemplate, source: config.source}
+    val template = templates.name(text(raw, "template", defaults.template, source), source)
+    val templateSource = if (raw.template == nil) { defaults.source } else { source }
     val draft = boolean(raw, "draft", source)
     val hidden = boolean(raw, "hidden", source)
     val tags = stringList(raw, "tags", source)
-    val aliases = stringList(raw, "aliases", source)
-    if (len(aliases) != 0) { diagnostic.content(source, "aliases", "aliases are not supported yet") }
-    if (raw.url != nil) {
-        text(raw, "url", "", source)
-        diagnostic.content(source, "url", "explicit route overrides are not supported yet")
-    }
+    var aliases:list<str> = []
+    each(stringList(raw, "aliases", source), fn(alias:str) {
+        val routing = routes.parse(alias, source, "aliases")
+        aliases = aliases :+ routing.route
+    })
     val order = match raw.order {
         nil => nil
         value:num => {
@@ -94,12 +97,14 @@ export val resolve = fn(document:frontmatter.SourceDocument, config:configuratio
     each(strings.sort(keys(raw)), fn(key:str) {
         if (!contains(recognized, key)) { metadata = metadata + {[key]: raw[key]} }
     })
-    val routing = paths.route(document.source, config.cleanUrls)
+    val routing = if (raw.url == nil) { routes.infer(document.source, config.cleanUrls) }
+        else { routes.parse(text(raw, "url", "", source), source) }
     val siteUrl:str = config.site.url
     val canonicalBase = if (paths.ends(siteUrl, "/")) { siteUrl[0:len(siteUrl) - 1] } else { siteUrl }
     {
         source: document.source, origin: source, markdown: document.markdown, bodyLine: document.bodyLine,
-        title: pageTitle, description: description, template: template, order: order,
+        title: pageTitle, description: description, template: template,
+        templateSource: templateSource, section: sections.directory(document.source), order: order,
         draft: draft, hidden: hidden, tags: tags, aliases: aliases, metadata: metadata,
         route: routing.route, url: routing.route,
         canonical_url: if (siteUrl == "") { "" } else { canonicalBase + routing.route },

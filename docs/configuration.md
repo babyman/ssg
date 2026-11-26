@@ -56,7 +56,7 @@ template = "default"
 | build.strict | true | Unknown generator properties fail. With false, they produce warnings. |
 | build.drafts | false | Include draft pages when true; CLI --drafts also enables inclusion. |
 | build.clean_urls | true | Set false for .html routes on non-index pages. |
-| defaults.template | default | Only the built-in default template is currently supported. |
+| defaults.template | default | Validated short name inherited by sections/pages; only default can currently render. |
 
 All known fields are type-checked even in non-strict mode. Arbitrary site
 metadata, including nested tables, is preserved in config.site and passed
@@ -115,7 +115,8 @@ CLI --drafts enables build.drafts. Library callers may override drafts with
 true or false; an invalid build.drafts type remains an error even when overridden.
 Typed configuration is exported as ssg.config.SiteConfig. Typed SourceDocument,
 Page, and SiteModel contracts are described in [content](content.md).
-Section contracts remain future work.
+Section, route, and registry contracts are described in [sections](sections.md)
+and [routes](routes.md).
 
 ## Diagnostics and unavailable features
 
@@ -125,10 +126,16 @@ SSG-CONFIG-002, preserve the underlying error as cause, and retain parser
 line/column in data.location when present. General path/symlink and output
 ownership failures can still use ssg.validation.
 
-TOML frontmatter, page metadata, and draft/hidden semantics are supported; see
-[content](content.md). section.toml is not implemented yet. Custom templates,
-nonempty menus, heading IDs, highlighting, raw HTML, search, and sitemaps
-produce errors when requested. Their boolean feature flags may explicitly be false.
+TOML frontmatter, page metadata, draft/hidden semantics, section.toml,
+template inheritance, route overrides, and alias reservations are supported.
+See [content](content.md), [sections](sections.md), and [routes](routes.md).
+
+Template declarations may select valid custom names, but check/build fails
+when an included page resolves to a custom template: file loading/rendering
+and partials are not implemented yet. Overrides can resolve an inherited
+custom name back to default. Nonempty menus, heading IDs, highlighting, raw
+HTML, search, and sitemaps also fail when requested. Their boolean feature
+flags may explicitly be false. Aliases do not generate redirects yet.
 
 The installed TOML parser supports strings, decimal integers, booleans,
 arrays, inline tables, dotted keys, and table headers. Arrays of tables,

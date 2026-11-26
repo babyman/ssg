@@ -136,7 +136,7 @@ export val unavailableFeaturesAreExplicit = fn() {
         "[markdown]\nheading_ids = true",
         "[markdown]\nhighlight = true", "[markdown]\nallow_html = true",
         "[features]\nsearch = true", "[features]\nsitemap = true",
-        "[defaults]\ntemplate = 'custom'", "[menus]\nmain = []",
+        "[menus]\nmain = []",
         "[site]\nbase_path = '/override'", "[site]\nurl = 'https://example.com/prefix/'",
     ], fn(content:str) {
         io.write(root + "/site.toml", content)

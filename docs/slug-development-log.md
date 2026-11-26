@@ -344,3 +344,118 @@ failure exit codes, and preservation of the previous output.
 
 `git diff --check` passed. Section inheritance, route overrides, aliases, and
 complete registry validation before rendering remain the next work.
+
+## 2026-11-25 — Sections, inheritance, and the route registry
+
+Milestone 2 is complete. Added typed Section/Defaults/Route/Registry contracts,
+section.toml parsing, template provenance/inheritance, explicit routes, alias
+reservations, and registry validation before rendering. Existing native APIs
+were sufficient; no runtime or clutch changes were made.
+
+### Template inheritance needed separate selection and rendering checks
+
+**Difficulty:** Rejecting every custom template name during configuration or
+page parsing prevented useful inheritance tests and prevented a page from
+overriding an ancestor's custom template back to the built-in default.
+
+**Resolution:** Validate declaration names, resolve defaults from site through
+root/ancestor/immediate sections and the page, and retain the supplying source.
+After registry validation, fail planning only for included pages whose selected
+template cannot currently render. Valid unused/custom names do not pretend to
+render; check/build reports SSG-TEMPLATE-002 with the supplying file.
+
+**Status:** Application architecture adjustment, not a Slug or Mustache defect.
+All precedence layers and overrides are covered by focused tests. The earlier
+missing-partial and recursion-validation suggestions remain relevant to milestone 3.
+
+### Application pipeline defect: collision checks happened after rendering
+
+**Evidence:** The previous site.plan rendered Markdown before validating output
+collisions. Publication was protected, but a rendering-limit failure could hide
+an actionable duplicate-route error. Aliases also needed namespace reservation
+without having generated file contents.
+
+**Resolution:** Discover asset destinations, build/validate all page/alias/asset/
+built-in reservations, then validate template support and read/render contents.
+The plan exposes the complete registry independently of actual generated files.
+A regression combines a duplicate route with an over-depth Markdown document
+and verifies SSG-ROUTE-002 is reported first and previous output is unchanged.
+
+**Status:** Confirmed application ordering issue from code inspection, now fixed.
+No library defect or destructive publication was involved.
+
+### Section discovery needed directories as well as files
+
+**Difficulty:** The application's file-only walker could not represent genuine
+empty sections. Adding directory records also risked treating newly created
+parents of nested output paths as source sections on the next build.
+
+**Resolution:** io.scan returns files and directories from one traversal;
+io.walk preserves its existing file-list interface. Section discovery skips
+incidental parents of excluded output/config/input paths unless retained
+source files or directories justify them. A regression compares complete
+section models before and after nested-output publication, then confirms real
+source siblings and empty sections still participate.
+
+**Status:** Application discovery issue identified during implementation review
+and fixed before completion. Not a filesystem-library defect.
+
+**Library suggestion:** Consider a pure Slug recursive filesystem traversal
+helper returning both files and directories, with deterministic ordering,
+a caller-supplied pruning policy, and explicit symlink behavior. Installed
+fs.list/stat already provide the required primitives; no native extension is
+needed for this basic contract. Keep SSG's reserved-directory rules outside
+such a reusable helper. This is a proposed capability, not an installed API;
+no upstream implementation or issue has been created.
+
+### Potential application portability defect: case-only output conflicts
+
+**Evidence:** Previous exact-string output comparisons did not account for
+case-insensitive destination filesystems. Different logical routes could
+therefore address the same physical destination on some hosts. No prior
+accidental overwrite was reproduced.
+
+**Resolution:** Conservatively reject ASCII case-only output conflicts, including
+file/directory prefixes, while preserving public route spelling. Tests cover
+page routes and synthetic asset manifests without relying on the test host's
+case sensitivity. Collision diagnostics retain both producing sources.
+
+**Status:** Portability risk found through code inspection and addressed in the
+application. No claim of a Slug string/filesystem defect.
+
+No new Slug syntax, type-checking, or runtime defect was encountered in this
+increment. Existing tests that expected unsupported sections, route metadata,
+or custom-name selection were updated to the new supported stage contracts;
+unsupported rendering and malformed values retain focused failure coverage.
+
+### Verification
+
+All 61 Slug tests passed:
+
+```sh
+"$SLUG_HOME/target/release/slug" tests/all.slug
+```
+
+All standard example checks/builds passed, with two builds per example producing
+identical SHA-256 file snapshots and check leaving output unchanged:
+
+```sh
+"$SLUG_HOME/target/release/slug" src/main.slug check --project examples/minimal
+"$SLUG_HOME/target/release/slug" src/main.slug build --project examples/minimal
+"$SLUG_HOME/target/release/slug" src/main.slug check --project examples/documentation
+"$SLUG_HOME/target/release/slug" src/main.slug build --project examples/documentation
+"$SLUG_HOME/target/release/slug" src/main.slug check --project examples/configured
+"$SLUG_HOME/target/release/slug" src/main.slug build --project examples/configured
+"$SLUG_HOME/target/release/slug" src/main.slug build --project examples/configured --drafts
+```
+
+The configured about page now publishes at /project/about/ and reserves its
+old /about.html and /about-us/ paths without emitting redirects. A normal
+build after the draft build restored the original production snapshot.
+A separate CLI fixture from another working directory exercised all inheritance
+overrides, a nested output directory, warnings/strict errors, section syntax
+locations, unsupported-template provenance, section-file symlink rejection,
+and duplicate-route priority ahead of rendering, preserving previous output.
+
+`git diff --check` passed. Custom template rendering, partial validation,
+hierarchical navigation, explicit menus, and structured data are next.

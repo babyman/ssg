@@ -8,12 +8,15 @@ The generator supports Markdown discovery, safe HTML, built-in Mustache
 presentation and CSS, clean URLs, global assets, and validated output planning.
 Configuration includes site.toml metadata/paths, strict validation, CLI overrides,
 and optional .html routes. TOML frontmatter supplies page metadata, navigation
-ordering, drafts, and hidden pages. See [configuration](docs/configuration.md),
-[content](docs/content.md), and [the configured example](examples/configured/site.toml).
+ordering, drafts, and hidden pages. Sections inherit template selection; explicit
+page routes and aliases are validated in a complete registry before rendering.
+See [configuration](docs/configuration.md), [content](docs/content.md),
+[sections](docs/sections.md), [routes](docs/routes.md), and
+[the configured example](examples/configured/site.toml).
 
-Section configuration, custom templates, source-relative link rewriting, local
-assets, and preview remain later work. Requested unavailable
-features produce explicit errors.
+Custom template rendering, hierarchical navigation, source-relative link rewriting,
+local assets, and preview remain later work. Alias paths are reserved but redirect
+pages are not generated yet. Requested unavailable rendering features fail explicitly.
 
 ## Run
 
@@ -39,11 +42,16 @@ from the working directory. Input paths and output paths use POSIX semantics.
 Use `content/` if present, otherwise the project directory. Only lowercase
 `.md` files become pages. Hidden files/directories are excluded. In project-root
 fallback mode, reserved top-level directories (including docs, src, tests, templates, assets, data and output)
-are also excluded. Filenames used in URLs must contain ASCII letters, digits,
-dots, hyphens or underscores. Symlinks and special files are rejected.
+are also excluded. Inferred and explicit URL paths currently use ASCII letters,
+digits, dots, hyphens, underscores, and slash separators. Symlinks and special
+files are rejected.
 
 `index.md` becomes `dist/index.html`; `about.md` becomes
 `dist/about/index.html`; `guide/index.md` becomes `dist/guide/index.html`.
+An explicit frontmatter url overrides the inferred route. Aliases reserve old
+routes and outputs; collisions with pages, assets, and built-in resources fail
+before rendering. Output validation also rejects ASCII case-only conflicts.
+
 Titles use frontmatter, then the first unindented `# ` heading outside fenced
 code, then the filename. Flat navigation excludes hidden pages and sorts by
 explicit numeric order, title, then source. Drafts are excluded unless --drafts

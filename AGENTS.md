@@ -21,7 +21,9 @@ failures before changing the environment.
   site.slug exposes load/discover/plan/write/build; config.slug validates TOML and
   paths, cli.slug parses options, diagnostics.slug creates source-aware errors.
   frontmatter.slug extracts typed source documents, content.slug resolves page
-  metadata, and navigation.slug orders visible pages.
+  metadata, and navigation.slug orders visible pages. sections.slug resolves
+  section metadata/defaults, routes.slug normalizes page routes, registry.slug
+  validates destinations before rendering, and templates.slug validates selection.
 - Run: "$SLUG_HOME/target/release/slug" src/main.slug build --project examples/minimal
 - Validate: "$SLUG_HOME/target/release/slug" src/main.slug check --project examples/minimal
 - Tests: "$SLUG_HOME/target/release/slug" tests/all.slug
@@ -29,7 +31,9 @@ failures before changing the environment.
   --project defaults to "."; --config/--output are project-relative overrides.
   --strict/--no-strict override build.strict; --drafts enables draft inclusion.
   TOML frontmatter/page metadata are supported; see docs/content.md.
-  Sections, route overrides, and nonempty aliases remain unsupported.
+  Section configuration/template inheritance and route overrides are supported.
+  Aliases reserve routes/outputs; redirect generation is deferred. Only the built-in
+  default template renders; selected custom templates fail during planning.
   Prefer content/ when present, otherwise discover Markdown from the project root.
   Global assets/ is optional; output defaults to dist/ and requires SSG ownership.
 - Scope and known gaps: README.md and docs/library-capabilities.md.

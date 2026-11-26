@@ -43,9 +43,12 @@ export val write = fn(path:str, content:str|bytes):nil {
     nil
 }
 
-// Sorted depth-first discovery. Hidden paths and reserved root directories are excluded.
-export val walk = fn(root:str, excluded:list<str> = []):list<str> {
+export type Tree = {files:list<str>, directories:list<str>}
+
+// Sorted depth-first discovery with relative directory names, including the root "".
+export val scan = fn(root:str, excluded:list<str> = []):Tree {
     val {contains} = import("slug.std")
+    var directories:list<str> = [""]
     val visit = fn(relative:str):list<str> {
         val directory = fs.join([root, relative])
         safe(directory)
@@ -57,12 +60,18 @@ export val walk = fn(root:str, excluded:list<str> = []):list<str> {
                 val info = fs.stat(full)
                 if (info == nil) { paths.fail("input disappeared: $full") }
                 if (info.kind == "link") { paths.fail("symbolic links are not supported: $full") }
-                if (info.kind == "directory") { found = found + visit(next) }
+                if (info.kind == "directory") {
+                    directories = directories :+ next
+                    found = found + visit(next)
+                }
                 else if (info.kind == "file") { found = found :+ next }
                 else { paths.fail("unsupported file type: $full") }
             }
         })
         found
     }
-    visit("")
+    val files = visit("")
+    {files: files, directories: directories}
 }
+
+export val walk = fn(root:str, excluded:list<str> = []):list<str> { scan(root, excluded).files }

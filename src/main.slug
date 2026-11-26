@@ -6,8 +6,9 @@ val main = fn(args:list):num {
     val options = cli.parse(args)
     if (options.help) { println(cli.help); return 0 }
     val config = site.load(options.project, options.overrides)
-    each(config.warnings, fn(warning:str) { println("Warning: $warning") })
-    val outputPlan = site.plan(site.discover(config))
+    val model = site.discover(config)
+    each(model.warnings, fn(warning:str) { println("Warning: $warning") })
+    val outputPlan = site.plan(model)
     if (options.command == "build") { site.write(outputPlan) }
     val verb = if (options.command == "build") { "Built" } else { "Checked" }
     println("$verb ${outputPlan.pages} page(s): ${outputPlan.config.output}")

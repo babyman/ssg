@@ -1,0 +1,217 @@
+val test = import("slug.test")
+val fs = import("slug.io.fs")
+val io = import("ssg.io")
+val site = import("ssg.site")
+val content = import("ssg.content")
+val sections = import("ssg.sections")
+val std = import("slug.std")
+val {temporaryProject} = import("support")
+
+val page = fn(model:site.SiteModel, source:str):content.Page {
+    match std.find(model.pages, fn(item:content.Page):bool { item.source == source }) {
+        nil => throw "missing test page: $source"
+        value => value
+    }
+}
+
+@test
+export val sectionDiscoveryWithoutLandingPages = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/content/index.md", "# Home")
+    io.write(root + "/content/guide/api/page.md", "# API")
+    io.write(root + "/content/guide/section.toml", "title = 'Guide'\norder = 10\ncustom = 'kept'")
+    fs.makeDirectory(root + "/content/empty/nested", true)
+    val model = site.discover(site.load(root))
+    test.assertEqual(std.map(model.sections, fn(item:sections.Section):str { item.path }), ["", "empty", "empty/nested", "guide", "guide/api"])
+    val guide = model.sections[3]
+    test.assertEqual(guide.title, "Guide")
+    test.assertEqual(guide.order, 10)
+    test.assertEqual(guide.metadata, {custom: "kept"})
+    test.assertTrue(guide.configured)
+    test.assertEqual(guide.parent, "")
+    test.assertEqual(model.sections[4].parent, "guide")
+    test.assertFalse(model.sections[1].configured)
+    test.assertEqual(page(model, "guide/api/page.md").section, "guide/api")
+    site.write(site.plan(model))
+    test.assertEqual(fs.stat(root + "/dist/guide/index.html"), nil)
+    test.assertEqual(fs.stat(root + "/dist/empty"), nil)
+}
+
+@test
+export val allTemplatePrecedenceLayers = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/site.toml", "[defaults]\ntemplate = 'site-template'")
+    io.write(root + "/content/section.toml", "[defaults]\ntemplate = 'root-template'")
+    io.write(root + "/content/guide/section.toml", "[defaults]\ntemplate = 'ancestor-template'")
+    io.write(root + "/content/guide/deep/section.toml", "[defaults]\ntemplate = 'immediate-template'")
+    io.write(root + "/content/guide/deep/page.md", "# Immediate")
+    io.write(root + "/content/guide/deep/override.md", "+++\ntemplate = 'page-template'\n+++\n# Page")
+    io.write(root + "/content/guide/page.md", "# Ancestor")
+    io.write(root + "/content/guidebook/page.md", "# Sibling")
+    io.write(root + "/content/index.md", "# Root")
+    val model = site.discover(site.load(root))
+    test.assertEqual(page(model, "index.md").template, "root-template")
+    test.assertEqual(page(model, "guide/page.md").template, "ancestor-template")
+    test.assertEqual(page(model, "guide/deep/page.md").template, "immediate-template")
+    test.assertEqual(page(model, "guide/deep/override.md").template, "page-template")
+    test.assertEqual(page(model, "guidebook/page.md").template, "root-template")
+    test.assertEqual(page(model, "guide/deep/page.md").templateSource, root + "/content/guide/deep/section.toml")
+    test.assertEqual(page(model, "guide/deep/override.md").templateSource, root + "/content/guide/deep/override.md")
+    fs.remove(root + "/content/section.toml")
+    test.assertEqual(page(site.discover(site.load(root)), "index.md").template, "site-template")
+    fs.remove(root + "/site.toml")
+    test.assertEqual(page(site.discover(site.load(root)), "index.md").template, "default")
+}
+
+@test
+export val sectionIdentityDoesNotBecomePageDefaults = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/site.toml", "[site]\ndescription = 'Site fallback'")
+    io.write(root + "/content/guide/section.toml", 'title = "Section title"
+description = "Section summary"
+order = -10
+draft = true
+hidden = true
+tags = ["section"]
+url = "/section-route/"
+aliases = ["/old-section/"]
+[author]
+name = "Section author"
+[defaults]
+template = "default"
+')
+    io.write(root + "/content/guide/page.md", "# Page title")
+    val model = site.discover(site.load(root))
+    val resolved = page(model, "guide/page.md")
+    test.assertEqual(resolved.title, "Page title")
+    test.assertEqual(resolved.description, "Site fallback")
+    test.assertEqual(resolved.order, nil)
+    test.assertFalse(resolved.draft)
+    test.assertFalse(resolved.hidden)
+    test.assertEqual(resolved.tags, [])
+    test.assertEqual(resolved.aliases, [])
+    test.assertEqual(resolved.metadata, {})
+    test.assertEqual(resolved.route, "/guide/page/")
+    test.assertEqual(model.sections[1].metadata.author, {name: "Section author"})
+}
+
+@test
+export val invalidSectionTypesAndDefaults = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/content/index.md", "# Home")
+    std.each(["title = 1", "title = ''", "description = false", "order = 'first'", "defaults = []", "[defaults]\ntemplate = 1", "[defaults]\ntitle = 'not inherited'"], fn(text:str) {
+        io.write(root + "/content/section.toml", text)
+        test.assertThrows(fn() { site.discover(site.load(root)) }, "ssg.section")
+    })
+    io.write(root + "/content/section.toml", "[defaults]\ntemplate = '../unsafe'")
+    test.assertThrows(fn() { site.discover(site.load(root)) }, "ssg.template")
+    fs.remove(root + "/content/section.toml")
+    fs.makeDirectory(root + "/content/section.toml")
+    test.assertThrows(fn() { site.discover(site.load(root)) }, "ssg.section")
+}
+
+@test
+export val sectionWarningsReachTheModel = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/site.toml", "[build]\nstrict = false\ntypo = true")
+    io.write(root + "/content/section.toml", "[defaults]\ntitle = 'ignored'\nurl = '/ignored/'")
+    io.write(root + "/content/index.md", "# Home")
+    val model = site.discover(site.load(root))
+    test.assertEqual(len(model.warnings), 3)
+    test.assertEqual(len(model.sections[0].warnings), 2)
+    test.assertEqual(model.pages[0].title, "Home")
+    test.assertEqual(model.pages[0].route, "/")
+    test.assertThrows(fn() { site.discover(site.load(root, {strict: true})) }, "ssg.config")
+    io.write(root + "/site.toml", "[build]\nstrict = true")
+    test.assertThrows(fn() { site.discover(site.load(root)) }, "ssg.section")
+}
+
+@test
+export val selectedUnsupportedTemplatesFailAtPlanning = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/site.toml", "[defaults]\ntemplate = 'custom'")
+    io.write(root + "/content/index.md", "# Home")
+    val model = site.discover(site.load(root))
+    test.assertEqual(model.pages[0].template, "custom")
+    val failure = test.assertThrows(fn() { site.plan(model) }, "ssg.template")
+    match failure {
+        {code: code, data: data} => {
+            test.assertEqual(code, "SSG-TEMPLATE-002")
+            test.assertEqual(data.source, root + "/site.toml")
+        }
+        _ => test.fail("expected template provenance")
+    }
+    io.write(root + "/content/section.toml", "[defaults]\ntemplate = 'section-custom'")
+    val sectionFailure = test.assertThrows(fn() { site.plan(site.discover(site.load(root))) }, "ssg.template")
+    match sectionFailure {
+        {data: data} => test.assertEqual(data.source, root + "/content/section.toml")
+        _ => test.fail("expected section provenance")
+    }
+    io.write(root + "/content/index.md", "+++\ntemplate = 'default'\n+++\n# Home")
+    site.build(root)
+    test.assertTrue(fs.stat(root + "/dist/index.html") != nil)
+    io.write(root + "/content/index.md", "+++\ndraft = true\n+++\n# Draft")
+    test.assertEqual(site.build(root).pages, 0)
+    test.assertThrows(fn() { site.build(root, {drafts: true}) }, "ssg.template")
+}
+
+@test
+export val templateNamesRemainContained = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/content/index.md", "# Home")
+    std.each(["", "../escape", "/absolute", "nested/template", "template.mustache", "with space"], fn(value:str) {
+        io.write(root + "/site.toml", "[defaults]\ntemplate = '$value'")
+        test.assertThrows(fn() { site.load(root) }, "ssg.template")
+    })
+    fs.remove(root + "/site.toml")
+    io.write(root + "/content/index.md", "+++\ntemplate = '../escape'\n+++\n# Home")
+    test.assertThrows(fn() { site.discover(site.load(root)) }, "ssg.template")
+}
+
+@test
+export val sectionSyntaxAndFailurePreservation = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/content/index.md", "# Home")
+    site.build(root)
+    val previous = io.text(root + "/dist/index.html")
+    io.write(root + "/content/section.toml", "title =")
+    val failure = test.assertThrows(fn() { site.build(root) }, "ssg.section")
+    match failure {
+        {code: code, data: data, cause: cause} => {
+            test.assertEqual(code, "SSG-SECTION-002")
+            test.assertEqual(data.source, root + "/content/section.toml")
+            test.assertEqual(data.location.line, 1)
+            test.assertEqual(cause.type, "toml.parse")
+        }
+        _ => test.fail("expected source-aware section error")
+    }
+    test.assertEqual(io.text(root + "/dist/index.html"), previous)
+    test.assertEqual(fs.stat(root + "/dist.ssg-stage"), nil)
+}
+
+@test
+export val nestedOutputDoesNotCreateSourceSections = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/index.md", "# Home")
+    io.write(root + "/settings/site.toml", "[paths]\noutput = 'publish/site'")
+    val config = site.load(root, {config: "settings/site.toml"})
+    val before = site.discover(config)
+    test.assertEqual(std.map(before.sections, fn(item:sections.Section):str { item.path }), [""])
+    site.write(site.plan(before))
+    val after = site.discover(config)
+    test.assertEqual(after.sections, before.sections)
+    // Real source content under the same parent still creates sections.
+    fs.makeDirectory(root + "/publish/empty", true)
+    io.write(root + "/settings/guide.md", "# Settings guide")
+    val retained = site.discover(config)
+    test.assertEqual(std.map(retained.sections, fn(item:sections.Section):str { item.path }), ["", "publish", "publish/empty", "settings"])
+}

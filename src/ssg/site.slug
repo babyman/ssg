@@ -6,6 +6,9 @@ val configuration = import("ssg.config")
 val frontmatter = import("ssg.frontmatter")
 val content = import("ssg.content")
 val navigation = import("ssg.navigation")
+val sections = import("ssg.sections")
+val registry = import("ssg.registry")
+val templates = import("ssg.templates")
 val {each} = import("slug.std")
 
 val marker = ".ssg-output"
@@ -15,42 +18,35 @@ export val load = fn(project:str = ".", overrides:map = {}):configuration.SiteCo
     configuration.load(project, overrides)
 }
 
-export type SiteModel = {config:configuration.SiteConfig, pages:list<content.Page>}
+export type SiteModel = {
+    config:configuration.SiteConfig, pages:list<content.Page>,
+    sections:list<sections.Section>, warnings:list<str>,
+}
 
 export val discover = fn(config:configuration.SiteConfig):SiteModel {
     var pages:list<content.Page> = []
     var documentCount = 0
-    each(io.walk(config.content, config.excluded), fn(source:str) {
-        if (paths.basename(source) == "section.toml") { paths.fail("section.toml is not supported yet: $source") }
+    val tree = io.scan(config.content, config.excluded)
+    val files = tree.files
+    val sectionList = sections.discover(config, files, tree.directories)
+    var warnings = config.warnings
+    each(sectionList, fn(section:sections.Section) { warnings = warnings + section.warnings })
+    each(files, fn(source:str) {
         if (paths.ends(source, ".md")) {
             documentCount = documentCount + 1
             val origin = fs.join([config.content, source])
             val document = frontmatter.parse(source, io.text(origin), origin)
             // Parse and validate metadata even for excluded drafts.
-            val page = content.resolve(document, config)
+            val page = content.resolve(document, config, sections.defaults(sectionList, source, config))
             if (!page.draft || config.drafts) { pages = pages :+ page }
         }
     })
     if (documentCount == 0) { paths.fail("no .md documents found in ${config.content}") }
-    {config: config, pages: pages}
+    {config: config, pages: pages, sections: sectionList, warnings: warnings}
 }
 
-// File/file and file/directory conflicts are checked before publication.
-export val validate = fn(entries:list<map>):nil {
-    var destinations:list<str> = []
-    each(entries, fn(entry:map) {
-        val destination:str = entry.path
-        if (paths.normalize(destination) != destination || paths.starts(destination, "/") || destination == ".") {
-            paths.fail("unsafe output path: $destination")
-        }
-        each(destinations, fn(previous:str) {
-            if (previous == destination || paths.starts(previous, destination + "/") || paths.starts(destination, previous + "/")) {
-                paths.fail("conflicting output paths: $previous and $destination")
-            }
-        })
-        destinations = destinations :+ destination
-    })
-}
+// Keep the public output-plan validator; registry validation also reserves aliases.
+export val validate = fn(entries:list<map>):nil { registry.validateOutputs(entries) }
 
 val owned = fn(directory:str):nil {
     io.safe(directory)
@@ -66,26 +62,35 @@ val owned = fn(directory:str):nil {
 
 export val plan = fn(model:SiteModel):map {
     val config = model.config
-    var entries:list<map> = []
-    val visiblePages = navigation.visible(model.pages)
-    each(model.pages, fn(page:content.Page) {
-        entries = entries :+ {path: page.output, content: render.page(page, config.site, visiblePages)}
-    })
-    entries = entries :+ {path: "assets/ssg.css", content: render.stylesheet}
+    var assets:list<registry.Asset> = []
     io.safe(config.assets)
-    val assets = fs.stat(config.assets)
-    if (assets != nil) {
-        if (assets.kind != "directory") { paths.fail("assets must be a directory") }
+    val assetDirectory = fs.stat(config.assets)
+    if (assetDirectory != nil) {
+        if (assetDirectory.kind != "directory") { paths.fail("assets must be a directory") }
         each(io.walk(config.assets), fn(source:str) {
             paths.urlPath(source)
-            val content = io.read(fs.join([config.assets, source]), 8388608)
-            entries = entries :+ {path: "assets/" + source, content: content}
+            assets = assets :+ {source: fs.join([config.assets, source]), output: "assets/" + source}
         })
     }
-    entries = entries :+ {path: marker, content: signature}
-    validate(entries)
+    // Validate the entire destination namespace before Markdown or template rendering.
+    val routeRegistry = registry.build(model.pages, assets)
     owned(config.output)
-    {config: config, entries: entries, pages: len(model.pages)}
+    each(model.pages, fn(page:content.Page) { templates.requireBuiltIn(page.template, page.templateSource) })
+    var entries:list<map> = []
+    each(assets, fn(asset:registry.Asset) {
+        val bytes = io.read(asset.source, 8388608)
+        entries = entries :+ {path: asset.output, content: bytes, source: asset.source}
+    })
+    val visiblePages = navigation.visible(model.pages)
+    each(model.pages, fn(page:content.Page) {
+        entries = entries :+ {path: page.output, content: render.page(page, config.site, visiblePages), source: page.origin}
+    })
+    entries = entries + [
+        {path: "assets/ssg.css", content: render.stylesheet, source: "<built-in stylesheet>"},
+        {path: marker, content: signature, source: "<output ownership marker>"},
+    ]
+    validate(entries)
+    {config: config, entries: entries, pages: len(model.pages), registry: routeRegistry}
 }
 
 export val write = fn(outputPlan:map):nil {

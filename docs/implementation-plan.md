@@ -7,9 +7,10 @@ delivery against it; it does not make the entire brief part of the current
 implementation. Checked items have implementation or recorded verification.
 Unchecked items remain work, including acceptance checks.
 
-Current position: the minimal generator, configuration, and frontmatter/page
-metadata work, with 42 passing Slug tests. Milestone 2 is in progress; section
-inheritance and the route registry are next. Later milestones remain a roadmap, not a release promise.
+Current position: milestone 2 is complete, with 61 passing Slug tests.
+Configuration, page/section models, inheritance, route overrides, and registry
+validation are implemented. Milestone 3 is next. Custom template rendering,
+hierarchical navigation, and data loading remain future work.
 
 ## How to maintain this plan
 
@@ -66,7 +67,7 @@ Deliver the smallest configured website before custom presentation.
 
 - [x] Export and consume a typed SiteConfig contract with validated values.
 - [x] Export and consume typed SourceDocument, Page, and SiteModel contracts.
-- [ ] Define useful typed section, route, and registry contracts.
+- [x] Define useful typed section, route, and registry contracts.
 - [x] Add site.toml loading with source-aware TOML diagnostics.
 - [x] Resolve relative configured paths against the project root.
 - [x] Validate input/output overlap and extend ownership checks to configurable output.
@@ -78,24 +79,24 @@ Deliver the smallest configured website before custom presentation.
 - [x] Diagnose malformed or unterminated frontmatter.
 - [x] Validate recognized page fields, preserve custom metadata, and protect derived properties.
 - [x] Support explicit titles/descriptions, order, tags, draft, and hidden.
-- [ ] Add section.toml and inherit template through site, ancestor sections, immediate section, and page.
-- [ ] Document replacement semantics and prevent inheritance of page-specific fields.
+- [x] Add section.toml and inherit template through site, ancestor sections, immediate section, and page.
+- [x] Document replacement semantics and prevent inheritance of page-specific fields.
 - [x] Distinguish logical routes, deployed URL paths, canonical URLs, and output paths for root-hosted sites.
 - [x] Add the clean_urls=false mode for non-index .html routes.
-- [ ] Add explicit page route overrides.
-- [ ] Reserve aliases and detect page/alias/asset collisions in a complete route registry.
-- [ ] Move registry/path validation ahead of page rendering; current validation protects publication.
+- [x] Add explicit page route overrides.
+- [x] Reserve aliases and detect page/alias/asset collisions in a complete route registry.
+- [x] Validate the complete registry and output paths before Markdown/template rendering.
 - [x] Exclude drafts by default, optionally include them, and keep hidden pages out of automatic navigation.
 - [x] Replace unsupported-input errors for configuration, frontmatter, and draft inclusion.
-- [ ] Replace remaining unsupported-input errors as sections, overrides, and aliases become functional.
+- [x] Replace remaining unsupported-input errors as sections, overrides, and aliases become functional.
 
 Acceptance checks:
 
 - [x] Test configuration defaults, file/CLI precedence, site metadata, and invalid types/keys.
-- [ ] Test page and section defaults across every inheritance layer.
+- [x] Test page and section defaults across every inheritance layer.
 - [x] Test relative paths from a different working directory and unsafe/overlapping configured paths.
 - [x] Test malformed frontmatter, BOM/CRLF, and draft/hidden combinations.
-- [ ] Test index routes, .html routes, overrides, aliases, and collisions before publication.
+- [x] Test index routes, .html routes, overrides, aliases, and collisions before publication.
 - [x] Build a configured example and verify deterministic output and failure preservation.
 
 ## Milestone 3 — Templates, navigation, and structured data
@@ -229,25 +230,23 @@ Acceptance checks:
 
 ## Next implementation session
 
-The frontmatter/page increment is complete: typed source/page/site contracts,
-validated metadata, original source locations, --drafts/build.drafts, hidden
-pages, and flat navigation ordering. The configured example now includes
-frontmatter, a hidden page, and a draft. All 42 Slug tests and CLI fixtures pass.
+Milestone 2 is complete: section metadata/inheritance, typed routes, explicit
+route overrides, and page/alias/asset/built-in registry validation before
+rendering. All 61 Slug tests and CLI fixtures pass. Aliases reserve destinations
+without generating redirects; root-only deployment and current ASCII route
+rules remain documented limits.
 
-Continue milestone 2 in small changes:
+Start milestone 3 in small changes:
 
-1. Define section contracts and add section.toml loading/validation.
-2. Resolve template inheritance through site, ancestor sections, immediate section, and page.
-3. Add typed routes and explicit page route overrides.
-4. Reserve aliases and validate the complete page/asset registry before rendering.
-5. Extend collision, inheritance, path, and failure-preservation acceptance fixtures.
+1. Inspect the installed Mustache parse/render representation and design explicit missing-partial and recursion validation.
+2. Implement contained named template loading with the built-in default fallback and source-aware failures.
+3. Add custom template/partial fixtures and distinct home/documentation layouts.
+4. Build hierarchical navigation, breadcrumbs, and section-scoped previous/next from the existing section/page model.
+5. Decide the supported TOML menu/data representation before adding explicit menus and structured data.
 
-Custom template rendering is still milestone 3. Keep unsupported templates
-explicit rather than pretending inherited custom template names can render.
-Subpath deployment and full URL handling remain later work.
-
-Carry forward deterministic-build, output-preservation, and non-writing check
-guarantees. Keep the minimal, documentation, and configured examples working.
+Keep the existing deterministic-build, source-aware failure, registry-before-render,
+output-preservation, and non-writing check guarantees. Continue recording Slug
+struggles, library suggestions, and suspected defects in the development log.
 
 ## Verification commands
 

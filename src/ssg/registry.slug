@@ -1,0 +1,75 @@
+val strings = import("slug.string")
+val paths = import("ssg.paths")
+val content = import("ssg.content")
+val routes = import("ssg.routes")
+val {each} = import("slug.std")
+
+export type Asset = {source:str, output:str}
+export type Entry = {kind:str, source:str, route:str, output:str}
+export type Registry = {
+    bySource:map<str, routes.Route>, byRoute:map<str, Entry>, entries:list<Entry>,
+}
+
+val collision = fn(source:str, related:str, message:str) {
+    throw Error {
+        type: "ssg.validation", code: "SSG-ROUTE-002", msg: "$source: $message (also produced by $related)",
+        data: {source: source, related_source: related},
+    }
+}
+
+// Also reject ASCII case-only conflicts so builds are portable to macOS filesystems.
+export val validateOutputs = fn(entries:list<map>):nil {
+    var destinations:list<map> = []
+    each(entries, fn(entry:map) {
+        val destination:str = entry.path
+        val source = entry.source ?? destination
+        if (paths.normalize(destination) != destination || paths.starts(destination, "/") || destination == ".") {
+            paths.fail("unsafe output path: $destination")
+        }
+        val key = strings.lower(destination)
+        each(destinations, fn(previous:map) {
+            if (previous.key == key || paths.starts(previous.key, key + "/") || paths.starts(key, previous.key + "/")) {
+                collision(source, previous.source, "conflicting output paths: ${previous.path} and $destination")
+            }
+        })
+        destinations = destinations :+ {key: key, path: destination, source: source}
+    })
+}
+
+export val build = fn(pages:list<content.Page>, assets:list<Asset>):Registry {
+    var entries:list<Entry> = []
+    var bySource:map<str, routes.Route> = {}
+    var byRoute:map<str, Entry> = {}
+    each(pages, fn(page:content.Page) {
+        if (bySource[page.source] != nil) { collision(page.origin, page.origin, "duplicate page source: ${page.source}") }
+        val routing = routes.parse(page.route, page.origin)
+        if (routing.route != page.route || routing.output != page.output) {
+            paths.fail("${page.origin}: page route and output path disagree")
+        }
+        bySource = bySource + {[page.source]: routing}
+        entries = entries :+ {kind: "page", source: page.origin, route: page.route, output: page.output}
+        each(page.aliases, fn(alias:str) {
+            val routing = routes.parse(alias, page.origin, "aliases")
+            entries = entries :+ {kind: "alias", source: page.origin, route: routing.route, output: routing.output}
+        })
+    })
+    each(assets, fn(asset:Asset) {
+        paths.urlPath(asset.output)
+        entries = entries :+ {kind: "asset", source: asset.source, route: "/" + asset.output, output: asset.output}
+    })
+    entries = entries + [
+        {kind: "builtin", source: "<built-in stylesheet>", route: "/assets/ssg.css", output: "assets/ssg.css"},
+        {kind: "ownership", source: "<output ownership marker>", route: "", output: ".ssg-output"},
+    ]
+    var outputs:list<map> = []
+    each(entries, fn(entry:Entry) {
+        if (entry.route != "") {
+            val existing = byRoute[entry.route]
+            if (existing != nil) { collision(entry.source, existing.source, "duplicate public route: ${entry.route}") }
+            byRoute = byRoute + {[entry.route]: entry}
+        }
+        outputs = outputs :+ {path: entry.output, source: entry.source}
+    })
+    validateOutputs(outputs)
+    {bySource: bySource, byRoute: byRoute, entries: entries}
+}

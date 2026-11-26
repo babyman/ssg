@@ -1,0 +1,6 @@
+title = "Language guide"
+description = "Documentation organized as a section"
+order = 10
+
+[defaults]
+template = "default"

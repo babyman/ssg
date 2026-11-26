@@ -1,0 +1,29 @@
+val strings = import("slug.string")
+val {each} = import("slug.std")
+
+// Template selection is supported now; custom rendering is a later stage.
+export val name = fn(value:str, source:str, property:str = "template"):str {
+    val fail = fn() {
+        throw Error {
+            type: "ssg.template", code: "SSG-TEMPLATE-001",
+            msg: "$source: $property: expected a nonempty template name using ASCII letters, digits, '-' or '_'",
+            data: {source: source, property: property},
+        }
+    }
+    if (value == "") { fail() }
+    each(strings.chars(value), fn(c:str) {
+        if (!((c >= "a" && c <= "z") || (c >= "A" && c <= "Z") ||
+            (c >= "0" && c <= "9") || c == "-" || c == "_")) { fail() }
+    })
+    value
+}
+
+export val requireBuiltIn = fn(value:str, source:str):nil {
+    if (value != "default") {
+        throw Error {
+            type: "ssg.template", code: "SSG-TEMPLATE-002",
+            msg: "$source: template '$value': custom template rendering is not supported yet",
+            data: {source: source, property: "template", template: value},
+        }
+    }
+}

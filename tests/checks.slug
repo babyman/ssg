@@ -135,8 +135,8 @@ export val emptySitesAndSectionConfig = fn() {
     defer { fs.removeAll(root) }
     test.assertThrows(fn() { site.discover(site.load(root)) }, "ssg.validation")
     io.write(root + "/index.md", "# Home")
-    io.write(root + "/section.toml", "title = 'Unsupported'")
-    test.assertThrows(fn() { site.discover(site.load(root)) }, "ssg.validation")
+    io.write(root + "/section.toml", "title = 'Root section'")
+    test.assertEqual(site.discover(site.load(root)).sections[0].title, "Root section")
 }
 
 @test

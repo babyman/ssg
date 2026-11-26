@@ -4,6 +4,7 @@ val toml = import("slug.fmt.toml")
 val paths = import("ssg.paths")
 val io = import("ssg.io")
 val diagnostic = import("ssg.diagnostics")
+val templates = import("ssg.templates")
 val {each, contains} = import("slug.std")
 
 export type SiteConfig = {
@@ -178,10 +179,7 @@ export val load = fn(project:str = ".", overrides:map = {}):SiteConfig {
 
     val defaults = table(raw, "defaults", source)
     warnings = warnings + known(defaults, ["template"], source, "defaults.", strict)
-    val defaultTemplate = text(defaults, "template", "default", source, "defaults.")
-    if (defaultTemplate != "default") {
-        diagnostic.config(source, "defaults.template", "custom templates are not supported yet")
-    }
+    val defaultTemplate = templates.name(text(defaults, "template", "default", source, "defaults."), source, "defaults.template")
     val markdown = table(raw, "markdown", source)
     warnings = warnings + known(markdown, ["heading_ids", "highlight", "allow_html"], source, "markdown.", strict)
     each(["heading_ids", "highlight", "allow_html"], fn(option:str) {

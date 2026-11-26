@@ -1,0 +1,5 @@
+title = "Configured pages"
+description = "Root section metadata"
+
+[defaults]
+template = "default"

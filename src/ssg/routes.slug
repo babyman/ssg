@@ -1,0 +1,46 @@
+val strings = import("slug.string")
+val paths = import("ssg.paths")
+val {each} = import("slug.std")
+
+export type Route = {route:str, output:str}
+
+val fail = fn(source:str, property:str, message:str) {
+    throw Error {
+        type: "ssg.validation", code: "SSG-ROUTE-001",
+        msg: "$source: $property: $message", data: {source: source, property: property},
+    }
+}
+
+// A route is rooted, ASCII, and directory-shaped or an explicit .html file.
+export val parse = fn(value:str, source:str = "route", property:str = "url"):Route {
+    if (!paths.starts(value, "/") || paths.starts(value, "//")) {
+        fail(source, property, "expected a site-relative route starting with one '/': $value")
+    }
+    defer onerror(error) {
+        match error {
+            {type: "ssg.validation", code: nil, msg: message} => fail(source, property, message)
+            _ => throw error
+        }
+    }
+    paths.urlPath(value)
+    if (value == "/") { return {route: "/", output: "index.html"} }
+    val directoryRoute = paths.ends(value, "/")
+    val bare = value[1:len(value) - (if (directoryRoute) { 1 } else { 0 })]
+    each(strings.split(bare, "/"), fn(part:str) {
+        if (part == "" || part == "." || part == "..") {
+            fail(source, property, "empty or traversal segments are not allowed: $value")
+        }
+    })
+    if (!directoryRoute && paths.ends(value, ".html")) {
+        return {route: value, output: bare}
+    }
+    if (!directoryRoute && len(strings.split(paths.basename(bare), ".")) != 1) {
+        fail(source, property, "use a trailing '/' for a directory route or an explicit '.html' file: $value")
+    }
+    {route: "/" + bare + "/", output: bare + "/index.html"}
+}
+
+export val infer = fn(source:str, cleanUrls:bool = true):Route {
+    val inferred = paths.route(source, cleanUrls)
+    {route: inferred.route, output: inferred.output}
+}

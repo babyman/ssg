@@ -1,0 +1,131 @@
+val fs = import("slug.io.fs")
+val strings = import("slug.string")
+val toml = import("slug.fmt.toml")
+val io = import("ssg.io")
+val paths = import("ssg.paths")
+val configuration = import("ssg.config")
+val templates = import("ssg.templates")
+val {each, contains, any} = import("slug.std")
+
+export type Section = {
+    path:str, parent:str, source:str, configured:bool, title:str, description:str,
+    order:num|nil, defaults:map, metadata:map, warnings:list<str>,
+}
+export type Defaults = {template:str, source:str}
+
+val fail = fn(source:str, property:str, message:str) {
+    throw Error {
+        type: "ssg.section", code: "SSG-SECTION-001",
+        msg: "$source: $property: $message", data: {source: source, property: property},
+    }
+}
+
+val read = fn(source:str):map {
+    defer onerror(error) {
+        match error {
+            {msg: message, data: location} => throw Error {
+                type: "ssg.section", code: "SSG-SECTION-002",
+                msg: "$source: $message", data: {source: source, location: location}, cause: error,
+            }
+            _ => throw error
+        }
+    }
+    toml.parse(io.text(source))
+}
+
+val text = fn(raw:map, key:str, fallback:str, source:str):str {
+    match raw[key] {
+        nil => fallback
+        value:str => value
+        _ => fail(source, key, "expected a string")
+    }
+}
+
+export val directory = fn(source:str):str {
+    val parent = paths.parent(source)
+    if (parent == ".") { "" } else { parent }
+}
+
+// Include ancestors, empty directories, and configured sections without landing pages.
+export val discover = fn(config:configuration.SiteConfig, files:list<str>, folders:list<str> = []):list<Section> {
+    var directories:map<str, bool> = {"": true}
+    val addAncestors = fn(folder:str):nil {
+        var prefix = ""
+        each(strings.split(folder, "/"), fn(part:str) {
+            if (part != "") {
+                prefix = if (prefix == "") { part } else { prefix + "/" + part }
+                directories = directories + {[prefix]: true}
+            }
+        })
+    }
+    each(folders, fn(folder:str) {
+        // A nested output/config/input path can create incidental parent directories.
+        // Include those parents only when retained source files/directories justify them.
+        val reservedParent = any(config.excluded, fn(excluded:str):bool { paths.starts(excluded, folder + "/") })
+        if (!reservedParent) { addAncestors(folder) }
+    })
+    each(files, fn(file:str) { addAncestors(directory(file)) })
+    var result:list<Section> = []
+    each(strings.sort(keys(directories)), fn(folder:str) {
+        val source = fs.join([config.content, folder, "section.toml"])
+        val relative = if (folder == "") { "section.toml" } else { folder + "/section.toml" }
+        val info = fs.stat(source)
+        if (info != nil && info.kind != "file") { fail(source, "section.toml", "expected a regular TOML file") }
+        val configured = contains(files, relative)
+        val raw = if (configured) { read(source) } else { {} }
+        val title = text(raw, "title", if (folder == "") { config.title } else { paths.basename(folder) }, source)
+        if (strings.trim(title) == "") { fail(source, "title", "must not be empty") }
+        val description = text(raw, "description", "", source)
+        val order = match raw.order {
+            nil => nil
+            value:num => {
+                if (int(value) != value) { fail(source, "order", "expected an integer") }
+                value
+            }
+            _ => fail(source, "order", "expected an integer")
+        }
+        val defaults = match raw.defaults {
+            nil => {}
+            value:map => value
+            _ => fail(source, "defaults", "expected a table")
+        }
+        var resolvedDefaults:map = {}
+        var warnings:list<str> = []
+        each(strings.sort(keys(defaults)), fn(key:str) {
+            if (key == "template") {
+                val template = templates.name(text(defaults, key, "default", source), source, "defaults.template")
+                resolvedDefaults = {template: template}
+            } else {
+                if (config.strict) { fail(source, "defaults." + key, "unknown inheritable property") }
+                warnings = warnings :+ "$source: ignoring unknown inheritable property defaults.$key"
+            }
+        })
+        var metadata:map = {}
+        each(strings.sort(keys(raw)), fn(key:str) {
+            if (!contains(["title", "description", "order", "defaults"], key)) {
+                metadata = metadata + {[key]: raw[key]}
+            }
+        })
+        result = result :+ {
+            path: folder, parent: directory(folder), source: source, configured: configured,
+            title: title, description: description, order: order, defaults: resolvedDefaults,
+            metadata: metadata, warnings: warnings,
+        }
+    })
+    result
+}
+
+export val defaults = fn(sections:list<Section>, pageSource:str, config:configuration.SiteConfig):Defaults {
+    val folder = directory(pageSource)
+    var selected:Defaults = {template: config.defaultTemplate, source: config.source}
+    // Sorted paths place every ancestor before its descendants.
+    each(sections, fn(section:Section) {
+        if (section.path == "" || folder == section.path || paths.starts(folder, section.path + "/")) {
+            match section.defaults.template {
+                value:str => { selected = {template: value, source: section.source} }
+                _ => nil
+            }
+        }
+    })
+    selected
+}
