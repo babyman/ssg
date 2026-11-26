@@ -1,0 +1,47 @@
+val paths = import("ssg.paths")
+val {contains} = import("slug.std")
+
+export val help:str = 'Slug Site Generator
+Usage: slug src/main.slug <build|check> [options]
+  --project <directory>   Project directory (default: .)
+  --config <file>         Project-relative TOML file (default: site.toml)
+  --output <directory>    Project-relative output override (default: dist)
+  --strict                Reject unknown configuration properties (default)
+  --no-strict             Warn about unknown properties
+  --help                  Show this help
+'
+
+export val parse = fn(args:list<str>):map {
+    if (len(args) == 0 || args == ["--help"] || args == ["help"]) {
+        return {help: true, command: "", project: ".", overrides: {}}
+    }
+    val command = args[0]
+    if (command != "build" && command != "check") { paths.fail("unknown command: $command (use --help)") }
+    var project = "."
+    var overrides:map = {}
+    var seen:list<str> = []
+    var helpRequested = false
+    val consume = fn(i:num):nil {
+        if (i == len(args)) { return nil }
+        val option = args[i]
+        val key = if (option == "--no-strict") { "--strict" } else { option }
+        if (contains(seen, key)) { paths.fail("duplicate option: $option") }
+        seen = seen :+ key
+        if (option == "--help") { helpRequested = true; recur(i + 1) }
+        else if (option == "--strict" || option == "--no-strict") {
+            overrides = overrides + {strict: option == "--strict"}
+            recur(i + 1)
+        } else if (option == "--project" || option == "--config" || option == "--output") {
+            if (i + 1 == len(args) || paths.starts(args[i + 1], "--") || args[i + 1] == "") {
+                paths.fail("expected a value after $option")
+            }
+            val value = args[i + 1]
+            if (option == "--project") { project = value }
+            else if (option == "--config") { overrides = overrides + {config: value} }
+            else { overrides = overrides + {output: value} }
+            recur(i + 2)
+        } else { paths.fail("unknown option: $option (use --help)") }
+    }
+    consume(1)
+    {help: helpRequested, command: command, project: project, overrides: overrides}
+}

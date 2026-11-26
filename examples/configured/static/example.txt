@@ -1,0 +1,1 @@
+This asset comes from the configured static directory.

@@ -1,0 +1,22 @@
+[site]
+title = "Configured Slug site"
+description = "Site metadata and paths configured with TOML"
+language = "en"
+url = "https://example.com"
+
+[site.social]
+github = "sluglang"
+
+[paths]
+content = "pages"
+assets = "static"
+templates = "layouts"
+data = "records"
+output = "dist"
+
+[build]
+strict = true
+clean_urls = false
+
+[defaults]
+template = "default"

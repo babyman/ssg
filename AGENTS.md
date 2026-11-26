@@ -18,13 +18,16 @@ failures before changing the environment.
   matching installed native filesystem library. Current filesystem support is POSIX.
 - Source: src/main.slug handles CLI input/output; src/ssg/paths.slug validates
   paths/routes, io.slug handles files/discovery, render.slug prepares HTML,
-  site.slug exposes load/discover/plan/write/build.
+  site.slug exposes load/discover/plan/write/build; config.slug validates TOML and
+  paths, cli.slug parses options, diagnostics.slug creates configuration errors.
 - Run: "$SLUG_HOME/target/release/slug" src/main.slug build --project examples/minimal
 - Validate: "$SLUG_HOME/target/release/slug" src/main.slug check --project examples/minimal
 - Tests: "$SLUG_HOME/target/release/slug" tests/all.slug
-- Configuration: no site configuration yet; optional --project defaults to ".".
+- Configuration: optional site.toml; see docs/configuration.md and examples/configured.
+  --project defaults to "."; --config/--output are project-relative overrides.
+  --strict/--no-strict override build.strict. Frontmatter/sections remain unsupported.
   Prefer content/ when present, otherwise discover Markdown from the project root.
-  Global assets/ is optional; dist/ is generator-owned output.
+  Global assets/ is optional; output defaults to dist/ and requires SSG ownership.
 - Scope and known gaps: README.md and docs/library-capabilities.md.
 
 ## Working rules
@@ -34,6 +37,9 @@ failures before changing the environment.
 
 - Record struggles encountered while writing Slug in docs/slug-development-log.md,
   including diagnostics, impact, resolutions, and remaining library gaps.
+  Also log library suggestions and observed/suspected defects with component,
+  evidence or reproduction, expected/actual behavior, workaround, and status;
+  distinguish documented limitations from defects.
 
 - Use `$SLUG_HOME/target/release/slug` for all Slug commands. Do not download,
   clone, install, build, rebuild, or substitute a Slug runtime or stage native

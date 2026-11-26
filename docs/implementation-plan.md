@@ -7,8 +7,9 @@ delivery against it; it does not make the entire brief part of the current
 implementation. Checked items have implementation or recorded verification.
 Unchecked items remain work, including acceptance checks.
 
-Current position: the minimal generator works, with 15 passing Slug tests.
-Milestone 2 is next. Later milestones remain a roadmap, not a release promise.
+Current position: the minimal generator and the first configuration increment
+work, with 28 passing Slug tests. Milestone 2 is in progress; frontmatter and
+page metadata are next. Later milestones remain a roadmap, not a release promise.
 
 ## How to maintain this plan
 
@@ -31,11 +32,10 @@ Milestone 2 is next. Later milestones remain a roadmap, not a release promise.
 - [x] Document library gaps and current platform/resource limits.
 - [x] Add the Slug test harness and contract tests.
 - [x] Add the ongoing Slug development log.
-- [ ] Establish the intended Git repository boundary; the initial directory had no Git repository.
+- [x] Establish the project Git repository; present when configuration work began.
 
 Acceptance evidence: the CLI executes and library contract tests pass.
-Repository setup remains a housekeeping item; do not assume an enclosing
-repository or create commits without a request.
+The project now has its own Git repository. Create commits only when requested.
 
 ## Milestone 1 — Minimal static generator
 
@@ -64,13 +64,15 @@ concurrent-build or crash-recovery guarantee.
 
 Deliver the smallest configured website before custom presentation.
 
-- [ ] Define useful typed configuration, document, page, section, route, and registry contracts.
-- [ ] Add site.toml loading with source-aware TOML diagnostics.
-- [ ] Resolve relative configured paths against the project root.
-- [ ] Validate input/output overlap and extend ownership checks to configurable output.
-- [ ] Preserve arbitrary site metadata; validate generator-owned keys and value types.
-- [ ] Implement strict-mode unknown-key errors and explicitly reject unavailable features.
-- [ ] Add CLI --config, --output, --drafts, and --strict overrides with documented precedence.
+- [x] Export and consume a typed SiteConfig contract with validated values.
+- [ ] Define useful typed document, page, section, route, and registry contracts.
+- [x] Add site.toml loading with source-aware TOML diagnostics.
+- [x] Resolve relative configured paths against the project root.
+- [x] Validate input/output overlap and extend ownership checks to configurable output.
+- [x] Preserve arbitrary site metadata; validate generator-owned keys and value types.
+- [x] Implement strict-mode unknown-key errors and explicitly reject unavailable features.
+- [x] Add CLI --config, --output, --strict, and --no-strict overrides with documented precedence.
+- [ ] Add --drafts once frontmatter and draft semantics are implemented.
 - [ ] Extract optional +++ frontmatter, including BOM and CRLF handling.
 - [ ] Diagnose malformed or unterminated frontmatter.
 - [ ] Validate recognized page fields, preserve custom metadata, and protect derived properties.
@@ -78,7 +80,8 @@ Deliver the smallest configured website before custom presentation.
 - [ ] Add section.toml and inherit template through site, ancestor sections, immediate section, and page.
 - [ ] Document replacement semantics and prevent inheritance of page-specific fields.
 - [ ] Distinguish logical routes, deployed URL paths, canonical URLs, and output paths.
-- [ ] Add explicit route overrides and the clean_urls=false mode.
+- [x] Add the clean_urls=false mode for non-index .html routes.
+- [ ] Add explicit page route overrides.
 - [ ] Reserve aliases and detect page/alias/asset collisions in a complete route registry.
 - [ ] Move registry/path validation ahead of page rendering; current validation protects publication.
 - [ ] Exclude drafts by default, optionally include them, and keep hidden pages out of automatic navigation.
@@ -86,11 +89,12 @@ Deliver the smallest configured website before custom presentation.
 
 Acceptance checks:
 
-- [ ] Fixture tests cover defaults, every precedence layer, metadata preservation, and invalid types/keys.
-- [ ] Test relative paths from a different working directory and unsafe/overlapping configured paths.
+- [x] Test configuration defaults, file/CLI precedence, site metadata, and invalid types/keys.
+- [ ] Test page and section defaults across every inheritance layer.
+- [x] Test relative paths from a different working directory and unsafe/overlapping configured paths.
 - [ ] Test malformed frontmatter, BOM/CRLF, and draft/hidden combinations.
 - [ ] Test index routes, .html routes, overrides, aliases, and collisions before publication.
-- [ ] Build a configured example and verify deterministic output and failure preservation.
+- [x] Build a configured example and verify deterministic output and failure preservation.
 
 ## Milestone 3 — Templates, navigation, and structured data
 
@@ -223,17 +227,21 @@ Acceptance checks:
 
 ## Next implementation session
 
-Start with these milestone-2 tasks; do not begin the entire milestone at once.
+The configuration increment is complete: typed SiteConfig, metadata and path
+loading, strict validation, CLI overrides, and .html routes. The configured
+example and cross-directory CLI fixtures pass. Its documented limitations
+include project-relative POSIX paths and root-hosted URL metadata only.
 
-1. Define configuration/page contracts and source-aware validation conventions.
-2. Implement basic site.toml metadata, paths, and supported build options.
-3. Test defaults, invalid configuration, CLI precedence, and output overlap.
-4. Add frontmatter and draft/hidden semantics with focused fixtures.
-5. Add section inheritance, explicit routes, and the pre-render registry.
+Continue milestone 2 in small changes:
 
-Carry forward the existing deterministic-build, output-preservation, and
-non-writing check guarantees with each change. Keep the existing examples
-working alongside the new configured example.
+1. Define typed source-document/page contracts and extract optional TOML frontmatter.
+2. Validate known page fields, preserve custom metadata, and protect derived fields.
+3. Add draft/hidden behavior and --drafts with focused fixture coverage.
+4. Add section.toml, template inheritance, and explicit route overrides.
+5. Build the complete route/alias registry and validate it before rendering.
+
+Carry forward deterministic-build, output-preservation, and non-writing check
+guarantees. Keep the minimal, documentation, and configured examples working.
 
 ## Verification commands
 
@@ -243,8 +251,10 @@ Run focused tests for changed behavior, followed by the application suite:
 "$SLUG_HOME/target/release/slug" tests/all.slug
 "$SLUG_HOME/target/release/slug" src/main.slug check --project examples/minimal
 "$SLUG_HOME/target/release/slug" src/main.slug check --project examples/documentation
+"$SLUG_HOME/target/release/slug" src/main.slug check --project examples/configured
 "$SLUG_HOME/target/release/slug" src/main.slug build --project examples/minimal
 "$SLUG_HOME/target/release/slug" src/main.slug build --project examples/documentation
+"$SLUG_HOME/target/release/slug" src/main.slug build --project examples/configured
 ```
 
 For build changes, compare repeated output and verify failed builds preserve

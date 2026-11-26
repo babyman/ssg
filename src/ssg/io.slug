@@ -51,8 +51,8 @@ export val walk = fn(root:str, excluded:list<str> = []):list<str> {
         safe(directory)
         var found:list<str> = []
         each(fs.list(directory), fn(name:str) {
-            if (!paths.starts(name, ".") && !(relative == "" && contains(excluded, name))) {
-                val next = if (relative == "") { name } else { relative + "/" + name }
+            val next = if (relative == "") { name } else { relative + "/" + name }
+            if (!paths.starts(name, ".") && !contains(excluded, next)) {
                 val full = fs.join([root, next])
                 val info = fs.stat(full)
                 if (info == nil) { paths.fail("input disappeared: $full") }

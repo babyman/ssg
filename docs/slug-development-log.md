@@ -6,6 +6,10 @@ the resolution, and any remaining library requirement. Distinguish mistakes
 in application code from library gaps and platform behavior. Add future
 entries as issues arise, including resolved issues.
 
+Also record library improvement suggestions and observed or suspected defects.
+Keep evidence, reproduction status, and workarounds explicit; distinguish
+documented limitations from behavior that violates a contract.
+
 ## 2026-11-25 — Initial generator (milestones 0–1)
 
 Environment: existing `$SLUG_HOME/target/release/slug`, reporting
@@ -115,3 +119,135 @@ Both example sites also built repeatedly with identical file hashes. CLI
 checks verified argument failure exit codes and rejection of project, asset,
 and output symlinks. See [the capability audit](library-capabilities.md) for
 the broader inventory and current limitations.
+
+## 2026-11-25 — Site configuration increment
+
+This increment added typed SiteConfig values, TOML metadata/path validation,
+CLI overrides, and the non-clean URL mode. No runtime rebuild or native
+library changes were needed. The following issues were encountered while
+writing and compiling the Slug implementation.
+
+### Entrypoint arguments require the exact list or map annotation
+
+**Encountered:** I annotated the CLI entrypoint as
+`val main = fn(args:list<str>):num { ... }`. Compilation failed with
+`invalid_entrypoint`: an entrypoint parameter must be annotated exactly
+`list` or `map`.
+
+**Cause and impact:** The more specific collection annotation is valid for
+ordinary helper functions, but not for the runner's entrypoint contract.
+This was an application mistake against the documented rule.
+
+**Resolution:** Keep main(args:list) and use list<str> on the ordinary
+cli.parse helper. The standard CLI and test commands then compiled.
+
+### Appending a concatenated string needs explicit grouping
+
+**Encountered:** The warning accumulator used
+`warnings = warnings :+ "$source: ignoring unknown property " + prefix + key`.
+The compiler reported `operator + does not accept list<str> and str`.
+
+**Impact:** Combining append and concatenation in one expression did not
+group as I intended. The warning text must be constructed before appending it.
+
+**Resolution:** Write
+`warnings = warnings :+ ("$source: ignoring unknown property " + prefix + key)`.
+This was an expression-grouping mistake, resolved without changing the
+language or weakening the type annotation.
+
+### Imported-type diagnostics obscured the source module's compile error
+
+**Encountered:** When site.slug imported the new configuration module and
+annotated a return value as configuration.SiteConfig, the CLI reported
+`unknown_type`: `type prefix configuration is not a module binding`.
+That message initially pointed at the imported type annotation rather than
+the warning-expression error inside config.slug.
+
+**Investigation:** Running the source module directly exposed the actionable
+`type_mismatch` diagnostic at the append/concatenation expression:
+
+```sh
+"$SLUG_HOME/target/release/slug" src/ssg/config.slug
+```
+
+**Resolution:** Fix the source expression first. The existing qualified
+type annotation then compiled unchanged. The imported structural record
+type itself worked.
+
+**Potential upstream improvement:** Preserve the underlying imported-module
+compile diagnostic when resolving qualified exported types. This observation
+is recorded here; no upstream change or minimal compiler-only reproduction
+has been made.
+
+### Verification
+
+All 28 Slug tests pass. They cover defaults, metadata preservation/rendering,
+configuration shape/type failures, strict-mode overrides, source-aware TOML
+errors, path overlap, custom output ownership, non-clean routes, and failed
+build preservation:
+
+```sh
+"$SLUG_HOME/target/release/slug" tests/all.slug
+"$SLUG_HOME/target/release/slug" src/main.slug check --project examples/minimal
+"$SLUG_HOME/target/release/slug" src/main.slug check --project examples/documentation
+"$SLUG_HOME/target/release/slug" src/main.slug check --project examples/configured
+"$SLUG_HOME/target/release/slug" src/main.slug build --project examples/minimal
+"$SLUG_HOME/target/release/slug" src/main.slug build --project examples/documentation
+"$SLUG_HOME/target/release/slug" src/main.slug build --project examples/configured
+```
+
+All three examples were built twice with identical SHA-256 file snapshots.
+A separate CLI fixture ran from another working directory, selected a nested
+TOML file, applied output/strict overrides, and checked warning/error exit
+behavior, symlink rejection, non-writing check, and output preservation.
+`git diff --check` passed. Frontmatter, page metadata, section inheritance,
+and a complete pre-render route registry remain unimplemented.
+
+## Library suggestions and suspected defects
+
+Track these alongside coding difficulties. For each new finding, record
+the component and inspected version, expected versus observed behavior,
+a reproduction or source evidence, impact on SSG, current workaround,
+suggested change, and verification status. Add an upstream issue link only
+if one has actually been filed.
+
+A documented limitation or missing feature is a library suggestion, not
+automatically a defect. Label suspected defects until a focused reproduction
+establishes the mismatch. Proposed API names are suggestions, not available
+exports.
+
+### Suggestions identified so far
+
+| Component | Suggestion and concrete need | Evidence/status | Current approach |
+|---|---|---|---|
+| Markdown | Provide a stable public document parse/transform/render API, including headings, link/image destinations, code blocks, and plain text. This enables routing-aware link rewriting, fragment validation, TOCs, and search. | Inspected public exports expose toHtml; internal parser helpers do not establish a supported complete-document contract. Needed for milestone 4. | Render safely and leave authored links unchanged. |
+| TOML | Support arrays of tables so the brief's menus and structured-data examples work directly. | The installed parser documents this limitation; a contract test verifies that [[menus.main]] throws toml.parse. Feature request, not a parser defect. | Defer menus/data; consider supported arrays of inline tables as an explicit alternative. |
+| Mustache | Offer explicit missing-partial errors and a configurable recursion bound for custom templates. | Inspected render contract allows missing partials to render empty and exposes no recursion-depth option. These options are suggestions; no recursive-template stress test has been run. | Use a built-in template without partials; plan application validation before enabling custom templates. |
+| Filesystem/path utilities | Provide canonical path resolution with clear symlink semantics; consider directory-relative containment operations for stronger guarantees. | Temporary paths through macOS /var required a test-specific physical spelling. Current ancestor stat checks are not a guarantee against concurrent filesystem mutation. This is a capability request. | Reject application symlinks; resolve the known macOS spelling only in test scratch paths. |
+| URL utilities | Provide a reusable parse/resolve/component-encoding contract with documented query, fragment, and Unicode behavior. | The current application implements a restricted root-hosted URL metadata check and ASCII route filenames; a general installed URL API has not been established by this audit. Further library discovery is required before proposing a new module. | Restrict supported URLs explicitly; defer base paths and component encoding. |
+| String utilities | Consider a public string-search helper with explicit offset semantics. | Initial code mistakenly assumed string.find; inspected exports did not provide it. bytes.find is available. Lower-priority convenience suggestion. | Convert strings to UTF-8 bytes for test-only existence checks; do not confuse byte offsets with Unicode scalar indices. |
+
+### Suspected defect: imported-type errors can hide source compilation failures
+
+**Component:** Module loading / qualified exported-type diagnostics in the
+configured release runner. Inspected source revision is recorded above.
+
+**Expected:** When an imported module fails to compile, its underlying
+source error remains visible through a qualified type reference.
+
+**Observed:** The site.slug annotation configuration.SiteConfig produced
+unknown_type with “type prefix configuration is not a module binding”.
+Running config.slug directly instead reported the actual expression
+type_mismatch. Fixing that expression made the unchanged qualified type
+annotation work. See the configuration increment entry for the expressions
+and exact diagnostic command.
+
+**Impact/workaround:** The message directed investigation toward a valid
+type import. Compile the imported source directly to find its first error.
+
+**Suggestion:** Preserve and surface the imported compilation failure as
+the cause of the qualified-type diagnostic.
+
+**Status:** Observed in this application; suspected diagnostic defect.
+A minimal isolated reproduction and comparison against the language's
+diagnostic contract remain to be done. No upstream issue has been filed.

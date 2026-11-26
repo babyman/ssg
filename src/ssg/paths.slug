@@ -53,10 +53,13 @@ export val urlPath = fn(path:str):str {
 @testWith(["index.md"], {route: "/", output: "index.html"},
           ["guide/index.md"], {route: "/guide/", output: "guide/index.html"},
           ["about.md"], {route: "/about/", output: "about/index.html"})
-export val route = fn(source:str):map {
+export val route = fn(source:str, cleanUrls:bool = true):map {
     val safe = urlPath(normalize(source))
     if (starts(safe, "/") || !ends(safe, ".md")) { fail("expected relative Markdown path: $source") }
     val stem = safe[0:len(safe) - 3]
+    if (!cleanUrls && stem != "index" && !ends(stem, "/index")) {
+        return {route: "/" + stem + ".html", output: stem + ".html"}
+    }
     val base = if (stem == "index") { "" }
         else if (ends(stem, "/index")) { stem[0:len(stem) - 5] }
         else { stem + "/" }

@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Extend the Slug development log with library suggestions, suspected defects,
+  evidence, workarounds, and verification status.
+
+- Add optional site.toml with typed configuration, preserved site metadata,
+  source-aware errors, strict validation, and warnings for ignored unknown keys.
+- Add --config/--output/--strict/--no-strict overrides and optional .html routes.
+- Validate custom input/output/staging paths, prune generated paths during root
+  discovery, and preserve ownership and previous-output guarantees.
+- Add a configured example, configuration guide, and focused configuration/CLI tests.
+
 - Add a milestone implementation checklist with verified progress, dependencies,
   acceptance checks, and the next configuration/content-model tasks.
 

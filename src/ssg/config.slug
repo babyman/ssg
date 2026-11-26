@@ -1,0 +1,216 @@
+val fs = import("slug.io.fs")
+val strings = import("slug.string")
+val toml = import("slug.fmt.toml")
+val paths = import("ssg.paths")
+val io = import("ssg.io")
+val diagnostic = import("ssg.diagnostics")
+val {each, contains} = import("slug.std")
+
+export type SiteConfig = {
+    root:str, content:str, output:str, assets:str, templates:str, data:str,
+    title:str, site:map, strict:bool, cleanUrls:bool, source:str,
+    excluded:list<str>, warnings:list<str>,
+}
+
+val table = fn(document:map, key:str, source:str):map {
+    match document[key] {
+        nil => {}
+        value:map => value
+        _ => diagnostic.config(source, key, "expected a table")
+    }
+}
+
+val text = fn(document:map, key:str, fallback:str, source:str, prefix:str = ""):str {
+    match document[key] {
+        nil => fallback
+        value:str => value
+        _ => diagnostic.config(source, prefix + key, "expected a string")
+    }
+}
+
+val boolean = fn(document:map, key:str, fallback:bool, source:str, prefix:str = ""):bool {
+    match document[key] {
+        nil => fallback
+        value:bool => value
+        _ => diagnostic.config(source, prefix + key, "expected a boolean")
+    }
+}
+
+val parseFile = fn(source:str):map {
+    defer onerror(error) {
+        match error {
+            {msg: message, data: location} => throw Error {
+                type: "ssg.config", code: "SSG-CONFIG-002",
+                msg: "$source: $message",
+                data: {source: source, location: location},
+                cause: error,
+            }
+            _ => throw error
+        }
+    }
+    toml.parse(io.text(source))
+}
+
+val relative = fn(value:str, source:str, property:str):str {
+    if (value == "" || paths.starts(value, "/")) {
+        diagnostic.config(source, property, "expected a nonempty project-relative path")
+    }
+    defer onerror(error) {
+        match error {
+            {type: "ssg.validation", msg: message} => diagnostic.config(source, property, message)
+            _ => throw error
+        }
+    }
+    paths.normalize(value)
+}
+
+val inside = fn(child:str, parent:str):bool {
+    parent == "." || child == parent || paths.starts(child, parent + "/")
+}
+
+val known = fn(document:map, allowed:list<str>, source:str, prefix:str, strict:bool):list<str> {
+    var warnings:list<str> = []
+    // TOML keys are strings. Sorting makes the first diagnostic deterministic.
+    each(strings.sort(keys(document)), fn(key:str) {
+        if (!contains(allowed, key)) {
+            if (strict) { diagnostic.config(source, prefix + key, "unknown property") }
+            warnings = warnings :+ ("$source: ignoring unknown property " + prefix + key)
+        }
+    })
+    warnings
+}
+
+val directory = fn(root:str, relativePath:str, source:str, property:str, required:bool):str {
+    val full = paths.normalize(fs.join([root, relativePath]))
+    io.safe(full)
+    val info = fs.stat(full)
+    if (info == nil) {
+        if (required) { diagnostic.config(source, property, "directory not found: $full") }
+    } else if (info.kind != "directory") {
+        diagnostic.config(source, property, "expected a directory: $full")
+    }
+    full
+}
+
+val siteMetadata = fn(raw:map, root:str, source:str):map {
+    if (raw.base_path != nil) {
+        diagnostic.config(source, "site.base_path", "reserved for the generator")
+    }
+    val title = text(raw, "title", if (root == ".") { "Website" } else { paths.basename(root) }, source, "site.")
+    val language = text(raw, "language", "en", source, "site.")
+    val description = text(raw, "description", "", source, "site.")
+    val url = text(raw, "url", "", source, "site.")
+    if (strings.trim(title) == "") { diagnostic.config(source, "site.title", "must not be empty") }
+    if (strings.trim(language) == "") { diagnostic.config(source, "site.language", "must not be empty") }
+    if (url != "") {
+        // Root-hosted sites only until full URL/base-path handling is implemented.
+        val parts = strings.split(url, "://")
+        if (len(parts) != 2 || (parts[0] != "https" && parts[0] != "http")) {
+            diagnostic.config(source, "site.url", "expected an absolute http(s) URL")
+        }
+        val segments = strings.split(parts[1], "/")
+        if (segments[0] == "") { diagnostic.config(source, "site.url", "missing host") }
+        each(strings.chars(segments[0]), fn(c:str) {
+            if (!((c >= "a" && c <= "z") || (c >= "A" && c <= "Z") ||
+                (c >= "0" && c <= "9") || c == "." || c == "-" || c == ":" || c == "[" || c == "]")) {
+                diagnostic.config(source, "site.url", "unsupported host character")
+            }
+        })
+        if (len(segments) > 2 || (len(segments) == 2 && segments[1] != "")) {
+            diagnostic.config(source, "site.url", "deployment base paths are not supported yet")
+        }
+    }
+    raw + {title: title, language: language, description: description, url: url, base_path: ""}
+}
+
+export val load = fn(project:str = ".", overrides:map = {}):SiteConfig {
+    if (fs.separator != "/") { paths.fail("this milestone supports POSIX filesystems only") }
+    val root = paths.normalize(project)
+    io.safe(root)
+    val rootInfo = fs.stat(root)
+    if (rootInfo == nil || rootInfo.kind != "directory") { paths.fail("project directory not found: $root") }
+    known(overrides, ["config", "output", "strict"], "CLI/API", "", true)
+    val configName = relative(text(overrides, "config", "site.toml", "CLI/API"), "CLI/API", "config")
+    val source = paths.normalize(fs.join([root, configName]))
+    io.safe(source)
+    val configInfo = fs.stat(source)
+    if (configInfo == nil && overrides.config != nil) {
+        diagnostic.config(source, "config", "explicit configuration file not found")
+    }
+    if (configInfo != nil && configInfo.kind != "file") {
+        diagnostic.config(source, "config", "expected a regular TOML file")
+    }
+    val raw = if (configInfo == nil) { {} } else { parseFile(source) }
+    val build = table(raw, "build", source)
+    val fileStrict = boolean(build, "strict", true, source, "build.")
+    val strict = boolean(overrides, "strict", fileStrict, "CLI/API")
+    var warnings = known(raw, ["site", "paths", "build", "defaults", "markdown", "features", "menus"], source, "", strict)
+    warnings = warnings + known(build, ["strict", "clean_urls", "drafts"], source, "build.", strict)
+    val cleanUrls = boolean(build, "clean_urls", true, source, "build.")
+    if (boolean(build, "drafts", false, source, "build.")) {
+        diagnostic.config(source, "build.drafts", "draft inclusion requires frontmatter support, which is not implemented yet")
+    }
+
+    val pathTable = table(raw, "paths", source)
+    warnings = warnings + known(pathTable, ["content", "assets", "templates", "data", "output"], source, "paths.", strict)
+    val configuredContent = pathTable.content != nil
+    val candidate = directory(root, relative(text(pathTable, "content", "content", source, "paths."), source, "paths.content"), source, "paths.content", configuredContent)
+    val contentRelative = if (fs.stat(candidate) == nil) { "." }
+        else { relative(text(pathTable, "content", "content", source, "paths."), source, "paths.content") }
+    val assetRelative = relative(text(pathTable, "assets", "assets", source, "paths."), source, "paths.assets")
+    val templateRelative = relative(text(pathTable, "templates", "templates", source, "paths."), source, "paths.templates")
+    val dataRelative = relative(text(pathTable, "data", "data", source, "paths."), source, "paths.data")
+    val fileOutput = text(pathTable, "output", "dist", source, "paths.")
+    val outputSource = if (overrides.output != nil) { "CLI/API" } else { source }
+    val outputRelative = relative(text(overrides, "output", fileOutput, "CLI/API"), outputSource, "paths.output")
+    if (outputRelative == ".") { diagnostic.config(outputSource, "paths.output", "must not be the project root") }
+    each([outputRelative, outputRelative + ".ssg-stage", outputRelative + ".ssg-backup"], fn(destination:str) {
+        // Root content is the convention-based exception: publication paths are pruned from discovery.
+        val inputs = [assetRelative, templateRelative, dataRelative] + (if (contentRelative == ".") { [] } else { [contentRelative] })
+        each(inputs, fn(input:str) {
+            if (inside(destination, input) || inside(input, destination)) {
+                diagnostic.config(outputSource, "paths.output", "publication path $destination overlaps input $input")
+            }
+        })
+        if (inside(configName, destination)) {
+            diagnostic.config(outputSource, "paths.output", "publication path overlaps configuration file $configName")
+        }
+    })
+
+    val defaults = table(raw, "defaults", source)
+    warnings = warnings + known(defaults, ["template"], source, "defaults.", strict)
+    if (text(defaults, "template", "default", source, "defaults.") != "default") {
+        diagnostic.config(source, "defaults.template", "custom templates are not supported yet")
+    }
+    val markdown = table(raw, "markdown", source)
+    warnings = warnings + known(markdown, ["heading_ids", "highlight", "allow_html"], source, "markdown.", strict)
+    each(["heading_ids", "highlight", "allow_html"], fn(option:str) {
+        if (boolean(markdown, option, false, source, "markdown.")) {
+            diagnostic.config(source, "markdown." + option, "this feature is not supported yet")
+        }
+    })
+    val features = table(raw, "features", source)
+    warnings = warnings + known(features, ["search", "sitemap"], source, "features.", strict)
+    each(["search", "sitemap"], fn(option:str) {
+        if (boolean(features, option, false, source, "features.")) {
+            diagnostic.config(source, "features." + option, "this feature is not supported yet")
+        }
+    })
+    if (len(table(raw, "menus", source)) != 0) { diagnostic.config(source, "menus", "explicit menus are not supported yet") }
+    val metadata = siteMetadata(table(raw, "site", source), root, source)
+    val reserved = ["dist", "dist.ssg-stage", "dist.ssg-backup", "assets", "templates", "data", "src", "tests", "docs", "slug-lang", "clutch", "target", "examples", "resources"]
+    val excluded = if (contentRelative == ".") {
+        reserved + [outputRelative, outputRelative + ".ssg-stage", outputRelative + ".ssg-backup",
+            assetRelative, templateRelative, dataRelative, configName]
+    } else { [] }
+    {
+        root: root, source: source,
+        content: directory(root, contentRelative, source, "paths.content", true),
+        output: paths.normalize(fs.join([root, outputRelative])),
+        assets: directory(root, assetRelative, source, "paths.assets", false),
+        templates: directory(root, templateRelative, source, "paths.templates", false),
+        data: directory(root, dataRelative, source, "paths.data", false),
+        title: metadata.title, site: metadata, strict: strict, cleanUrls: cleanUrls,
+        excluded: excluded, warnings: warnings,
+    }
+}

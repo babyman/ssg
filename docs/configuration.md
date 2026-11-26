@@ -1,0 +1,132 @@
+# Site configuration
+
+SSG loads site.toml from the project root when it exists. A missing default
+file keeps convention-based behavior; an explicitly selected missing file
+is an error.
+
+```sh
+"$SLUG_HOME/target/release/slug" src/main.slug build --project examples/configured
+"$SLUG_HOME/target/release/slug" src/main.slug check --project examples/configured
+"$SLUG_HOME/target/release/slug" src/main.slug build --project examples/configured --config site.toml --output dist --strict
+```
+
+Configuration precedence is built-in defaults, then the selected TOML file,
+then explicit CLI/API overrides. Site configuration does not read Slug's
+cfg environment variables. CLI flags use separate values, not --name=value.
+Duplicate options, conflicting strict flags, and missing values are errors.
+
+## Supported fields
+
+```toml
+[site]
+title = "A Slug website"
+description = "Built entirely with Slug"
+language = "en"
+url = "https://example.com"
+
+[site.social]
+github = "sluglang"
+
+[paths]
+content = "pages"
+assets = "static"
+templates = "layouts"
+data = "records"
+output = "dist"
+
+[build]
+strict = true
+clean_urls = false
+
+[defaults]
+template = "default"
+```
+
+| Field | Default | Current behavior |
+|---|---|---|
+| site.title | Project path's last component, or Website for . | Escaped in the built-in title and available in config.site. |
+| site.description | Empty | Escaped in the description meta tag. |
+| site.language | en | Escaped in the HTML language attribute. |
+| site.url | Empty | Optional root-hosted http(s) URL metadata; no canonical links or sitemap are generated yet. |
+| paths.content | content if present, otherwise project root | An explicitly configured content directory must exist. |
+| paths.assets | assets | Optional directory, copied to output/assets. |
+| paths.templates | templates | Reserved input directory only; custom templates are not loaded yet. |
+| paths.data | data | Reserved input directory only; structured data is not loaded yet. |
+| paths.output | dist | Owned output directory, replaced after successful planning. |
+| build.strict | true | Unknown generator properties fail. With false, they produce warnings. |
+| build.clean_urls | true | Set false for .html routes on non-index pages. |
+| defaults.template | default | Only the built-in default template is currently supported. |
+
+All known fields are type-checked even in non-strict mode. Arbitrary site
+metadata, including nested tables, is preserved in config.site and passed
+to the renderer. site.base_path is generator-owned and cannot be supplied.
+It is currently the empty string. Blank titles/languages are rejected.
+The URL implementation currently accepts a limited ASCII host syntax and
+root deployment only; full URL handling and subpath deployment are deferred.
+
+With clean_urls=false, about.md produces about.html at /about.html.
+index.md still produces index.html at /, and guide/index.md still produces
+guide/index.html at /guide/. Routes never derive from titles.
+
+## Paths and publication
+
+--project resolves against the process working directory. All other paths,
+including --config and --output, are relative to that project root even
+when the selected TOML file is in a nested directory. Absolute configured
+paths and parent traversal are rejected. Paths use POSIX semantics.
+
+Output, staging, and backup locations must not overlap content, assets,
+templates, data, or the selected configuration file. In project-root
+content mode, output and its staging/backup directories are explicitly
+excluded from discovery; the same applies to configured asset/template/data
+directories. Existing reserved root directories remain excluded.
+
+The existing symlink rejection and ownership rules apply to custom paths.
+An existing output directory must carry the exact SSG ownership marker.
+Successful publication replaces all files in an owned output directory.
+Changing paths.output leaves the former output in place; it does not transfer
+ownership or delete the previous directory. Do not choose a previous output
+directory as content.
+
+check loads, validates, and renders without creating output parents or
+publishing files. build creates missing output parents only during publication.
+Unknown-property warnings appear in CLI output and remain available to
+library callers through config.warnings.
+
+## Overrides and public API
+
+```slug
+val site = import("ssg.site")
+val config = site.load("examples/configured", {
+    config: "site.toml",
+    output: "dist",
+    strict: true,
+})
+val outputPlan = site.plan(site.discover(config))
+site.write(outputPlan)
+// Or: site.build("examples/configured", {output: "dist"})
+```
+
+CLI --strict and --no-strict override build.strict. --output overrides
+paths.output; --config selects a file instead of site.toml. Known invalid
+field types are errors even if an override would replace the value.
+Typed configuration is exported as ssg.config.SiteConfig; page and section
+contracts remain future work.
+
+## Diagnostics and unavailable features
+
+Configuration validation throws an Error of type ssg.config with code
+SSG-CONFIG-001 and data.source/data.property. TOML/read failures use
+SSG-CONFIG-002, preserve the underlying error as cause, and retain parser
+line/column in data.location when present. General path/symlink and output
+ownership failures can still use ssg.validation.
+
+Frontmatter and section.toml are not implemented yet. --drafts is not
+accepted, and build.drafts=true is an error. Custom templates, nonempty
+menus, heading IDs, highlighting, raw HTML, search, and sitemaps also produce
+errors when requested. Their boolean feature flags may explicitly be false.
+
+The installed TOML parser supports strings, decimal integers, booleans,
+arrays, inline tables, dotted keys, and table headers. Arrays of tables,
+floats, dates/times, multiline strings, and nondecimal integers remain
+unsupported. See [the library audit](library-capabilities.md).

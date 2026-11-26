@@ -4,11 +4,15 @@ A library-first static site generator written in Slug. The design and roadmap
 are in [the brief](docs/ssg-brief.md). Track completed work and next steps in
 [the implementation checklist](docs/implementation-plan.md).
 
-The first implementation covers milestones 0 and 1: Markdown discovery, safe
-HTML, built-in Mustache presentation and CSS, clean URLs, global assets, and
-validated output planning. Configuration, frontmatter, custom templates,
-source-relative link rewriting, local assets, and preview are later milestones.
-`site.toml`, `section.toml`, and frontmatter currently produce explicit errors.
+The generator supports Markdown discovery, safe HTML, built-in Mustache
+presentation and CSS, clean URLs, global assets, and validated output planning.
+The first configuration increment adds site.toml metadata/paths, strict
+validation, CLI overrides, and optional .html routes. See
+[configuration](docs/configuration.md) and [the configured example](examples/configured/site.toml).
+
+Frontmatter, section configuration, custom templates, source-relative link
+rewriting, local assets, and preview remain later work. Requested unavailable
+features produce explicit errors.
 
 ## Run
 
@@ -20,6 +24,7 @@ and Mustache clutches. No Rust build or runtime installation is needed.
 "$SLUG_HOME/target/release/slug" src/main.slug check --project examples/minimal
 "$SLUG_HOME/target/release/slug" src/main.slug build --project examples/minimal
 "$SLUG_HOME/target/release/slug" src/main.slug build --project examples/documentation
+"$SLUG_HOME/target/release/slug" src/main.slug build --project examples/configured
 "$SLUG_HOME/target/release/slug" tests/all.slug
 ```
 
@@ -30,8 +35,8 @@ from the working directory. Input paths and output paths use POSIX semantics.
 ## Content conventions
 
 Use `content/` if present, otherwise the project directory. Only lowercase
-`.md` files become pages. Hidden files/directories are excluded. In project-root fallback mode, reserved top-level
-directories (including docs, src, tests, templates, assets, data and output)
+`.md` files become pages. Hidden files/directories are excluded. In project-root
+fallback mode, reserved top-level directories (including docs, src, tests, templates, assets, data and output)
 are also excluded. Filenames used in URLs must contain ASCII letters, digits,
 dots, hyphens or underscores. Symlinks and special files are rejected.
 

@@ -8,23 +8,7 @@ val site = import("ssg.site")
 val markdown = import("slug.text.markdown")
 val mustache = import("slug.text.mustache")
 val toml = import("slug.fmt.toml")
-// macOS returns /var/folders paths through its conventional /var symlink.
-// Use the physical spelling only for test scratch space; application inputs
-// continue to reject symbolic links.
-val temporaryProject = fn():str {
-    val path = fs.temporaryDirectory("ssg-test-")
-    if (paths.starts(path, "/var/")) {
-        val alias = fs.stat("/var")
-        val physical = fs.stat("/private" + path)
-        if (alias != nil && alias.kind == "link" && physical != nil && physical.kind == "directory") {
-            return "/private" + path
-        }
-    }
-    path
-}
-
-val bytes = import("slug.bytes")
-val find = fn(text:str, needle:str):num|nil { bytes.find(strings.toBytes(text), strings.toBytes(needle)) }
+val {temporaryProject, find} = import("support")
 
 @test
 export val libraryContracts = fn() {
@@ -102,8 +86,8 @@ export val unownedAndUnsupportedInputs = fn() {
     io.write(root + "/dist/keep.txt", "user data")
     test.assertThrows(fn() { site.build(root) }, "ssg.validation")
     test.assertEqual(io.text(root + "/dist/keep.txt"), "user data")
-    io.write(root + "/site.toml", "[site]\ntitle = 'Soon'")
-    test.assertThrows(fn() { site.load(root) }, "ssg.validation")
+    io.write(root + "/site.toml", "[features]\nsearch = true")
+    test.assertThrows(fn() { site.load(root) }, "ssg.config")
     fs.remove(root + "/site.toml")
     io.write(root + "/index.md", "+++\ntitle = 'Soon'\n+++\n# Home")
     test.assertThrows(fn() { site.discover(site.load(root)) }, "ssg.validation")

@@ -7,11 +7,12 @@ val {each} = import("slug.std")
 export val stylesheet:str = 'html{font:18px/1.65 system-ui,sans-serif;color:#20252b;background:#fafaf8}body{max-width:76ch;margin:3rem auto;padding:0 1.5rem}a{color:#245a9d}nav{display:flex;flex-wrap:wrap;gap:1rem;border-bottom:1px solid #ccd0d4;padding-bottom:1rem}pre{overflow:auto;padding:1rem;background:#eceeea}img{max-width:100%}code{font-size:.9em}h1,h2,h3{line-height:1.2}table{border-collapse:collapse}td,th{border:1px solid #ccd0d4;padding:.4rem}'
 
 val template:str = '<!DOCTYPE html>
-<html lang="en">
+<html lang="{{site.language}}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{page.title}} | {{site.title}}</title>
+<meta name="description" content="{{site.description}}">
 <link rel="stylesheet" href="/assets/ssg.css">
 </head>
 <body>
@@ -36,13 +37,13 @@ export val title = fn(source:str, markdownSource:str):str {
     heading ?? paths.basename(source)[0:len(paths.basename(source)) - 3]
 }
 
-export val page = fn(document:map, siteTitle:str, pages:list<map>):str {
+export val page = fn(document:map, metadata:map, pages:list<map>):str {
     val {map} = import("slug.std")
     val navigation = map(pages, fn(item:map):map {
         {title: item.title, route: item.route, active: item.source == document.source}
     })
     mustache.render(template, {
-        site: {title: siteTitle},
+        site: metadata,
         page: {title: document.title, html: markdown.toHtml(document.markdown)},
         navigation: navigation,
     })

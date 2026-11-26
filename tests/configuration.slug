@@ -1,0 +1,296 @@
+val test = import("slug.test")
+val fs = import("slug.io.fs")
+val io = import("ssg.io")
+val site = import("ssg.site")
+val cli = import("ssg.cli")
+val paths = import("ssg.paths")
+val {temporaryProject, find} = import("support")
+val {each} = import("slug.std")
+
+@test
+export val configurationDefaults = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/index.md", "# Home")
+    val config = site.load(root)
+    test.assertEqual(config.content, root)
+    test.assertEqual(config.output, root + "/dist")
+    test.assertEqual(config.site.title, paths.basename(root))
+    test.assertEqual(config.site.language, "en")
+    test.assertEqual(config.site.description, "")
+    test.assertTrue(config.cleanUrls)
+    test.assertTrue(config.strict)
+    test.assertEqual(config.warnings, [])
+}
+
+@test
+export val metadataAndRendering = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/content/index.md", "# Home")
+    io.write(root + "/site.toml", '[site]
+title = "<Slug>"
+language = "fr"
+description = "Small & safe"
+url = "https://example.com/"
+[site.author]
+name = "Contributors"
+[site.social]
+github = "sluglang"
+')
+    val config = site.load(root)
+    test.assertEqual(config.site.author, {name: "Contributors"})
+    test.assertEqual(config.site.social, {github: "sluglang"})
+    test.assertEqual(config.site.base_path, "")
+    site.build(root)
+    val html = io.text(root + "/dist/index.html")
+    test.assertTrue(find(html, '<html lang="fr">') != nil)
+    test.assertTrue(find(html, 'Home | &lt;Slug&gt;') != nil)
+    test.assertTrue(find(html, 'content="Small &amp; safe"') != nil)
+}
+
+@test
+export val customPathsAndOverrides = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/pages/index.md", "# Home")
+    io.write(root + "/pages/about.md", "# About")
+    io.write(root + "/static/logo.txt", "logo")
+    io.write(root + "/config/website.toml", '[site]
+title = "Configured"
+[paths]
+content = "pages"
+assets = "static"
+templates = "layouts"
+data = "records"
+output = "published/site"
+[build]
+clean_urls = false
+')
+    val config = site.load(root, {config: "config/website.toml", output: "deploy/site"})
+    test.assertEqual(config.content, root + "/pages")
+    test.assertEqual(config.assets, root + "/static")
+    test.assertEqual(config.templates, root + "/layouts")
+    test.assertEqual(config.data, root + "/records")
+    test.assertEqual(config.output, root + "/deploy/site")
+    test.assertEqual(config.source, root + "/config/website.toml")
+    val plan = site.plan(site.discover(config))
+    test.assertEqual(fs.stat(root + "/deploy"), nil, "check must not create output parents")
+    site.write(plan)
+    test.assertTrue(find(io.text(root + "/deploy/site/about.html"), 'href="/about.html"') != nil)
+    test.assertEqual(io.text(root + "/deploy/site/assets/logo.txt"), "logo")
+    test.assertEqual(fs.stat(root + "/published"), nil, "CLI output must override TOML")
+    val first = io.text(root + "/deploy/site/index.html")
+    site.write(site.plan(site.discover(site.load(root, {config: "config/website.toml", output: "deploy/site"}))))
+    test.assertEqual(io.text(root + "/deploy/site/index.html"), first)
+}
+
+@test
+export val strictAndPermissiveConfiguration = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/index.md", "# Home")
+    io.write(root + "/site.toml", '[unexpected]
+option = true
+[build]
+strict = false
+typo = true
+')
+    val config = site.load(root)
+    test.assertFalse(config.strict)
+    test.assertEqual(len(config.warnings), 2)
+    test.assertTrue(find(config.warnings[0], "unexpected") != nil)
+    test.assertTrue(find(config.warnings[1], "build.typo") != nil)
+    test.assertThrows(fn() { site.load(root, {strict: true}) }, "ssg.config")
+    io.write(root + "/site.toml", "[paths]\nouput = 'typo'")
+    test.assertThrows(fn() { site.load(root) }, "ssg.config")
+    test.assertFalse(site.load(root, {strict: false}).strict)
+}
+
+@test
+export val invalidTypesAndUnknownKeys = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/index.md", "# Home")
+    each([
+        "site = 'invalid'", "build = true", "paths = []", "defaults = 1",
+        "markdown = false", "features = 7", "menus = []",
+        "[site]\ntitle = 1", "[site]\nlanguage = false", "[site]\ndescription = []",
+        "[site]\nurl = 5", "[build]\nstrict = 'true'", "[build]\nclean_urls = 1",
+        "[paths]\nassets = false", "[defaults]\ntemplate = 1",
+        "[markdown]\nallow_html = 'false'", "[features]\nsearch = 'false'",
+        "[build]\nunknown = true", "[defaults]\nunrecognized = 'value'",
+    ], fn(content:str) {
+        io.write(root + "/site.toml", content)
+        test.assertThrows(fn() { site.load(root) }, "ssg.config")
+    })
+    test.assertThrows(fn() { site.load(root, {unrecognized: true}) }, "ssg.config")
+}
+
+@test
+export val unavailableFeaturesAreExplicit = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/index.md", "# Home")
+    each([
+        "[build]\ndrafts = true", "[markdown]\nheading_ids = true",
+        "[markdown]\nhighlight = true", "[markdown]\nallow_html = true",
+        "[features]\nsearch = true", "[features]\nsitemap = true",
+        "[defaults]\ntemplate = 'custom'", "[menus]\nmain = []",
+        "[site]\nbase_path = '/override'", "[site]\nurl = 'https://example.com/prefix/'",
+    ], fn(content:str) {
+        io.write(root + "/site.toml", content)
+        test.assertThrows(fn() { site.load(root, {strict: false}) }, "ssg.config")
+    })
+    io.write(root + "/site.toml", '[build]
+drafts = false
+[markdown]
+heading_ids = false
+highlight = false
+allow_html = false
+[features]
+search = false
+sitemap = false
+[defaults]
+template = "default"
+')
+    test.assertEqual(site.load(root).title, paths.basename(root))
+}
+
+@test
+export val configDiagnostics = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/index.md", "# Home")
+    io.write(root + "/site.toml", "[site]\ntitle =")
+    val syntax = test.assertThrows(fn() { site.load(root) }, "ssg.config")
+    match syntax {
+        {code: code, data: data, cause: cause} => {
+            test.assertEqual(code, "SSG-CONFIG-002")
+            test.assertEqual(data.source, root + "/site.toml")
+            test.assertEqual(data.location.line, 2)
+            test.assertTrue(data.location.column > 0)
+            test.assertEqual(cause.type, "toml.parse")
+        }
+        _ => test.fail("expected source-aware syntax error")
+    }
+    io.write(root + "/site.toml", "[paths]\noutput = 1")
+    val invalid = test.assertThrows(fn() { site.load(root) }, "ssg.config")
+    match invalid {
+        {code: code, data: data} => {
+            test.assertEqual(code, "SSG-CONFIG-001")
+            test.assertEqual(data.source, root + "/site.toml")
+            test.assertEqual(data.property, "paths.output")
+        }
+        _ => test.fail("expected property diagnostic")
+    }
+    test.assertThrows(fn() { site.load(root, {config: "missing.toml"}) }, "ssg.config")
+    test.assertThrows(fn() { site.load(root, {config: "."}) }, "ssg.config")
+}
+
+@test
+export val unsafeAndOverlappingPaths = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/content/index.md", "# Home")
+    each([
+        "[paths]\noutput = '.'", "[paths]\noutput = '/outside'",
+        "[paths]\noutput = '../outside'", "[paths]\noutput = 'content/published'",
+        "[paths]\noutput = 'assets'", "[paths]\noutput = 'templates/cache'",
+        "[paths]\noutput = 'data'", "[paths]\noutput = 'content'",
+        "[paths]\ncontent = 'missing'", "[paths]\ncontent = '../outside'",
+        "[paths]\nassets = '/outside'", "[paths]\nassets = '.'",
+        "[paths]\nassets = 'dist.ssg-stage/static'",
+        "[paths]\ndata = 'dist.ssg-backup/records'",
+    ], fn(content:str) {
+        io.write(root + "/site.toml", content)
+        test.assertThrows(fn() { site.load(root) }, "ssg.config")
+        test.assertEqual(fs.stat(root + "/dist"), nil)
+    })
+    io.write(root + "/site.toml", "[paths]\noutput = 'publishing'\ncontent = 'publishing/pages'")
+    io.write(root + "/publishing/pages/index.md", "# Home")
+    test.assertThrows(fn() { site.load(root) }, "ssg.config")
+    test.assertThrows(fn() { site.load(root, {config: "../outside.toml"}) }, "ssg.config")
+}
+
+@test
+export val nestedOutputIsPrunedInRootMode = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/index.md", "# Home")
+    io.write(root + "/site.toml", '[paths]
+output = "publish/site"
+assets = "static/files"
+templates = "presentation"
+data = "records"
+')
+    io.write(root + "/static/files/manual.md", "asset content")
+    io.write(root + "/presentation/template.md", "template content")
+    io.write(root + "/records/data.md", "data content")
+    site.build(root)
+    io.write(root + "/publish/site/old.md", "# Must not become a page")
+    val model = site.discover(site.load(root))
+    test.assertEqual(len(model.pages), 1)
+    test.assertEqual(model.pages[0].source, "index.md")
+    site.build(root)
+    test.assertEqual(fs.stat(root + "/publish/site/old.md"), nil)
+    test.assertEqual(io.text(root + "/publish/site/assets/manual.md"), "asset content")
+    io.write(root + "/site.toml", "[paths]\nassets = '.'")
+    test.assertThrows(fn() { site.load(root) }, "ssg.config")
+}
+
+@test
+export val configurationInsideOutputIsRejected = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/index.md", "# Home")
+    io.write(root + "/publish/settings.toml", "[paths]\noutput = 'publish'")
+    test.assertThrows(fn() { site.load(root, {config: "publish/settings.toml"}) }, "ssg.config")
+}
+
+@test
+export val cliParsingAndFailures = fn() {
+    val result = cli.parse(["check", "--output", "public", "--project", "example", "--config", "config/site.toml", "--no-strict"])
+    test.assertEqual(result.project, "example")
+    test.assertEqual(result.command, "check")
+    test.assertEqual(result.overrides, {output: "public", config: "config/site.toml", strict: false})
+    test.assertTrue(cli.parse(["build", "--help"]).help)
+    test.assertTrue(cli.parse([]).help)
+    each([
+        ["unknown"], ["build", "--output"], ["check", "--config", "--strict"],
+        ["build", "--project", ""], ["check", "--strict", "--no-strict"],
+        ["check", "--project", "a", "--project", "b"], ["build", "--unknown"],
+        ["check", "extra"], ["build", "--drafts"],
+    ], fn(args:list<str>) { test.assertThrows(fn() { cli.parse(args) }, "ssg.validation") })
+}
+
+@test
+export val htmlRoutesAndCollisions = fn() {
+    test.assertEqual(paths.route("index.md", false), {route: "/", output: "index.html"})
+    test.assertEqual(paths.route("guide/index.md", false), {route: "/guide/", output: "guide/index.html"})
+    test.assertEqual(paths.route("guide/types.md", false), {route: "/guide/types.html", output: "guide/types.html"})
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/content/index.md", "# Home")
+    io.write(root + "/content/assets.md", "# Conflicting page")
+    io.write(root + "/assets/ssg.css", "reserved")
+    io.write(root + "/site.toml", "[build]\nclean_urls = false")
+    test.assertThrows(fn() { site.build(root) }, "ssg.validation")
+}
+
+@test
+export val invalidConfigPreservesPublishedSite = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/content/index.md", "# Original")
+    site.build(root)
+    val previous = io.text(root + "/dist/index.html")
+    io.write(root + "/site.toml", "[features]\nsearch = true")
+    test.assertThrows(fn() { site.build(root) }, "ssg.config")
+    test.assertEqual(io.text(root + "/dist/index.html"), previous)
+    test.assertEqual(fs.stat(root + "/dist.ssg-stage"), nil)
+    io.write(root + "/other/keep.txt", "unowned")
+    io.write(root + "/site.toml", "[paths]\noutput = 'other'")
+    test.assertThrows(fn() { site.build(root) }, "ssg.validation")
+    test.assertEqual(io.text(root + "/other/keep.txt"), "unowned")
+}

@@ -1,21 +1,15 @@
 val site = import("ssg.site")
-val paths = import("ssg.paths")
+val cli = import("ssg.cli")
+val {each} = import("slug.std")
 
 val main = fn(args:list):num {
-    if (len(args) == 0 || args == ["--help"] || args == ["help"]) {
-        println("Slug Site Generator\nUsage: slug src/main.slug <build|check> [--project <directory>]")
-        return 0
-    }
-    val command = args[0]
-    if (command != "build" && command != "check") { paths.fail("unknown command: $command (use --help)") }
-    var project = "."
-    if (len(args) != 1) {
-        if (len(args) != 3 || args[1] != "--project") { paths.fail("expected --project <directory> (use --help)") }
-        project = args[2]
-    }
-    val outputPlan = site.plan(site.discover(site.load(project)))
-    if (command == "build") { site.write(outputPlan) }
-    val verb = if (command == "build") { "Built" } else { "Checked" }
+    val options = cli.parse(args)
+    if (options.help) { println(cli.help); return 0 }
+    val config = site.load(options.project, options.overrides)
+    each(config.warnings, fn(warning:str) { println("Warning: $warning") })
+    val outputPlan = site.plan(site.discover(config))
+    if (options.command == "build") { site.write(outputPlan) }
+    val verb = if (options.command == "build") { "Built" } else { "Checked" }
     println("$verb ${outputPlan.pages} page(s): ${outputPlan.config.output}")
     0
 }

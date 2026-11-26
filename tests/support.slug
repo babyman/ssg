@@ -1,0 +1,21 @@
+val fs = import("slug.io.fs")
+val paths = import("ssg.paths")
+val strings = import("slug.string")
+// macOS returns /var/folders paths through its conventional /var symlink.
+// Use the physical spelling only for test scratch space; application inputs
+// continue to reject symbolic links.
+export val temporaryProject = fn():str {
+    val path = fs.temporaryDirectory("ssg-test-")
+    if (paths.starts(path, "/var/")) {
+        val alias = fs.stat("/var")
+        val physical = fs.stat("/private" + path)
+        if (alias != nil && alias.kind == "link" && physical != nil && physical.kind == "directory") {
+            return "/private" + path
+        }
+    }
+    path
+}
+
+val bytes = import("slug.bytes")
+export val find = fn(text:str, needle:str):num|nil { bytes.find(strings.toBytes(text), strings.toBytes(needle)) }
+
