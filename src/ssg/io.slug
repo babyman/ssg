@@ -1,0 +1,68 @@
+val fs = import("slug.io.fs")
+val strings = import("slug.string")
+val paths = import("ssg.paths")
+val {each} = import("slug.std")
+
+// Inspect every ancestor, because stat does not follow only the final link.
+export val safe = fn(path:str):nil {
+    val normalized = paths.normalize(path)
+    var current = if (paths.starts(normalized, "/")) { "/" } else { "." }
+    each(strings.split(normalized, "/"), fn(part:str) {
+        if (part != "" && part != ".") {
+            current = fs.join([current, part])
+            val info = fs.stat(current)
+            if (info != nil && info.kind == "link") { paths.fail("symbolic links are not supported: $current") }
+        }
+    })
+}
+
+export val read = fn(path:str, limit:num = 65536):bytes {
+    safe(path)
+    val file = fs.openRead(path)
+    defer { fs.close(file) }
+    val go = fn(out:bytes):bytes {
+        match fs.read(file, 65536) {
+            nil => out
+            chunk => {
+                if (len(out) + len(chunk) > limit) { paths.fail("file exceeds $limit bytes: $path") }
+                recur(out + chunk)
+            }
+        }
+    }
+    go(strings.toBytes(""))
+}
+
+export val text = fn(path:str):str { strings.fromBytes(read(path)) }
+
+export val write = fn(path:str, content:str|bytes):nil {
+    safe(path)
+    fs.makeDirectory(paths.parent(path), true)
+    val file = fs.openWrite(path)
+    defer { fs.close(file) }
+    fs.write(file, content)
+    nil
+}
+
+// Sorted depth-first discovery. Hidden paths and reserved root directories are excluded.
+export val walk = fn(root:str, excluded:list<str> = []):list<str> {
+    val {contains} = import("slug.std")
+    val visit = fn(relative:str):list<str> {
+        val directory = fs.join([root, relative])
+        safe(directory)
+        var found:list<str> = []
+        each(fs.list(directory), fn(name:str) {
+            if (!paths.starts(name, ".") && !(relative == "" && contains(excluded, name))) {
+                val next = if (relative == "") { name } else { relative + "/" + name }
+                val full = fs.join([root, next])
+                val info = fs.stat(full)
+                if (info == nil) { paths.fail("input disappeared: $full") }
+                if (info.kind == "link") { paths.fail("symbolic links are not supported: $full") }
+                if (info.kind == "directory") { found = found + visit(next) }
+                else if (info.kind == "file") { found = found :+ next }
+                else { paths.fail("unsupported file type: $full") }
+            }
+        })
+        found
+    }
+    visit("")
+}

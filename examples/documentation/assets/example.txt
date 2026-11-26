@@ -1,0 +1,1 @@
+Global assets are copied without modification.

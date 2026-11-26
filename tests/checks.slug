@@ -1,0 +1,168 @@
+val test = import("slug.test")
+val fs = import("slug.io.fs")
+val strings = import("slug.string")
+val io = import("ssg.io")
+val paths = import("ssg.paths")
+val render = import("ssg.render")
+val site = import("ssg.site")
+val markdown = import("slug.text.markdown")
+val mustache = import("slug.text.mustache")
+val toml = import("slug.fmt.toml")
+// macOS returns /var/folders paths through its conventional /var symlink.
+// Use the physical spelling only for test scratch space; application inputs
+// continue to reject symbolic links.
+val temporaryProject = fn():str {
+    val path = fs.temporaryDirectory("ssg-test-")
+    if (paths.starts(path, "/var/")) {
+        val alias = fs.stat("/var")
+        val physical = fs.stat("/private" + path)
+        if (alias != nil && alias.kind == "link" && physical != nil && physical.kind == "directory") {
+            return "/private" + path
+        }
+    }
+    path
+}
+
+val bytes = import("slug.bytes")
+val find = fn(text:str, needle:str):num|nil { bytes.find(strings.toBytes(text), strings.toBytes(needle)) }
+
+@test
+export val libraryContracts = fn() {
+    test.assertEqual(toml.parse("[site]\ntitle = 'Test'"), {site: {title: "Test"}})
+    test.assertEqual(mustache.render("{{title}} {{{html}}}", {title: "<&>", html: "<p>Hi</p>"}), "&lt;&amp;&gt; <p>Hi</p>")
+    test.assertEqual(markdown.toHtml("# Hello"), "<h1>Hello</h1>\n")
+    test.assertThrows(fn() { toml.parse("[[menus.main]]\nlabel = 'Home'") }, "toml.parse")
+}
+
+@test
+export val pathsAndTitles = fn() {
+    test.assertEqual(paths.normalize("./hello//world/"), "hello/world")
+    test.assertThrows(fn() { paths.normalize("../outside") }, "ssg.validation")
+    test.assertThrows(fn() { paths.route("unsafe name.md") }, "ssg.validation")
+    test.assertEqual(render.title("fallback.md", "```md\n# False\n```\n# Real"), "Real")
+}
+
+@test
+export val collisions = fn() {
+    test.assertThrows(fn() { site.validate([{path: "a/index.html"}, {path: "a/index.html"}]) }, "ssg.validation")
+    test.assertThrows(fn() { site.validate([{path: "assets/a"}, {path: "assets/a/b"}]) }, "ssg.validation")
+    test.assertThrows(fn() { site.validate([{path: "../escape"}]) }, "ssg.validation")
+}
+
+@test
+export val minimalBuildAndDeterminism = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/index.md", "# Hello\n\nA **static** site.")
+    val plan = site.plan(site.discover(site.load(root)))
+    test.assertEqual(fs.stat(root + "/dist"), nil, "planning must not publish")
+    test.assertEqual(plan.pages, 1)
+    site.write(plan)
+    val first = io.text(root + "/dist/index.html")
+    test.assertTrue(find(first, "<h1>Hello</h1>") != nil)
+    site.build(root)
+    test.assertEqual(io.text(root + "/dist/index.html"), first)
+    test.assertEqual(io.text(root + "/dist/assets/ssg.css"), render.stylesheet)
+}
+
+@test
+export val nestedPagesAssetsAndStaleRemoval = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/content/index.md", "# Home")
+    io.write(root + "/content/guide/start.md", "# Start")
+    io.write(root + "/assets/logo.bin", strings.toBytes("binary\0data"))
+    site.build(root)
+    test.assertTrue(find(io.text(root + "/dist/guide/start/index.html"), 'href="/guide/start/"') != nil)
+    test.assertEqual(io.read(root + "/dist/assets/logo.bin"), strings.toBytes("binary\0data"))
+    fs.remove(root + "/content/guide/start.md")
+    site.build(root)
+    test.assertEqual(fs.stat(root + "/dist/guide"), nil)
+}
+
+@test
+export val failedBuildPreservesOutput = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/content/index.md", "# Good")
+    site.build(root)
+    val previous = io.text(root + "/dist/index.html")
+    io.write(root + "/content/about.md", "# About")
+    io.write(root + "/content/about/index.md", "# Collision")
+    test.assertThrows(fn() { site.build(root) }, "ssg.validation")
+    test.assertEqual(io.text(root + "/dist/index.html"), previous)
+    test.assertEqual(fs.stat(root + "/dist.ssg-stage"), nil)
+}
+
+@test
+export val unownedAndUnsupportedInputs = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/index.md", "# Home")
+    io.write(root + "/dist/keep.txt", "user data")
+    test.assertThrows(fn() { site.build(root) }, "ssg.validation")
+    test.assertEqual(io.text(root + "/dist/keep.txt"), "user data")
+    io.write(root + "/site.toml", "[site]\ntitle = 'Soon'")
+    test.assertThrows(fn() { site.load(root) }, "ssg.validation")
+    fs.remove(root + "/site.toml")
+    io.write(root + "/index.md", "+++\ntitle = 'Soon'\n+++\n# Home")
+    test.assertThrows(fn() { site.discover(site.load(root)) }, "ssg.validation")
+}
+
+@test
+export val safeMarkdownAndEscapedTitles = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/index.md", "# <script>\n\n[bad](javascript:alert)\n\n<script>alert(1)</script>")
+    site.build(root)
+    val html = io.text(root + "/dist/index.html")
+    test.assertEqual(find(html, "<script>"), nil)
+    test.assertEqual(find(html, 'href="javascript:'), nil)
+}
+
+@test
+export val contentSectionsAndBom = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/content/index.md", strings.chr(65279) + "# Home")
+    io.write(root + "/content/docs/index.md", "# Documentation")
+    val model = site.discover(site.load(root))
+    test.assertEqual(len(model.pages), 2)
+    test.assertEqual(model.pages[0].route, "/docs/")
+    test.assertEqual(model.pages[1].title, "Home")
+}
+
+@test
+export val assetCollisionAndInputLimits = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/index.md", "# Home")
+    io.write(root + "/assets/ssg.css", "reserved")
+    test.assertThrows(fn() { site.build(root) }, "ssg.validation")
+    test.assertEqual(fs.stat(root + "/dist"), nil)
+    fs.remove(root + "/assets/ssg.css")
+    io.write(root + "/index.md", "x" * 65537)
+    test.assertThrows(fn() { site.build(root) }, "ssg.validation")
+}
+
+@test
+export val emptySitesAndSectionConfig = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    test.assertThrows(fn() { site.discover(site.load(root)) }, "ssg.validation")
+    io.write(root + "/index.md", "# Home")
+    io.write(root + "/section.toml", "title = 'Unsupported'")
+    test.assertThrows(fn() { site.discover(site.load(root)) }, "ssg.validation")
+}
+
+@test
+export val renderFailurePreservesOutput = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/index.md", "# Home")
+    site.build(root)
+    val previous = io.text(root + "/dist/index.html")
+    io.write(root + "/index.md", ("> " * 40) + "too deep")
+    test.assertThrows(fn() { site.build(root) }, "markdown.limit")
+    test.assertEqual(io.text(root + "/dist/index.html"), previous)
+}

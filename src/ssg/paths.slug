@@ -1,0 +1,64 @@
+val strings = import("slug.string")
+val {each} = import("slug.std")
+
+export val fail = fn(message:str) {
+    throw Error {type: "ssg.validation", msg: message}
+}
+
+export val starts = fn(text:str, prefix:str):bool {
+    len(text) >= len(prefix) && text[0:len(prefix)] == prefix
+}
+
+export val ends = fn(text:str, suffix:str):bool {
+    len(text) >= len(suffix) && text[len(text) - len(suffix):] == suffix
+}
+
+// POSIX paths only. Refuse traversal rather than guessing the caller's intent.
+export val normalize = fn(path:str):str {
+    if (path == "") { fail("project path must not be empty") }
+    val absolute = starts(path, "/")
+    var parts:list<str> = []
+    each(strings.split(path, "/"), fn(part:str) {
+        if (part == "..") { fail("parent traversal is not allowed: $path") }
+        each(strings.chars(part), fn(c:str) {
+            if (strings.ord(c) < 32 || c == "\\" || c == ":") {
+                fail("unsupported path character in: $path")
+            }
+        })
+        if (part != "" && part != ".") { parts = parts :+ part }
+    })
+    val result = strings.join(parts, "/")
+    if (absolute) { "/" + result } else if (result == "") { "." } else { result }
+}
+
+export val parent = fn(path:str):str {
+    val parts = strings.split(path, "/")
+    val result = strings.join(parts[0:len(parts) - 1], "/")
+    if (result == "") { "." } else { result }
+}
+
+export val basename = fn(path:str):str { strings.split(path, "/")[-1] }
+
+// Restrict source names until URL component encoding is supported.
+export val urlPath = fn(path:str):str {
+    each(strings.chars(path), fn(c:str) {
+        if (!((c >= "a" && c <= "z") || (c >= "A" && c <= "Z") ||
+              (c >= "0" && c <= "9") || c == "/" || c == "." || c == "-" || c == "_")) {
+            fail("URL paths currently require ASCII letters, digits, '.', '-', '_': $path")
+        }
+    })
+    path
+}
+
+@testWith(["index.md"], {route: "/", output: "index.html"},
+          ["guide/index.md"], {route: "/guide/", output: "guide/index.html"},
+          ["about.md"], {route: "/about/", output: "about/index.html"})
+export val route = fn(source:str):map {
+    val safe = urlPath(normalize(source))
+    if (starts(safe, "/") || !ends(safe, ".md")) { fail("expected relative Markdown path: $source") }
+    val stem = safe[0:len(safe) - 3]
+    val base = if (stem == "index") { "" }
+        else if (ends(stem, "/index")) { stem[0:len(stem) - 5] }
+        else { stem + "/" }
+    {route: "/" + base, output: base + "index.html"}
+}

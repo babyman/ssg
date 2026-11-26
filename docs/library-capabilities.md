@@ -1,0 +1,30 @@
+# Installed library audit
+
+Audited against the configured release runner at
+`$SLUG_HOME/target/release/slug`; source checkout revision
+`8b2cbd83991b4e718050dedd0cdf91570890f410`.
+The runner reports `slug-vm 0.1.0 (full build)`.
+The copied language guide records an older baseline. Source revision alone
+does not establish the binary build revision; runnable contract tests verify
+the capabilities used here.
+
+| Module | Available contract | Consequence |
+|---|---|---|
+| slug.text.markdown | toHtml(source, options), safe CommonMark/GFM HTML; 64 KiB default limit | Used directly; raw HTML stays escaped and unsafe schemes are refused. |
+| slug.text.markdown.block / inline | Internal parsing helpers used by the renderer | No public full-document parse/transform/render contract. Need a stable document API for link inspection, rewriting, headings, code blocks, and plain text in milestone 4. Do not rewrite rendered HTML with regex. |
+| slug.text.mustache | parse, render(template, data, partials); escaped ordinary variables | Used for default presentation. Missing partials render empty and recursive expansion has no public depth option: milestone 3 needs explicit missing-partial validation and recursion bounds. |
+| slug.fmt.toml | parse returns maps; strings, decimal integers, booleans, arrays, inline tables, dotted keys and tables | Suitable for basic configuration/frontmatter. Floats, dates, multiline strings, nondecimal integers and arrays of tables are unsupported. Brief's [[menus.main]] and [[platforms]] examples need upstream support or an explicit documented alternative. |
+| slug.io.fs | openRead/openWrite, bounded read, write, close; stat/list; makeDirectory, rename, remove/removeAll, temporaryDirectory, join | Sorted discovery, link rejection, asset copying, and staged publication are possible without new native APIs. stat does not follow final links; every ancestor is inspected. No realpath/open-at containment guarantee against concurrent hostile filesystem changes. |
+| slug.string / slug.std | Unicode scalar strings, UTF-8 conversion, split/join/sort, transformations and iteration | Enough for deterministic sequential builds. URL encoding and general portable path semantics remain future work. |
+| slug.test / slug.test.runner | assertions, @test and @testWith discovery | Application harness returns runner status; library contracts tested alongside behavior. |
+
+No runtime rebuilds, installations, native clutch staging, network access,
+or source execution are part of a site build.
+
+This first slice supports POSIX filesystems and ASCII URL path characters.
+Links remain as authored until milestone 4; use deployed routes for now.
+Only global assets are copied. Symlinks are rejected, not followed.
+Concurrent builds and filesystem mutation during a build are unsupported.
+Publication uses two directory renames with rollback on a failed publish;
+there is a short interval between renames and no crash recovery protocol.
+The previous output remains available after ordinary validation/render errors.

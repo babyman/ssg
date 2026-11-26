@@ -1,0 +1,143 @@
+val fs = import("slug.io.fs")
+val strings = import("slug.string")
+val paths = import("ssg.paths")
+val io = import("ssg.io")
+val render = import("ssg.render")
+val {each} = import("slug.std")
+
+val marker = ".ssg-output"
+val signature = "slug-site-generator v1\n"
+
+export val load = fn(project:str = "."):map {
+    if (fs.separator != "/") { paths.fail("this milestone supports POSIX filesystems only") }
+    val root = paths.normalize(project)
+    io.safe(root)
+    val info = fs.stat(root)
+    if (info == nil || info.kind != "directory") { paths.fail("project directory not found: $root") }
+    if (fs.stat(fs.join([root, "site.toml"])) != nil) {
+        paths.fail("site.toml is not supported until milestone 2")
+    }
+    val candidate = fs.join([root, "content"])
+    io.safe(candidate)
+    val contentInfo = fs.stat(candidate)
+    if (contentInfo != nil && contentInfo.kind != "directory") { paths.fail("content must be a directory: $candidate") }
+    {
+        root: root,
+        content: if (contentInfo == nil) { root } else { candidate },
+        output: fs.join([root, "dist"]),
+        assets: fs.join([root, "assets"]),
+        title: if (root == ".") { "Website" } else { paths.basename(root) },
+    }
+}
+
+export val discover = fn(config:map):map {
+    var pages:list<map> = []
+    val excluded = ["dist", "dist.ssg-stage", "dist.ssg-backup", "assets", "templates", "data", "src", "tests", "docs", "slug-lang", "clutch", "target", "examples", "resources"]
+    each(io.walk(config.content, if (config.content == config.root) { excluded } else { [] }), fn(source:str) {
+        if (paths.basename(source) == "section.toml") { paths.fail("section.toml is not supported until milestone 2: $source") }
+        if (paths.ends(source, ".md")) {
+            var text = io.text(fs.join([config.content, source]))
+            if (paths.starts(text, strings.chr(65279))) { text = text[1:] }
+            if (paths.starts(text, "+++\n") || paths.starts(text, "+++\r\n") || text == "+++") {
+                paths.fail("TOML frontmatter is not supported until milestone 2: $source")
+            }
+            val route = paths.route(source)
+            pages = pages :+ {
+                source: source, title: render.title(source, text), markdown: text,
+                route: route.route, output: route.output,
+            }
+        }
+    })
+    if (len(pages) == 0) { paths.fail("no .md documents found in ${config.content}") }
+    {config: config, pages: pages}
+}
+
+// File/file and file/directory conflicts are checked before rendering or writing.
+export val validate = fn(entries:list<map>):nil {
+    var destinations:list<str> = []
+    each(entries, fn(entry:map) {
+        val destination:str = entry.path
+        if (paths.normalize(destination) != destination || paths.starts(destination, "/") || destination == ".") {
+            paths.fail("unsafe output path: $destination")
+        }
+        each(destinations, fn(previous:str) {
+            if (previous == destination || paths.starts(previous, destination + "/") || paths.starts(destination, previous + "/")) {
+                paths.fail("conflicting output paths: $previous and $destination")
+            }
+        })
+        destinations = destinations :+ destination
+    })
+}
+
+val owned = fn(directory:str):nil {
+    io.safe(directory)
+    val info = fs.stat(directory)
+    if (info != nil) {
+        if (info.kind != "directory") { paths.fail("output is not a directory: $directory") }
+        val ownership = fs.join([directory, marker])
+        if (fs.stat(ownership) == nil || io.text(ownership) != signature) {
+            paths.fail("refusing to replace output without SSG ownership marker: $directory")
+        }
+    }
+}
+
+export val plan = fn(model:map):map {
+    val config = model.config
+    var entries:list<map> = []
+    each(model.pages, fn(page:map) {
+        entries = entries :+ {path: page.output, content: render.page(page, config.title, model.pages)}
+    })
+    entries = entries :+ {path: "assets/ssg.css", content: render.stylesheet}
+    io.safe(config.assets)
+    val assets = fs.stat(config.assets)
+    if (assets != nil) {
+        if (assets.kind != "directory") { paths.fail("assets must be a directory") }
+        each(io.walk(config.assets), fn(source:str) {
+            paths.urlPath(source)
+            val content = io.read(fs.join([config.assets, source]), 8388608)
+            entries = entries :+ {path: "assets/" + source, content: content}
+        })
+    }
+    entries = entries :+ {path: marker, content: signature}
+    validate(entries)
+    owned(config.output)
+    {config: config, entries: entries, pages: len(model.pages)}
+}
+
+export val write = fn(outputPlan:map):nil {
+    validate(outputPlan.entries)
+    val output:str = outputPlan.config.output
+    val stage = output + ".ssg-stage"
+    val backup = output + ".ssg-backup"
+    io.safe(stage)
+    io.safe(backup)
+    if (fs.stat(stage) != nil || fs.stat(backup) != nil) {
+        paths.fail("publication workspace already exists; inspect $stage and $backup before retrying")
+    }
+    owned(output)
+    fs.makeDirectory(stage)
+    var published = false
+    defer {
+        if (!published) { fs.removeAll(stage) }
+    }
+    each(outputPlan.entries, fn(entry:map) { io.write(fs.join([stage, entry.path]), entry.content) })
+    val hadOutput = fs.stat(output) != nil
+    if (hadOutput) { fs.rename(output, backup) }
+    val publish = fn():nil {
+        defer onerror(error) {
+            if (hadOutput) { fs.rename(backup, output) }
+            throw error
+        }
+        fs.rename(stage, output)
+    }
+    publish()
+    published = true
+    if (hadOutput) { fs.removeAll(backup) }
+    nil
+}
+
+export val build = fn(project:str = "."):map {
+    val outputPlan = plan(discover(load(project)))
+    write(outputPlan)
+    {pages: outputPlan.pages, output: outputPlan.config.output}
+}

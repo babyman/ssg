@@ -1,46 +1,76 @@
-# Slug application agent package
+# Slug Site Generator
 
-Draft documentation to copy into projects written in Slug. The distributable
-directory is [slug-lang/](slug-lang/README.md); the application's instructions
-start from [AGENTS.md.template](AGENTS.md.template).
+A library-first static site generator written in Slug. The design and roadmap
+are in [the brief](docs/ssg-brief.md).
 
-## Copy into a project
+The first implementation covers milestones 0 and 1: Markdown discovery, safe
+HTML, built-in Mustache presentation and CSS, clean URLs, global assets, and
+validated output planning. Configuration, frontmatter, custom templates,
+source-relative link rewriting, local assets, and preview are later milestones.
+`site.toml`, `section.toml`, and frontmatter currently produce explicit errors.
 
-From this repository, replacing the destination with your application's path:
+## Run
+
+Use the existing full Slug installation with its core, filesystem, Markdown
+and Mustache clutches. No Rust build or runtime installation is needed.
 
 ```sh
-cp -R agent-docs/slug-lang /path/to/application/slug-lang
+"$SLUG_HOME/target/release/slug" src/main.slug --help
+"$SLUG_HOME/target/release/slug" src/main.slug check --project examples/minimal
+"$SLUG_HOME/target/release/slug" src/main.slug build --project examples/minimal
+"$SLUG_HOME/target/release/slug" src/main.slug build --project examples/documentation
+"$SLUG_HOME/target/release/slug" tests/all.slug
 ```
 
-For a new application with no `AGENTS.md`, copy `AGENTS.md.template` to its
-root as `AGENTS.md`, then fill in the project details. For an existing
-application, merge the relevant instructions into its existing file.
+Serve or deploy the resulting `dist/` with any static host at the domain root.
+The generated site needs no Slug runtime. Paths supplied to `--project` resolve
+from the working directory. Input paths and output paths use POSIX semantics.
 
-The application owns its root `AGENTS.md`. Treat `slug-lang/` as an upstream
-snapshot and keep local conventions outside it. When updating, review the
-incoming package, compare its `VERSION` with the installed runtime revision,
-and replace the old directory in full. Copying over an existing directory
-alone can leave files that upstream removed. Run the examples and application
-tests before accepting an update.
+## Content conventions
 
-## Maintaining the draft
+Use `content/` if present, otherwise the project directory. Only lowercase
+`.md` files become pages. Hidden files/directories are excluded. In project-root fallback mode, reserved top-level
+directories (including docs, src, tests, templates, assets, data and output)
+are also excluded. Filenames used in URLs must contain ASCII letters, digits,
+dots, hyphens or underscores. Symlinks and special files are rejected.
 
-Keep the core guide small and link to detailed specifications and actual
-module sources. Update `slug-lang/VERSION` when changing the package, and
-record the implementation revision used for verification. Links to upstream
-`main` are discovery links; the recorded revision identifies the baseline.
+`index.md` becomes `dist/index.html`; `about.md` becomes
+`dist/about/index.html`; `guide/index.md` becomes `dist/guide/index.html`.
+Titles use the first unindented `# ` heading outside fenced code, falling
+back to the filename. Navigation follows deterministic sorted discovery
+order. This is basic page navigation, not the later hierarchical model.
 
-Validate all Slug fences in `slug-lang/language.md` as standalone programs.
-Check API-reference signatures manually against the corresponding exported
-source declarations, and run their explicitly runnable Slug examples. Signature
-blocks marked `text` omit bodies and are not programs.
-Run the commands in `slug-lang/examples/README.md` with the existing
-`$SLUG_HOME/target/release/slug` and matching installed clutches. Downloading,
-building, or substituting a runtime, or staging native clutches, requires
-explicit user confirmation. Check expected output and exit status,
-including the missing-file case. Review links and run `git diff --check`.
-These checks are currently manual; the draft adds no CI integration.
+Global `assets/` files are copied under `dist/assets/`, byte for byte.
+`assets/ssg.css` is reserved for built-in styling.
+Use deployed links such as `/guide/`; Markdown source links and content-local
+assets are not rewritten yet. The built-in presentation assumes root hosting.
 
-This package teaches applications. Compiler contribution instructions,
-speculative language features, and native shim implementation belong in the
-language repository's existing documentation.
+Markdown is limited to 64 KiB per document; copied assets to 8 MiB each.
+The complete output plan is held in memory; aggregate memory is not bounded.
+Raw HTML is escaped and embedded code is displayed without execution.
+
+## Library and output
+
+```slug
+val site = import("ssg.site")
+val config = site.load("examples/minimal")
+val model = site.discover(config)
+val outputPlan = site.plan(model)
+site.write(outputPlan)
+// Or: site.build("examples/minimal")
+```
+
+`check` loads and renders the complete plan without writing output.
+Conflicting files and directory paths fail before publication.
+`build` stages files beside `dist`, then replaces a recognized SSG output
+directory. A nonempty or empty existing `dist` without the exact
+`.ssg-output` ownership marker is refused. Never add that marker to a
+directory containing files you want to preserve: subsequent builds replace
+the whole owned directory and remove stale files.
+
+Interrupted publication may leave `dist.ssg-stage` or `dist.ssg-backup`.
+SSG refuses another publication until those directories are inspected and
+recovered manually. Run only one build per project at a time.
+
+See [the capability audit](docs/library-capabilities.md) for verified contracts,
+library gaps, platform limits and publication guarantees.

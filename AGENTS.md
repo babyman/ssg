@@ -11,18 +11,21 @@ failures before changing the environment.
 
 ## Project details
 
-Fill in these details when adopting this template:
-
-- Purpose and expected behavior:
-- Supported Slug revision and runtime location:
-- Required clutches and platform dependencies:
-- Source modules and their responsibilities:
-- Run command:
-- Test command:
-- Required configuration and sample values:
-
-For the conventional layout, start with `"$SLUG_HOME/target/release/slug" src/main.slug` and
-`"$SLUG_HOME/target/release/slug" tests/all.slug`; replace these if this application uses other entries.
+- Purpose: generate deterministic static HTML from Markdown; see docs/ssg-brief.md.
+- Runtime: existing $SLUG_HOME/target/release/slug, full build, currently 0.1.0.
+  Audited source checkout: 8b2cbd83991b4e718050dedd0cdf91570890f410.
+- Required clutches: slug.core, slug.io.fs, slug.text.markdown, slug.text.mustache;
+  matching installed native filesystem library. Current filesystem support is POSIX.
+- Source: src/main.slug handles CLI input/output; src/ssg/paths.slug validates
+  paths/routes, io.slug handles files/discovery, render.slug prepares HTML,
+  site.slug exposes load/discover/plan/write/build.
+- Run: "$SLUG_HOME/target/release/slug" src/main.slug build --project examples/minimal
+- Validate: "$SLUG_HOME/target/release/slug" src/main.slug check --project examples/minimal
+- Tests: "$SLUG_HOME/target/release/slug" tests/all.slug
+- Configuration: no site configuration yet; optional --project defaults to ".".
+  Prefer content/ when present, otherwise discover Markdown from the project root.
+  Global assets/ is optional; dist/ is generator-owned output.
+- Scope and known gaps: README.md and docs/library-capabilities.md.
 
 ## Working rules
 
