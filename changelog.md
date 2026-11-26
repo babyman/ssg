@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Parse optional TOML frontmatter with BOM/CRLF handling, original body locations,
+  source-aware failures, validated page metadata, and protected generated fields.
+- Add typed source documents/pages/site models, custom page metadata, root-hosted
+  canonical URL values, and escaped page titles/descriptions.
+- Add --drafts/build.drafts, draft cleanup, hidden-page navigation rules, and
+  deterministic flat navigation ordering by order, title, and source.
+- Extend the configured example with frontmatter, a hidden page, and a draft;
+  add a content guide and regression tests for parsing and publication behavior.
+
 - Extend the Slug development log with library suggestions, suspected defects,
   evidence, workarounds, and verification status.
 

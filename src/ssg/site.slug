@@ -1,9 +1,11 @@
 val fs = import("slug.io.fs")
-val strings = import("slug.string")
 val paths = import("ssg.paths")
 val io = import("ssg.io")
 val render = import("ssg.render")
 val configuration = import("ssg.config")
+val frontmatter = import("ssg.frontmatter")
+val content = import("ssg.content")
+val navigation = import("ssg.navigation")
 val {each} = import("slug.std")
 
 val marker = ".ssg-output"
@@ -13,24 +15,23 @@ export val load = fn(project:str = ".", overrides:map = {}):configuration.SiteCo
     configuration.load(project, overrides)
 }
 
-export val discover = fn(config:configuration.SiteConfig):map {
-    var pages:list<map> = []
+export type SiteModel = {config:configuration.SiteConfig, pages:list<content.Page>}
+
+export val discover = fn(config:configuration.SiteConfig):SiteModel {
+    var pages:list<content.Page> = []
+    var documentCount = 0
     each(io.walk(config.content, config.excluded), fn(source:str) {
-        if (paths.basename(source) == "section.toml") { paths.fail("section.toml is not supported until milestone 2: $source") }
+        if (paths.basename(source) == "section.toml") { paths.fail("section.toml is not supported yet: $source") }
         if (paths.ends(source, ".md")) {
-            var text = io.text(fs.join([config.content, source]))
-            if (paths.starts(text, strings.chr(65279))) { text = text[1:] }
-            if (paths.starts(text, "+++\n") || paths.starts(text, "+++\r\n") || text == "+++") {
-                paths.fail("TOML frontmatter is not supported until milestone 2: $source")
-            }
-            val route = paths.route(source, config.cleanUrls)
-            pages = pages :+ {
-                source: source, title: render.title(source, text), markdown: text,
-                route: route.route, output: route.output,
-            }
+            documentCount = documentCount + 1
+            val origin = fs.join([config.content, source])
+            val document = frontmatter.parse(source, io.text(origin), origin)
+            // Parse and validate metadata even for excluded drafts.
+            val page = content.resolve(document, config)
+            if (!page.draft || config.drafts) { pages = pages :+ page }
         }
     })
-    if (len(pages) == 0) { paths.fail("no .md documents found in ${config.content}") }
+    if (documentCount == 0) { paths.fail("no .md documents found in ${config.content}") }
     {config: config, pages: pages}
 }
 
@@ -63,11 +64,12 @@ val owned = fn(directory:str):nil {
     }
 }
 
-export val plan = fn(model:map):map {
+export val plan = fn(model:SiteModel):map {
     val config = model.config
     var entries:list<map> = []
-    each(model.pages, fn(page:map) {
-        entries = entries :+ {path: page.output, content: render.page(page, config.site, model.pages)}
+    val visiblePages = navigation.visible(model.pages)
+    each(model.pages, fn(page:content.Page) {
+        entries = entries :+ {path: page.output, content: render.page(page, config.site, visiblePages)}
     })
     entries = entries :+ {path: "assets/ssg.css", content: render.stylesheet}
     io.safe(config.assets)

@@ -1,0 +1,289 @@
+val test = import("slug.test")
+val fs = import("slug.io.fs")
+val strings = import("slug.string")
+val frontmatter = import("ssg.frontmatter")
+val content = import("ssg.content")
+val navigation = import("ssg.navigation")
+val site = import("ssg.site")
+val cli = import("ssg.cli")
+val io = import("ssg.io")
+val {temporaryProject, find} = import("support")
+val {each, map} = import("slug.std")
+
+@test
+export val plainDocuments = fn() {
+    val body = "# Title\r\n\r\nA paragraph.\r\n"
+    val plain = frontmatter.parse("guide/page.md", body)
+    test.assertEqual(plain.markdown, body)
+    test.assertEqual(plain.frontmatter, {})
+    test.assertEqual(plain.bodyLine, 1)
+    test.assertEqual(plain.source, "guide/page.md")
+    test.assertEqual(plain.origin, "guide/page.md")
+    test.assertEqual(frontmatter.parse("bom.md", strings.chr(65279) + body).markdown, body)
+    test.assertEqual(frontmatter.parse("empty.md", "").markdown, "")
+    each(["\n+++\ntitle = 'Body'\n+++", " +++\ntext", "+++ extra\ntext"], fn(text:str) {
+        test.assertEqual(frontmatter.parse("body.md", text).markdown, text)
+    })
+}
+
+@test
+export val frontmatterExtraction = fn() {
+    val document = frontmatter.parse("page.md", "+++\ntitle = 'Page'\ntags = ['a', 'b']\n+++\n\n# Heading\n", "content/page.md")
+    test.assertEqual(document.frontmatter, {title: "Page", tags: ["a", "b"]})
+    test.assertEqual(document.markdown, "\n# Heading\n")
+    test.assertEqual(document.bodyLine, 5)
+    test.assertEqual(document.origin, "content/page.md")
+    test.assertEqual(frontmatter.parse("empty.md", "+++\n+++").frontmatter, {})
+    test.assertEqual(frontmatter.parse("empty.md", "+++\n+++").markdown, "")
+    val crlf = frontmatter.parse("page.md", strings.chr(65279) + "+++\r\ntitle = 'CRLF'\r\n+++\r\n# Body\r\n")
+    test.assertEqual(crlf.frontmatter, {title: "CRLF"})
+    test.assertEqual(crlf.markdown, "# Body\r\n")
+    test.assertEqual(crlf.bodyLine, 4)
+}
+
+@test
+export val frontmatterFailuresHaveSourceLocations = fn() {
+    each(["+++", "+++\n# Body", "+++\ntitle = 'Unclosed'\n +++"], fn(text:str) {
+        test.assertThrows(fn() { frontmatter.parse("page.md", text) }, "ssg.content")
+    })
+    val failure = test.assertThrows(fn() {
+        frontmatter.parse("page.md", "+++\r\ntitle = 'Good'\r\ndraft =\r\n+++\r\n# Body", "content/page.md")
+    }, "ssg.content")
+    match failure {
+        {code: code, data: data, cause: cause} => {
+            test.assertEqual(code, "SSG-CONTENT-002")
+            test.assertEqual(data.source, "content/page.md")
+            test.assertEqual(data.line, 3)
+            test.assertTrue(data.column > 0)
+            test.assertEqual(cause.type, "toml.parse")
+        }
+        _ => test.fail("expected source-aware frontmatter error")
+    }
+    test.assertThrows(fn() { frontmatter.parse("page.md", "+++\ntitle = 'a'\ntitle = 'b'\n+++") }, "ssg.content")
+}
+
+@test
+export val pageMetadataAndCustomFields = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/site.toml", "[site]\nurl = 'https://example.com/'")
+    val document = frontmatter.parse("guide/page.md", '+++
+title = "Explicit title"
+description = "A summary"
+template = "default"
+order = -4
+draft = true
+hidden = true
+tags = ["guide", "beginner"]
+aliases = []
+custom = "kept"
+[author]
+name = "Slug"
++++
+# Heading title
+')
+    val page = content.resolve(document, site.load(root))
+    test.assertEqual(page.title, "Explicit title")
+    test.assertEqual(page.description, "A summary")
+    test.assertEqual(page.template, "default")
+    test.assertEqual(page.order, -4)
+    test.assertTrue(page.draft)
+    test.assertTrue(page.hidden)
+    test.assertEqual(page.tags, ["guide", "beginner"])
+    test.assertEqual(page.aliases, [])
+    test.assertEqual(page.metadata, {custom: "kept", author: {name: "Slug"}})
+    test.assertEqual(page.route, "/guide/page/")
+    test.assertEqual(page.url, "/guide/page/")
+    test.assertEqual(page.output, "guide/page/index.html")
+    test.assertEqual(page.canonical_url, "https://example.com/guide/page/")
+    test.assertEqual(page.source, "guide/page.md")
+    test.assertEqual(page.markdown, "# Heading title\n")
+}
+
+@test
+export val titleAndDescriptionDefaults = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/site.toml", "[site]\ndescription = 'Site fallback'")
+    val config = site.load(root)
+    val page = content.resolve(frontmatter.parse("filename.md", "# Heading"), config)
+    test.assertEqual(page.title, "Heading")
+    test.assertEqual(page.description, "Site fallback")
+    test.assertEqual(page.canonical_url, "")
+    test.assertEqual(page.order, nil)
+    test.assertFalse(page.draft)
+    test.assertFalse(page.hidden)
+    test.assertEqual(page.tags, [])
+    test.assertEqual(page.metadata, {})
+    test.assertEqual(content.resolve(frontmatter.parse("filename.md", "No H1"), config).title, "filename")
+    val explicit = content.resolve(frontmatter.parse("filename.md", "+++\ndescription = ''\n+++\n# Title"), config)
+    test.assertEqual(explicit.description, "")
+}
+
+@test
+export val knownMetadataTypesAreChecked = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    val config = site.load(root, {strict: false})
+    each([
+        "title = 1", "title = ''", "description = false", "template = []", "template = 'custom'",
+        "order = 'first'", "draft = 'true'", "hidden = 1", "tags = 'one'", "tags = [1]",
+        "tags = ['ok', false]", "aliases = 'old'", "aliases = ['/old/']", "url = '/override/'", "url = 1",
+    ], fn(metadata:str) {
+        test.assertThrows(fn() {
+            content.resolve(frontmatter.parse("page.md", "+++\n$metadata\n+++\n# Page"), config)
+        }, "ssg.content")
+    })
+    test.assertThrows(fn() {
+        content.resolve({source: "page.md", origin: "page.md", markdown: "# Page", bodyLine: 1, frontmatter: {order: 1.5}}, config)
+    }, "ssg.content")
+}
+
+@test
+export val derivedFieldsCannotBeOverridden = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    val config = site.load(root)
+    each(["source", "origin", "markdown", "bodyLine", "html", "route", "output", "canonical_url", "metadata"], fn(key:str) {
+        val failure = test.assertThrows(fn() {
+            content.resolve(frontmatter.parse("page.md", "+++\n$key = 'injected'\n+++\n# Page", "content/page.md"), config)
+        }, "ssg.content")
+        match failure {
+            {data: data} => {
+                test.assertEqual(data.source, "content/page.md")
+                test.assertEqual(data.property, key)
+            }
+            _ => test.fail("expected property-aware error")
+        }
+    })
+}
+
+@test
+export val draftAndHiddenPublication = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/content/index.md", "# Home")
+    io.write(root + "/content/draft.md", "+++\ndraft = true\n+++\n# Draft")
+    io.write(root + "/content/hidden.md", "+++\nhidden = true\n+++\n# Hidden")
+    io.write(root + "/content/both.md", "+++\ndraft = true\nhidden = true\n+++\n# Both")
+    test.assertEqual(site.build(root).pages, 2)
+    test.assertEqual(fs.stat(root + "/dist/draft"), nil)
+    test.assertEqual(fs.stat(root + "/dist/both"), nil)
+    test.assertTrue(fs.stat(root + "/dist/hidden/index.html") != nil)
+    val normal = io.text(root + "/dist/index.html")
+    test.assertEqual(find(normal, 'href="/hidden/"'), nil)
+    test.assertEqual(find(normal, 'href="/draft/"'), nil)
+    test.assertEqual(site.build(root, {drafts: true}).pages, 4)
+    val preview = io.text(root + "/dist/index.html")
+    test.assertTrue(find(preview, 'href="/draft/"') != nil)
+    test.assertEqual(find(preview, 'href="/both/"'), nil)
+    test.assertTrue(fs.stat(root + "/dist/both/index.html") != nil)
+    site.build(root)
+    test.assertEqual(fs.stat(root + "/dist/draft"), nil)
+    test.assertEqual(fs.stat(root + "/dist/both"), nil)
+}
+
+@test
+export val draftConfigurationAndCliOverrides = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/content/draft.md", "+++\ndraft = true\n+++\n# Draft")
+    io.write(root + "/site.toml", "[build]\ndrafts = true")
+    test.assertTrue(site.load(root).drafts)
+    test.assertEqual(site.build(root).pages, 1)
+    test.assertFalse(site.load(root, {drafts: false}).drafts)
+    test.assertEqual(site.build(root, {drafts: false}).pages, 0)
+    test.assertEqual(fs.stat(root + "/dist/draft"), nil)
+    test.assertEqual(cli.parse(["build", "--drafts"]).overrides, {drafts: true})
+    io.write(root + "/site.toml", "[build]\ndrafts = 'true'")
+    test.assertThrows(fn() { site.load(root) }, "ssg.config")
+    test.assertThrows(fn() { site.load(root, {drafts: true}) }, "ssg.config")
+    fs.remove(root + "/site.toml")
+    test.assertThrows(fn() { site.load(root, {drafts: "true"}) }, "ssg.config")
+}
+
+@test
+export val flatNavigationOrdering = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/content/a.md", "+++\ntitle = 'Same'\norder = 10\n+++\n# A")
+    io.write(root + "/content/b.md", "+++\ntitle = 'Same'\norder = 10\n+++\n# B")
+    io.write(root + "/content/z.md", "+++\ntitle = 'A'\norder = 10\n+++\n# Z")
+    io.write(root + "/content/first.md", "+++\norder = 0\n+++\n# First")
+    io.write(root + "/content/negative.md", "+++\norder = -1\n+++\n# Negative")
+    io.write(root + "/content/unset.md", "# A")
+    io.write(root + "/content/hidden.md", "+++\nhidden = true\norder = -10\n+++\n# Hidden")
+    val model = site.discover(site.load(root))
+    val ordered = navigation.visible(model.pages)
+    test.assertEqual(map(ordered, fn(page:content.Page):str { page.source }), ["negative.md", "first.md", "z.md", "a.md", "b.md", "unset.md"])
+    site.write(site.plan(model))
+    val html = io.text(root + "/dist/a/index.html")
+    val negativePosition = find(html, 'href="/negative/"')
+    val firstPosition = find(html, 'href="/first/"')
+    if (negativePosition != nil && firstPosition != nil) {
+        test.assertTrue(negativePosition < firstPosition)
+    } else { test.fail("expected both navigation links") }
+    test.assertTrue(find(html, 'href="/a/" aria-current="page"') != nil)
+    test.assertEqual(find(html, 'href="/hidden/"'), nil)
+}
+
+@test
+export val metadataRenderingAndStableRoutes = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/content/index.md", "+++\ntitle = '<Explicit>'\ndescription = 'A & B'\n+++\n# Body")
+    site.build(root)
+    val html = io.text(root + "/dist/index.html")
+    test.assertTrue(find(html, "&lt;Explicit&gt;") != nil)
+    test.assertTrue(find(html, 'content="A &amp; B"') != nil)
+    test.assertTrue(find(html, "<h1>Body</h1>") != nil)
+    test.assertEqual(find(html, "+++"), nil)
+    test.assertEqual(find(html, "title ="), nil)
+    io.write(root + "/content/index.md", "+++\ntitle = 'Changed title'\n+++\n# Changed body")
+    site.build(root)
+    test.assertTrue(fs.stat(root + "/dist/index.html") != nil)
+    test.assertEqual(fs.stat(root + "/dist/Changed-title"), nil)
+}
+
+@test
+export val invalidExcludedDraftStillFails = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/content/index.md", "# Good")
+    site.build(root)
+    val previous = io.text(root + "/dist/index.html")
+    io.write(root + "/content/draft.md", "+++\ndraft = true\nhidden = 'wrong'\n+++\n# Bad")
+    test.assertThrows(fn() { site.build(root) }, "ssg.content")
+    test.assertEqual(io.text(root + "/dist/index.html"), previous)
+    io.write(root + "/content/draft.md", "+++\ndraft = true\n+++\n" + ("> " * 40) + "too deep")
+    site.build(root)
+    test.assertThrows(fn() { site.build(root, {drafts: true}) }, "markdown.limit")
+    test.assertEqual(io.text(root + "/dist/index.html"), previous)
+}
+
+@test
+export val malformedFrontmatterPreservesOutput = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/content/index.md", "# Good")
+    site.build(root)
+    val previous = io.text(root + "/dist/index.html")
+    each(["+++\ntitle = 'missing close'", "+++\ntitle =\n+++", "+++\nhtml = '<script>'\n+++"], fn(text:str) {
+        io.write(root + "/content/index.md", text)
+        test.assertThrows(fn() { site.build(root) }, "ssg.content")
+        test.assertEqual(io.text(root + "/dist/index.html"), previous)
+        test.assertEqual(fs.stat(root + "/dist.ssg-stage"), nil)
+    })
+}
+
+@test
+export val excludedDraftDoesNotReserveItsRoute = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/content/a.md", "+++\ndraft = true\n+++\n# Draft")
+    io.write(root + "/content/a/index.md", "# Published")
+    site.build(root)
+    val previous = io.text(root + "/dist/a/index.html")
+    test.assertThrows(fn() { site.build(root, {drafts: true}) }, "ssg.validation")
+    test.assertEqual(io.text(root + "/dist/a/index.html"), previous)
+}

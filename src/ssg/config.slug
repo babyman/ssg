@@ -8,7 +8,7 @@ val {each, contains} = import("slug.std")
 
 export type SiteConfig = {
     root:str, content:str, output:str, assets:str, templates:str, data:str,
-    title:str, site:map, strict:bool, cleanUrls:bool, source:str,
+    title:str, site:map, strict:bool, cleanUrls:bool, drafts:bool, defaultTemplate:str, source:str,
     excluded:list<str>, warnings:list<str>,
 }
 
@@ -129,7 +129,7 @@ export val load = fn(project:str = ".", overrides:map = {}):SiteConfig {
     io.safe(root)
     val rootInfo = fs.stat(root)
     if (rootInfo == nil || rootInfo.kind != "directory") { paths.fail("project directory not found: $root") }
-    known(overrides, ["config", "output", "strict"], "CLI/API", "", true)
+    known(overrides, ["config", "output", "strict", "drafts"], "CLI/API", "", true)
     val configName = relative(text(overrides, "config", "site.toml", "CLI/API"), "CLI/API", "config")
     val source = paths.normalize(fs.join([root, configName]))
     io.safe(source)
@@ -147,9 +147,8 @@ export val load = fn(project:str = ".", overrides:map = {}):SiteConfig {
     var warnings = known(raw, ["site", "paths", "build", "defaults", "markdown", "features", "menus"], source, "", strict)
     warnings = warnings + known(build, ["strict", "clean_urls", "drafts"], source, "build.", strict)
     val cleanUrls = boolean(build, "clean_urls", true, source, "build.")
-    if (boolean(build, "drafts", false, source, "build.")) {
-        diagnostic.config(source, "build.drafts", "draft inclusion requires frontmatter support, which is not implemented yet")
-    }
+    val fileDrafts = boolean(build, "drafts", false, source, "build.")
+    val drafts = boolean(overrides, "drafts", fileDrafts, "CLI/API")
 
     val pathTable = table(raw, "paths", source)
     warnings = warnings + known(pathTable, ["content", "assets", "templates", "data", "output"], source, "paths.", strict)
@@ -179,7 +178,8 @@ export val load = fn(project:str = ".", overrides:map = {}):SiteConfig {
 
     val defaults = table(raw, "defaults", source)
     warnings = warnings + known(defaults, ["template"], source, "defaults.", strict)
-    if (text(defaults, "template", "default", source, "defaults.") != "default") {
+    val defaultTemplate = text(defaults, "template", "default", source, "defaults.")
+    if (defaultTemplate != "default") {
         diagnostic.config(source, "defaults.template", "custom templates are not supported yet")
     }
     val markdown = table(raw, "markdown", source)
@@ -211,6 +211,7 @@ export val load = fn(project:str = ".", overrides:map = {}):SiteConfig {
         templates: directory(root, templateRelative, source, "paths.templates", false),
         data: directory(root, dataRelative, source, "paths.data", false),
         title: metadata.title, site: metadata, strict: strict, cleanUrls: cleanUrls,
+        drafts: drafts, defaultTemplate: defaultTemplate,
         excluded: excluded, warnings: warnings,
     }
 }

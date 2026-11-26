@@ -1,0 +1,27 @@
+val content = import("ssg.content")
+val {each, filter} = import("slug.std")
+
+val before = fn(left:content.Page, right:content.Page):bool {
+    val a = left.order
+    val b = right.order
+    if (a != nil && b != nil && a != b) { return a < b }
+    if (a != nil && b == nil) { return true }
+    if (a == nil && b != nil) { return false }
+    if (left.title != right.title) { return left.title < right.title }
+    left.source < right.source
+}
+
+// Sort flat navigation once per output plan; hierarchical sections come later.
+export val visible = fn(pages:list<content.Page>):list<content.Page> {
+    var ordered:list<content.Page> = []
+    each(filter(pages, fn(page:content.Page):bool { !page.hidden }), fn(page:content.Page) {
+        val insert = fn(i:num):list<content.Page> {
+            if (i == len(ordered) || before(page, ordered[i])) {
+                ordered[0:i] + [page] + ordered[i:]
+            } else { recur(i + 1) }
+        }
+        val updated = insert(0)
+        ordered = updated
+    })
+    ordered
+}

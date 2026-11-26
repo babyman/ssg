@@ -1,8 +1,6 @@
-val strings = import("slug.string")
 val markdown = import("slug.text.markdown")
 val mustache = import("slug.text.mustache")
-val paths = import("ssg.paths")
-val {each} = import("slug.std")
+val content = import("ssg.content")
 
 export val stylesheet:str = 'html{font:18px/1.65 system-ui,sans-serif;color:#20252b;background:#fafaf8}body{max-width:76ch;margin:3rem auto;padding:0 1.5rem}a{color:#245a9d}nav{display:flex;flex-wrap:wrap;gap:1rem;border-bottom:1px solid #ccd0d4;padding-bottom:1rem}pre{overflow:auto;padding:1rem;background:#eceeea}img{max-width:100%}code{font-size:.9em}h1,h2,h3{line-height:1.2}table{border-collapse:collapse}td,th{border:1px solid #ccd0d4;padding:.4rem}'
 
@@ -12,7 +10,7 @@ val template:str = '<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{page.title}} | {{site.title}}</title>
-<meta name="description" content="{{site.description}}">
+<meta name="description" content="{{page.description}}">
 <link rel="stylesheet" href="/assets/ssg.css">
 </head>
 <body>
@@ -22,29 +20,23 @@ val template:str = '<!DOCTYPE html>
 </html>
 '
 
-export val title = fn(source:str, markdownSource:str):str {
-    var heading:str|nil = nil
-    var fence = ""
-    each(strings.split(markdownSource, "\n"), fn(line:str) {
-        val trimmed = strings.trim(line)
-        if (paths.starts(trimmed, "```") || paths.starts(trimmed, "~~~")) {
-            val marker = trimmed[0:3]
-            fence = if (fence == "") { marker } else if (fence == marker) { "" } else { fence }
-        } else if (fence == "" && heading == nil && paths.starts(line, "# ")) {
-            heading = strings.trim(line[2:])
-        }
-    })
-    heading ?? paths.basename(source)[0:len(paths.basename(source)) - 3]
-}
+// Retain the existing public helper while the implementation lives with content.
+export val title = fn(source:str, markdownSource:str):str { content.title(source, markdownSource) }
 
-export val page = fn(document:map, metadata:map, pages:list<map>):str {
+export val page = fn(document:content.Page, metadata:map, pages:list<content.Page>):str {
     val {map} = import("slug.std")
-    val navigation = map(pages, fn(item:map):map {
+    val navigation = map(pages, fn(item:content.Page):map {
         {title: item.title, route: item.route, active: item.source == document.source}
     })
     mustache.render(template, {
         site: metadata,
-        page: {title: document.title, html: markdown.toHtml(document.markdown)},
+        page: {
+            title: document.title, description: document.description, source: document.source,
+            route: document.route, url: document.url, canonical_url: document.canonical_url,
+            template: document.template, order: document.order, draft: document.draft,
+            hidden: document.hidden, tags: document.tags, metadata: document.metadata,
+            html: markdown.toHtml(document.markdown),
+        },
         navigation: navigation,
     })
 }

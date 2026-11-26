@@ -89,8 +89,8 @@ export val unownedAndUnsupportedInputs = fn() {
     io.write(root + "/site.toml", "[features]\nsearch = true")
     test.assertThrows(fn() { site.load(root) }, "ssg.config")
     fs.remove(root + "/site.toml")
-    io.write(root + "/index.md", "+++\ntitle = 'Soon'\n+++\n# Home")
-    test.assertThrows(fn() { site.discover(site.load(root)) }, "ssg.validation")
+    io.write(root + "/index.md", "+++\ntitle =\n+++\n# Home")
+    test.assertThrows(fn() { site.discover(site.load(root)) }, "ssg.content")
 }
 
 @test

@@ -6,6 +6,7 @@ Usage: slug src/main.slug <build|check> [options]
   --project <directory>   Project directory (default: .)
   --config <file>         Project-relative TOML file (default: site.toml)
   --output <directory>    Project-relative output override (default: dist)
+  --drafts                Include draft pages in this build
   --strict                Reject unknown configuration properties (default)
   --no-strict             Warn about unknown properties
   --help                  Show this help
@@ -28,7 +29,10 @@ export val parse = fn(args:list<str>):map {
         if (contains(seen, key)) { paths.fail("duplicate option: $option") }
         seen = seen :+ key
         if (option == "--help") { helpRequested = true; recur(i + 1) }
-        else if (option == "--strict" || option == "--no-strict") {
+        else if (option == "--drafts") {
+            overrides = overrides + {drafts: true}
+            recur(i + 1)
+        } else if (option == "--strict" || option == "--no-strict") {
             overrides = overrides + {strict: option == "--strict"}
             recur(i + 1)
         } else if (option == "--project" || option == "--config" || option == "--output") {

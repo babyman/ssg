@@ -54,6 +54,7 @@ template = "default"
 | paths.data | data | Reserved input directory only; structured data is not loaded yet. |
 | paths.output | dist | Owned output directory, replaced after successful planning. |
 | build.strict | true | Unknown generator properties fail. With false, they produce warnings. |
+| build.drafts | false | Include draft pages when true; CLI --drafts also enables inclusion. |
 | build.clean_urls | true | Set false for .html routes on non-index pages. |
 | defaults.template | default | Only the built-in default template is currently supported. |
 
@@ -110,8 +111,11 @@ site.write(outputPlan)
 CLI --strict and --no-strict override build.strict. --output overrides
 paths.output; --config selects a file instead of site.toml. Known invalid
 field types are errors even if an override would replace the value.
-Typed configuration is exported as ssg.config.SiteConfig; page and section
-contracts remain future work.
+CLI --drafts enables build.drafts. Library callers may override drafts with
+true or false; an invalid build.drafts type remains an error even when overridden.
+Typed configuration is exported as ssg.config.SiteConfig. Typed SourceDocument,
+Page, and SiteModel contracts are described in [content](content.md).
+Section contracts remain future work.
 
 ## Diagnostics and unavailable features
 
@@ -121,10 +125,10 @@ SSG-CONFIG-002, preserve the underlying error as cause, and retain parser
 line/column in data.location when present. General path/symlink and output
 ownership failures can still use ssg.validation.
 
-Frontmatter and section.toml are not implemented yet. --drafts is not
-accepted, and build.drafts=true is an error. Custom templates, nonempty
-menus, heading IDs, highlighting, raw HTML, search, and sitemaps also produce
-errors when requested. Their boolean feature flags may explicitly be false.
+TOML frontmatter, page metadata, and draft/hidden semantics are supported; see
+[content](content.md). section.toml is not implemented yet. Custom templates,
+nonempty menus, heading IDs, highlighting, raw HTML, search, and sitemaps
+produce errors when requested. Their boolean feature flags may explicitly be false.
 
 The installed TOML parser supports strings, decimal integers, booleans,
 arrays, inline tables, dotted keys, and table headers. Arrays of tables,

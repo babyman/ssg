@@ -133,7 +133,7 @@ export val unavailableFeaturesAreExplicit = fn() {
     defer { fs.removeAll(root) }
     io.write(root + "/index.md", "# Home")
     each([
-        "[build]\ndrafts = true", "[markdown]\nheading_ids = true",
+        "[markdown]\nheading_ids = true",
         "[markdown]\nhighlight = true", "[markdown]\nallow_html = true",
         "[features]\nsearch = true", "[features]\nsitemap = true",
         "[defaults]\ntemplate = 'custom'", "[menus]\nmain = []",
@@ -260,7 +260,7 @@ export val cliParsingAndFailures = fn() {
         ["unknown"], ["build", "--output"], ["check", "--config", "--strict"],
         ["build", "--project", ""], ["check", "--strict", "--no-strict"],
         ["check", "--project", "a", "--project", "b"], ["build", "--unknown"],
-        ["check", "extra"], ["build", "--drafts"],
+        ["check", "extra"], ["build", "--drafts", "--drafts"],
     ], fn(args:list<str>) { test.assertThrows(fn() { cli.parse(args) }, "ssg.validation") })
 }
 

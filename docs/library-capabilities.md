@@ -13,7 +13,7 @@ the capabilities used here.
 | slug.text.markdown | toHtml(source, options), safe CommonMark/GFM HTML; 64 KiB default limit | Used directly; raw HTML stays escaped and unsafe schemes are refused. |
 | slug.text.markdown.block / inline | Internal parsing helpers used by the renderer | No public full-document parse/transform/render contract. Need a stable document API for link inspection, rewriting, headings, code blocks, and plain text in milestone 4. Do not rewrite rendered HTML with regex. |
 | slug.text.mustache | parse, render(template, data, partials); escaped ordinary variables | Used for default presentation. Missing partials render empty and recursive expansion has no public depth option: milestone 3 needs explicit missing-partial validation and recursion bounds. |
-| slug.fmt.toml | parse returns maps; strings, decimal integers, booleans, arrays, inline tables, dotted keys and tables | Used for site configuration with source-aware errors; suitable for future frontmatter. Floats, dates, multiline strings, nondecimal integers and arrays of tables are unsupported. Brief's [[menus.main]] and [[platforms]] examples need upstream support or an explicit documented alternative. |
+| slug.fmt.toml | parse returns maps; strings, decimal integers, booleans, arrays, inline tables, dotted keys and tables | Used for site configuration and frontmatter with source-aware errors. Floats, dates, multiline strings, nondecimal integers and arrays of tables are unsupported. Brief's [[menus.main]] and [[platforms]] examples need upstream support or an explicit documented alternative. |
 | slug.io.fs | openRead/openWrite, bounded read, write, close; stat/list; makeDirectory, rename, remove/removeAll, temporaryDirectory, join | Sorted discovery, link rejection, asset copying, and staged publication are possible without new native APIs. stat does not follow final links; every ancestor is inspected. No realpath/open-at containment guarantee against concurrent hostile filesystem changes. |
 | slug.string / slug.std | Unicode scalar strings, UTF-8 conversion, split/join/sort, transformations and iteration | Enough for deterministic sequential builds. URL encoding and general portable path semantics remain future work. |
 | slug.test / slug.test.runner | assertions, @test and @testWith discovery | Application harness returns runner status; library contracts tested alongside behavior. |
@@ -41,3 +41,21 @@ publication/input overlap validation, and discovery exclusions. No new native
 APIs or runtime changes were required. URL support remains a limited
 root-hosted metadata contract; full URL parsing/encoding is still future work.
 See [configuration](configuration.md) for supported fields and limitations.
+
+## Frontmatter and page metadata increment — 2026-11-25
+
+The same TOML parser now handles document headers. Extraction preserves the
+newline before the closing delimiter so CRLF metadata remains valid TOML.
+Parser line numbers are translated to document coordinates; the original
+error remains available as cause. No parser extensions or runtime changes
+were needed.
+
+SourceDocument, Page, and SiteModel use exported structural record types.
+Page metadata is explicitly narrowed and validated before draft filtering.
+Navigation is prepared once per plan using existing collection operations
+and an application-owned insertion sort. General sorting is not required
+for this slice; profiling larger sites remains a later milestone.
+
+Heading titles still use the existing simple line scan. Rich heading/plain-text
+extraction, source-relative link transformation, section navigation, and full
+URL handling continue to depend on the gaps recorded above.

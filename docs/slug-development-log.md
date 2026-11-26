@@ -251,3 +251,96 @@ the cause of the qualified-type diagnostic.
 **Status:** Observed in this application; suspected diagnostic defect.
 A minimal isolated reproduction and comparison against the language's
 diagnostic contract remain to be done. No upstream issue has been filed.
+
+## 2026-11-25 — Frontmatter, page metadata, and drafts
+
+Implemented typed SourceDocument/Page/SiteModel contracts, TOML headers,
+validated page metadata, draft/hidden semantics, and flat navigation ordering.
+The installed runtime and clutches were sufficient; no installation, rebuild,
+or native changes were made.
+
+### Nullable search offsets cannot be compared before narrowing
+
+**Encountered:** A navigation-order assertion directly compared two results
+from the test find helper. Compilation reported `operator < does not accept
+num|nil and num|nil` in tests/content.slug.
+
+**Cause:** The byte-search helper returns nil when a link is absent. A test
+expectation does not prove existence to the type checker. This was a caller
+mistake, not a compiler or library defect.
+
+**Resolution:** Store both offsets, explicitly check both are non-nil, compare
+inside that branch, and fail the test with a useful message otherwise.
+
+### CRLF header extraction dropped a significant terminating newline
+
+**Encountered:** The BOM/CRLF extraction test failed with SSG-CONTENT-002,
+`page.md:2:15: expected the end of the line`. The underlying toml.parse
+failure was at line 1, column 15 of the extracted header.
+
+**Cause:** Joining the lines before the closing delimiter omitted the final
+newline. For CRLF input this left the last header line ending in a bare CR,
+rather than CRLF. The application had changed valid source into invalid TOML.
+This was an SSG extraction defect, not a TOML parser defect.
+
+**Resolution:** Preserve the newline before the closing delimiter. Both LF
+and CRLF headers now parse, and the Markdown body retains its original line
+endings. Regression tests cover BOM/CRLF, empty headers/bodies, malformed
+TOML, and document-relative error coordinates.
+
+### Library suggestion: reusable stable sorting for records
+
+**Component/evidence:** Installed slug.core sources export
+slug.string.sort(list<str>). Searching exported sort declarations under the
+core module sources did not establish a generic comparator-based sort in
+slug.std. This observation is scoped to the inspected core modules, not an
+exhaustive claim about all possible clutches.
+
+**Need:** Navigation sorts Page records by optional numeric order, then title,
+then source path. Sorting strings alone does not directly express that contract.
+
+**Proposed capability:** A pure stable sort over arbitrary list elements with
+a caller-supplied comparator, documented comparison/tie semantics, and no
+mutation of the input. This is a suggested API contract, not an installed export.
+
+**Current workaround/status:** An application-owned insertion sort prepares
+visible navigation once per output plan. Focused tests verify order, ties,
+hidden exclusion, and active links. This is a library improvement suggestion,
+not a defect or a measured performance bottleneck. Larger-site profiling
+remains a later milestone. No upstream issue has been filed.
+
+The existing public Markdown document/heading API suggestion remains relevant
+for replacing the simple title scan. No new library or runtime defect was
+confirmed during this increment.
+
+### Verification
+
+All 42 Slug tests passed:
+
+```sh
+"$SLUG_HOME/target/release/slug" tests/all.slug
+```
+
+The following example commands also passed. Each example was built twice
+with identical SHA-256 file snapshots; check left output unchanged:
+
+```sh
+"$SLUG_HOME/target/release/slug" src/main.slug check --project examples/minimal
+"$SLUG_HOME/target/release/slug" src/main.slug build --project examples/minimal
+"$SLUG_HOME/target/release/slug" src/main.slug check --project examples/documentation
+"$SLUG_HOME/target/release/slug" src/main.slug build --project examples/documentation
+"$SLUG_HOME/target/release/slug" src/main.slug check --project examples/configured
+"$SLUG_HOME/target/release/slug" src/main.slug build --project examples/configured
+"$SLUG_HOME/target/release/slug" src/main.slug check --project examples/configured --drafts
+"$SLUG_HOME/target/release/slug" src/main.slug build --project examples/configured --drafts
+```
+
+The configured example produces three normal pages and four when drafts are
+included. A subsequent normal build restored the original production snapshot
+and removed draft output. Hidden pages remained accessible without navigation
+links. A separate CLI fixture from another working directory verified
+BOM/CRLF metadata, build.drafts configuration, source line diagnostics,
+failure exit codes, and preservation of the previous output.
+
+`git diff --check` passed. Section inheritance, route overrides, aliases, and
+complete registry validation before rendering remain the next work.

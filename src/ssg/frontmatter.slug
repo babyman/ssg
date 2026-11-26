@@ -1,0 +1,52 @@
+val strings = import("slug.string")
+val toml = import("slug.fmt.toml")
+val paths = import("ssg.paths")
+val diagnostic = import("ssg.diagnostics")
+
+export type SourceDocument = {
+    source:str, origin:str, markdown:str, bodyLine:num, frontmatter:map,
+}
+
+val delimiter = fn(line:str):bool { line == "+++" || line == "+++\r" }
+
+val parseMetadata = fn(source:str, text:str):map {
+    defer onerror(error) {
+        match error {
+            {type: "toml.parse", msg: message, data: {line: line, column: column}} => {
+                // TOML line one is document line two, after the opening delimiter.
+                val documentLine = line + 1
+                throw Error {
+                    type: "ssg.content", code: "SSG-CONTENT-002",
+                    msg: "$source:$documentLine:$column: $message",
+                    data: {source: source, property: "frontmatter", line: documentLine, column: column},
+                    cause: error,
+                }
+            }
+            _ => throw error
+        }
+    }
+    toml.parse(text)
+}
+
+// Delimiters occupy exact lines at the start of a document, after an optional BOM.
+// Markdown and its line endings are retained byte-for-byte after BOM removal.
+export val parse = fn(source:str, text:str, origin:str = ""):SourceDocument {
+    val location = if (origin == "") { source } else { origin }
+    val cleaned = if (paths.starts(text, strings.chr(65279))) { text[1:] } else { text }
+    val lines = strings.split(cleaned, "\n")
+    if (!delimiter(lines[0])) {
+        return {source: source, origin: location, markdown: cleaned, bodyLine: 1, frontmatter: {}}
+    }
+    val close = fn(i:num):SourceDocument {
+        if (i == len(lines)) { diagnostic.content(location, "frontmatter", "missing closing +++ delimiter") }
+        if (delimiter(lines[i])) {
+            // Keep the newline before the closing delimiter, including CRLF.
+            val metadata = parseMetadata(location, strings.join(lines[1:i], "\n") + "\n")
+            {
+                source: source, origin: location, frontmatter: metadata,
+                markdown: strings.join(lines[i + 1:], "\n"), bodyLine: i + 2,
+            }
+        } else { recur(i + 1) }
+    }
+    close(1)
+}

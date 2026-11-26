@@ -7,9 +7,9 @@ delivery against it; it does not make the entire brief part of the current
 implementation. Checked items have implementation or recorded verification.
 Unchecked items remain work, including acceptance checks.
 
-Current position: the minimal generator and the first configuration increment
-work, with 28 passing Slug tests. Milestone 2 is in progress; frontmatter and
-page metadata are next. Later milestones remain a roadmap, not a release promise.
+Current position: the minimal generator, configuration, and frontmatter/page
+metadata work, with 42 passing Slug tests. Milestone 2 is in progress; section
+inheritance and the route registry are next. Later milestones remain a roadmap, not a release promise.
 
 ## How to maintain this plan
 
@@ -65,34 +65,36 @@ concurrent-build or crash-recovery guarantee.
 Deliver the smallest configured website before custom presentation.
 
 - [x] Export and consume a typed SiteConfig contract with validated values.
-- [ ] Define useful typed document, page, section, route, and registry contracts.
+- [x] Export and consume typed SourceDocument, Page, and SiteModel contracts.
+- [ ] Define useful typed section, route, and registry contracts.
 - [x] Add site.toml loading with source-aware TOML diagnostics.
 - [x] Resolve relative configured paths against the project root.
 - [x] Validate input/output overlap and extend ownership checks to configurable output.
 - [x] Preserve arbitrary site metadata; validate generator-owned keys and value types.
 - [x] Implement strict-mode unknown-key errors and explicitly reject unavailable features.
 - [x] Add CLI --config, --output, --strict, and --no-strict overrides with documented precedence.
-- [ ] Add --drafts once frontmatter and draft semantics are implemented.
-- [ ] Extract optional +++ frontmatter, including BOM and CRLF handling.
-- [ ] Diagnose malformed or unterminated frontmatter.
-- [ ] Validate recognized page fields, preserve custom metadata, and protect derived properties.
-- [ ] Support explicit titles/descriptions, order, tags, draft, and hidden.
+- [x] Add --drafts once frontmatter and draft semantics are implemented.
+- [x] Extract optional +++ frontmatter, including BOM and CRLF handling.
+- [x] Diagnose malformed or unterminated frontmatter.
+- [x] Validate recognized page fields, preserve custom metadata, and protect derived properties.
+- [x] Support explicit titles/descriptions, order, tags, draft, and hidden.
 - [ ] Add section.toml and inherit template through site, ancestor sections, immediate section, and page.
 - [ ] Document replacement semantics and prevent inheritance of page-specific fields.
-- [ ] Distinguish logical routes, deployed URL paths, canonical URLs, and output paths.
+- [x] Distinguish logical routes, deployed URL paths, canonical URLs, and output paths for root-hosted sites.
 - [x] Add the clean_urls=false mode for non-index .html routes.
 - [ ] Add explicit page route overrides.
 - [ ] Reserve aliases and detect page/alias/asset collisions in a complete route registry.
 - [ ] Move registry/path validation ahead of page rendering; current validation protects publication.
-- [ ] Exclude drafts by default, optionally include them, and keep hidden pages out of automatic navigation.
-- [ ] Replace the temporary unsupported-input errors as each feature becomes functional.
+- [x] Exclude drafts by default, optionally include them, and keep hidden pages out of automatic navigation.
+- [x] Replace unsupported-input errors for configuration, frontmatter, and draft inclusion.
+- [ ] Replace remaining unsupported-input errors as sections, overrides, and aliases become functional.
 
 Acceptance checks:
 
 - [x] Test configuration defaults, file/CLI precedence, site metadata, and invalid types/keys.
 - [ ] Test page and section defaults across every inheritance layer.
 - [x] Test relative paths from a different working directory and unsafe/overlapping configured paths.
-- [ ] Test malformed frontmatter, BOM/CRLF, and draft/hidden combinations.
+- [x] Test malformed frontmatter, BOM/CRLF, and draft/hidden combinations.
 - [ ] Test index routes, .html routes, overrides, aliases, and collisions before publication.
 - [x] Build a configured example and verify deterministic output and failure preservation.
 
@@ -107,7 +109,7 @@ Mustache limitations.
 - [ ] Document the public template context and lightweight page summaries.
 - [ ] Expose site, page, section, navigation, menus, breadcrumbs, toc, previous, next, and data consistently.
 - [ ] Build hierarchical navigation, including sections without landing pages.
-- [ ] Sort by explicit numeric order, then title, then source with locale-independent comparisons.
+- [x] Sort flat navigation by explicit numeric order, then title, then source with locale-independent comparisons.
 - [ ] Add active/ancestor/has_children flags, breadcrumbs, and previous/next within a section.
 - [ ] Resolve named menus through the registry, require exactly one of page/url, and preserve declaration order.
 - [ ] Load JSON/TOML data, validate nested key mapping, and reject duplicate keys.
@@ -227,18 +229,22 @@ Acceptance checks:
 
 ## Next implementation session
 
-The configuration increment is complete: typed SiteConfig, metadata and path
-loading, strict validation, CLI overrides, and .html routes. The configured
-example and cross-directory CLI fixtures pass. Its documented limitations
-include project-relative POSIX paths and root-hosted URL metadata only.
+The frontmatter/page increment is complete: typed source/page/site contracts,
+validated metadata, original source locations, --drafts/build.drafts, hidden
+pages, and flat navigation ordering. The configured example now includes
+frontmatter, a hidden page, and a draft. All 42 Slug tests and CLI fixtures pass.
 
 Continue milestone 2 in small changes:
 
-1. Define typed source-document/page contracts and extract optional TOML frontmatter.
-2. Validate known page fields, preserve custom metadata, and protect derived fields.
-3. Add draft/hidden behavior and --drafts with focused fixture coverage.
-4. Add section.toml, template inheritance, and explicit route overrides.
-5. Build the complete route/alias registry and validate it before rendering.
+1. Define section contracts and add section.toml loading/validation.
+2. Resolve template inheritance through site, ancestor sections, immediate section, and page.
+3. Add typed routes and explicit page route overrides.
+4. Reserve aliases and validate the complete page/asset registry before rendering.
+5. Extend collision, inheritance, path, and failure-preservation acceptance fixtures.
+
+Custom template rendering is still milestone 3. Keep unsupported templates
+explicit rather than pretending inherited custom template names can render.
+Subpath deployment and full URL handling remain later work.
 
 Carry forward deterministic-build, output-preservation, and non-writing check
 guarantees. Keep the minimal, documentation, and configured examples working.

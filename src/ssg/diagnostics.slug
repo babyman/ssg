@@ -6,3 +6,11 @@ export val config = fn(source:str, property:str, message:str) {
         data: {source: source, property: property},
     }
 }
+
+export val content = fn(source:str, property:str, message:str) {
+    throw Error {
+        type: "ssg.content", code: "SSG-CONTENT-001",
+        msg: "$source: $property: $message",
+        data: {source: source, property: property},
+    }
+}

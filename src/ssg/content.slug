@@ -1,0 +1,108 @@
+val strings = import("slug.string")
+val paths = import("ssg.paths")
+val configuration = import("ssg.config")
+val frontmatter = import("ssg.frontmatter")
+val diagnostic = import("ssg.diagnostics")
+val {each, contains} = import("slug.std")
+
+export type Page = {
+    source:str, origin:str, markdown:str, bodyLine:num, title:str, description:str,
+    template:str, order:num|nil, draft:bool, hidden:bool, tags:list<str>, aliases:list<str>,
+    metadata:map, route:str, url:str, canonical_url:str, output:str,
+}
+
+export val title = fn(source:str, markdownSource:str):str {
+    var heading:str|nil = nil
+    var fence = ""
+    each(strings.split(markdownSource, "\n"), fn(line:str) {
+        val trimmed = strings.trim(line)
+        if (paths.starts(trimmed, "```") || paths.starts(trimmed, "~~~")) {
+            val marker = trimmed[0:3]
+            fence = if (fence == "") { marker } else if (fence == marker) { "" } else { fence }
+        } else if (fence == "" && heading == nil && paths.starts(line, "# ")) {
+            heading = strings.trim(line[2:])
+        }
+    })
+    heading ?? paths.basename(source)[0:len(paths.basename(source)) - 3]
+}
+
+val text = fn(raw:map, key:str, fallback:str, source:str):str {
+    match raw[key] {
+        nil => fallback
+        value:str => value
+        _ => diagnostic.content(source, key, "expected a string")
+    }
+}
+
+val boolean = fn(raw:map, key:str, source:str):bool {
+    match raw[key] {
+        nil => false
+        value:bool => value
+        _ => diagnostic.content(source, key, "expected a boolean")
+    }
+}
+
+val stringList = fn(raw:map, key:str, source:str):list<str> {
+    val values = match raw[key] {
+        nil => []
+        items:list => items
+        _ => diagnostic.content(source, key, "expected a list of strings")
+    }
+    var result:list<str> = []
+    each(values, fn(item:any|nil) {
+        match item {
+            value:str => { result = result :+ value }
+            _ => diagnostic.content(source, key, "expected every item to be a string")
+        }
+    })
+    result
+}
+
+export val resolve = fn(document:frontmatter.SourceDocument, config:configuration.SiteConfig):Page {
+    val raw = document.frontmatter
+    val source = document.origin
+    val reserved = ["source", "origin", "markdown", "bodyLine", "html", "route", "output", "canonical_url", "metadata"]
+    each(reserved, fn(key:str) {
+        if (raw[key] != nil) { diagnostic.content(source, key, "reserved for the generator") }
+    })
+    val pageTitle = text(raw, "title", title(document.source, document.markdown), source)
+    if (strings.trim(pageTitle) == "") { diagnostic.content(source, "title", "must not be empty") }
+    // Resolve the presentation fallback without replacing an explicitly empty value.
+    val siteDescription:str = config.site.description
+    val description = text(raw, "description", siteDescription, source)
+    val template = text(raw, "template", config.defaultTemplate, source)
+    if (template != "default") { diagnostic.content(source, "template", "custom templates are not supported yet") }
+    val draft = boolean(raw, "draft", source)
+    val hidden = boolean(raw, "hidden", source)
+    val tags = stringList(raw, "tags", source)
+    val aliases = stringList(raw, "aliases", source)
+    if (len(aliases) != 0) { diagnostic.content(source, "aliases", "aliases are not supported yet") }
+    if (raw.url != nil) {
+        text(raw, "url", "", source)
+        diagnostic.content(source, "url", "explicit route overrides are not supported yet")
+    }
+    val order = match raw.order {
+        nil => nil
+        value:num => {
+            if (int(value) != value) { diagnostic.content(source, "order", "expected an integer") }
+            value
+        }
+        _ => diagnostic.content(source, "order", "expected an integer")
+    }
+    val recognized = ["title", "description", "template", "url", "order", "draft", "hidden", "tags", "aliases"]
+    var metadata:map = {}
+    each(strings.sort(keys(raw)), fn(key:str) {
+        if (!contains(recognized, key)) { metadata = metadata + {[key]: raw[key]} }
+    })
+    val routing = paths.route(document.source, config.cleanUrls)
+    val siteUrl:str = config.site.url
+    val canonicalBase = if (paths.ends(siteUrl, "/")) { siteUrl[0:len(siteUrl) - 1] } else { siteUrl }
+    {
+        source: document.source, origin: source, markdown: document.markdown, bodyLine: document.bodyLine,
+        title: pageTitle, description: description, template: template, order: order,
+        draft: draft, hidden: hidden, tags: tags, aliases: aliases, metadata: metadata,
+        route: routing.route, url: routing.route,
+        canonical_url: if (siteUrl == "") { "" } else { canonicalBase + routing.route },
+        output: routing.output,
+    }
+}

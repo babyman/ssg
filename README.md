@@ -6,12 +6,13 @@ are in [the brief](docs/ssg-brief.md). Track completed work and next steps in
 
 The generator supports Markdown discovery, safe HTML, built-in Mustache
 presentation and CSS, clean URLs, global assets, and validated output planning.
-The first configuration increment adds site.toml metadata/paths, strict
-validation, CLI overrides, and optional .html routes. See
-[configuration](docs/configuration.md) and [the configured example](examples/configured/site.toml).
+Configuration includes site.toml metadata/paths, strict validation, CLI overrides,
+and optional .html routes. TOML frontmatter supplies page metadata, navigation
+ordering, drafts, and hidden pages. See [configuration](docs/configuration.md),
+[content](docs/content.md), and [the configured example](examples/configured/site.toml).
 
-Frontmatter, section configuration, custom templates, source-relative link
-rewriting, local assets, and preview remain later work. Requested unavailable
+Section configuration, custom templates, source-relative link rewriting, local
+assets, and preview remain later work. Requested unavailable
 features produce explicit errors.
 
 ## Run
@@ -25,6 +26,7 @@ and Mustache clutches. No Rust build or runtime installation is needed.
 "$SLUG_HOME/target/release/slug" src/main.slug build --project examples/minimal
 "$SLUG_HOME/target/release/slug" src/main.slug build --project examples/documentation
 "$SLUG_HOME/target/release/slug" src/main.slug build --project examples/configured
+"$SLUG_HOME/target/release/slug" src/main.slug check --project examples/configured --drafts
 "$SLUG_HOME/target/release/slug" tests/all.slug
 ```
 
@@ -42,9 +44,10 @@ dots, hyphens or underscores. Symlinks and special files are rejected.
 
 `index.md` becomes `dist/index.html`; `about.md` becomes
 `dist/about/index.html`; `guide/index.md` becomes `dist/guide/index.html`.
-Titles use the first unindented `# ` heading outside fenced code, falling
-back to the filename. Navigation follows deterministic sorted discovery
-order. This is basic page navigation, not the later hierarchical model.
+Titles use frontmatter, then the first unindented `# ` heading outside fenced
+code, then the filename. Flat navigation excludes hidden pages and sorts by
+explicit numeric order, title, then source. Drafts are excluded unless --drafts
+or build.drafts=true is set. Hierarchical navigation remains future work.
 
 Global `assets/` files are copied under `dist/assets/`, byte for byte.
 `assets/ssg.css` is reserved for built-in styling.
