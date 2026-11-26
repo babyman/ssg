@@ -29,6 +29,9 @@ failures before changing the environment.
 
 ## Working rules
 
+- Record struggles encountered while writing Slug in docs/slug-development-log.md,
+  including diagnostics, impact, resolutions, and remaining library gaps.
+
 - Use `$SLUG_HOME/target/release/slug` for all Slug commands. Do not download,
   clone, install, build, rebuild, or substitute a Slug runtime or stage native
   clutches without explicit user confirmation. If the configured installation
