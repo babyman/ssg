@@ -75,15 +75,19 @@ export val plan = fn(model:SiteModel):map {
     // Validate the entire destination namespace before Markdown or template rendering.
     val routeRegistry = registry.build(model.pages, assets)
     owned(config.output)
-    each(model.pages, fn(page:content.Page) { templates.requireBuiltIn(page.template, page.templateSource) })
+    var selections:list<map> = []
+    each(model.pages, fn(page:content.Page) {
+        selections = selections :+ {name: page.template, source: page.templateSource}
+    })
+    val catalog = templates.prepare(config.templates, selections)
+    val navigationTree = navigation.build(model.pages, model.sections)
     var entries:list<map> = []
     each(assets, fn(asset:registry.Asset) {
         val bytes = io.read(asset.source, 8388608)
         entries = entries :+ {path: asset.output, content: bytes, source: asset.source}
     })
-    val visiblePages = navigation.visible(model.pages)
     each(model.pages, fn(page:content.Page) {
-        entries = entries :+ {path: page.output, content: render.page(page, config.site, visiblePages), source: page.origin}
+        entries = entries :+ {path: page.output, content: render.page(page, config.site, navigationTree, catalog), source: page.origin}
     })
     entries = entries + [
         {path: "assets/ssg.css", content: render.stylesheet, source: "<built-in stylesheet>"},

@@ -1,0 +1,7 @@
+<nav aria-label="Breadcrumbs">
+    <ol class="breadcrumbs">
+    {{#breadcrumbs}}
+        <li>{{#active}}<span aria-current="page">{{title}}</span>{{/active}}{{^active}}{{#has_page}}<a href="{{url}}">{{title}}</a>{{/has_page}}{{^has_page}}<span>{{title}}</span>{{/has_page}}{{/active}}</li>
+    {{/breadcrumbs}}
+    </ol>
+</nav>

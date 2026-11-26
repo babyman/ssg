@@ -7,10 +7,10 @@ delivery against it; it does not make the entire brief part of the current
 implementation. Checked items have implementation or recorded verification.
 Unchecked items remain work, including acceptance checks.
 
-Current position: milestone 2 is complete, with 61 passing Slug tests.
-Configuration, page/section models, inheritance, route overrides, and registry
-validation are implemented. Milestone 3 is next. Custom template rendering,
-hierarchical navigation, and data loading remain future work.
+Current position: milestone 2 is complete and milestone 3 is in progress,
+with 83 passing Slug tests. Custom layouts/partials and hierarchical navigation,
+breadcrumbs, and sequence links are implemented. Explicit menus and structured
+data are the remaining milestone-3 feature work.
 
 ## How to maintain this plan
 
@@ -105,24 +105,26 @@ Dependencies: resolved milestone-2 model and explicit handling of TOML and
 Mustache limitations.
 
 - [ ] Decide and document how menus/data use arrays of tables: upstream support or a supported alternative.
-- [ ] Load named Mustache templates with built-in default fallback and errors for explicitly missing templates.
-- [ ] Keep template/partial resolution contained; diagnose missing partials and bound recursion.
-- [ ] Document the public template context and lightweight page summaries.
-- [ ] Expose site, page, section, navigation, menus, breadcrumbs, toc, previous, next, and data consistently.
-- [ ] Build hierarchical navigation, including sections without landing pages.
-- [x] Sort flat navigation by explicit numeric order, then title, then source with locale-independent comparisons.
-- [ ] Add active/ancestor/has_children flags, breadcrumbs, and previous/next within a section.
+- [x] Load named Mustache templates with built-in default fallback and errors for explicitly missing templates.
+- [x] Keep template/partial resolution contained; diagnose missing partials and bound recursion.
+- [x] Document the public template context and lightweight page summaries.
+- [x] Expose implemented site/page/section/navigation/breadcrumb/sequence contexts with explicit empty menus/data/toc placeholders.
+- [x] Build hierarchical navigation, including sections without landing pages.
+- [x] Sort page/section siblings by explicit numeric order, title, and source/path with locale-independent comparisons.
+- [x] Add active/ancestor/has_children flags, breadcrumbs, and previous/next within a section.
 - [ ] Resolve named menus through the registry, require exactly one of page/url, and preserve declaration order.
 - [ ] Load JSON/TOML data, validate nested key mapping, and reject duplicate keys.
-- [ ] Preserve escaped template variables and explicit unescaped page HTML.
-- [ ] Extend the documentation example with distinct home/documentation templates, partials, menus, and data.
+- [x] Preserve escaped template variables and explicit unescaped page HTML.
+- [x] Extend the documentation example with distinct home/documentation layouts and partials.
+- [ ] Extend examples with explicit menus and structured data.
 
 Acceptance checks:
 
-- [ ] Test inheritance-driven template selection, missing templates/partials, recursion bounds, and traversal.
-- [ ] Test navigation ordering ties, hidden/draft pages, section-only nodes, and invalid menu references.
+- [x] Test inheritance-driven template selection, missing templates/partials, recursion bounds, and traversal.
+- [x] Test ordering, hidden/draft pages, section-only nodes, breadcrumbs, sequences, and hierarchy updates.
+- [ ] Test invalid menu references once explicit menus are implemented.
 - [ ] Test JSON/TOML values, nested data keys, and duplicate-key diagnostics.
-- [ ] Verify generated navigation and custom layouts update when content changes.
+- [x] Verify generated navigation and custom layouts update when content changes.
 
 ## Milestone 4 — Documentation functionality
 
@@ -230,23 +232,23 @@ Acceptance checks:
 
 ## Next implementation session
 
-Milestone 2 is complete: section metadata/inheritance, typed routes, explicit
-route overrides, and page/alias/asset/built-in registry validation before
-rendering. All 61 Slug tests and CLI fixtures pass. Aliases reserve destinations
-without generating redirects; root-only deployment and current ASCII route
-rules remain documented limits.
+Custom templates/partials and hierarchical navigation are complete for this
+increment. All 83 Slug tests and CLI/HTML fixtures pass. The documentation
+example uses home/documentation layouts, nested shared partials, breadcrumbs,
+section listings, and previous/next links. Dependency graphs reject cycles;
+complete menu HTML is available through navigation_html.
 
-Start milestone 3 in small changes:
+Finish milestone 3 in small changes:
 
-1. Inspect the installed Mustache parse/render representation and design explicit missing-partial and recursion validation.
-2. Implement contained named template loading with the built-in default fallback and source-aware failures.
-3. Add custom template/partial fixtures and distinct home/documentation layouts.
-4. Build hierarchical navigation, breadcrumbs, and section-scoped previous/next from the existing section/page model.
-5. Decide the supported TOML menu/data representation before adding explicit menus and structured data.
+1. Decide the explicit TOML menu/data representation against the installed parser's arrays-of-tables limitation.
+2. Add named menus with exactly-one page/url validation, route-registry lookup, and declaration-order preservation.
+3. Load JSON/TOML structured data, define nested key mapping, and reject duplicate keys.
+4. Populate menus/data contexts, extend examples, and test missing/malformed references and values.
+5. Complete the remaining milestone-3 acceptance checks before moving to Markdown document transforms.
 
-Keep the existing deterministic-build, source-aware failure, registry-before-render,
-output-preservation, and non-writing check guarantees. Continue recording Slug
-struggles, library suggestions, and suspected defects in the development log.
+Keep registry-before-render validation, contained source loading, deterministic
+output, failure preservation, and non-writing check guarantees. Continue logging
+Slug struggles, library suggestions, and observed/suspected defects.
 
 ## Verification commands
 

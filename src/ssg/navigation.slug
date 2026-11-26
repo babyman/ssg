@@ -1,5 +1,46 @@
 val content = import("ssg.content")
-val {each, filter} = import("slug.std")
+val sections = import("ssg.sections")
+val paths = import("ssg.paths")
+val strings = import("slug.string")
+val {each, filter, map, find} = import("slug.std")
+
+export type Summary = {
+    source:str, title:str, description:str, route:str, url:str, canonical_url:str,
+    order:num|nil, section:str, draft:bool, hidden:bool, active:bool,
+}
+export type Node = {
+    kind:str, path:str, source:str, title:str, description:str,
+    route:str, url:str, canonical_url:str, order:num|nil,
+    has_page:bool, has_children:bool, active:bool, ancestor:bool, children:list<Node>,
+}
+export type SectionInfo = {
+    path:str, parent:str, title:str, description:str, metadata:map, order:num|nil,
+    source:str, route:str, url:str, canonical_url:str, has_page:bool,
+}
+export type Breadcrumb = {
+    path:str, source:str, title:str, route:str, url:str, has_page:bool, active:bool, ancestor:bool,
+}
+export type SectionContext = {
+    path:str, parent:str, title:str, description:str, metadata:map, order:num|nil,
+    source:str, route:str, url:str, canonical_url:str, has_page:bool,
+    pages:list<Summary>, children:list<Node>,
+}
+export type Context = {
+    navigation:list<Node>, breadcrumbs:list<Breadcrumb>, section:SectionContext,
+    previous:Summary|nil, next:Summary|nil,
+}
+export type Tree = {
+    entries:list<Node>, bySection:map<str, list<Node>>,
+    sectionInfo:map<str, SectionInfo>, sectionPages:map<str, list<Summary>>,
+}
+
+export val summary = fn(page:content.Page):Summary {
+    {
+        source: page.source, title: page.title, description: page.description,
+        route: page.route, url: page.url, canonical_url: page.canonical_url,
+        order: page.order, section: page.section, draft: page.draft, hidden: page.hidden, active: false,
+    }
+}
 
 val before = fn(left:content.Page, right:content.Page):bool {
     val a = left.order
@@ -11,7 +52,7 @@ val before = fn(left:content.Page, right:content.Page):bool {
     left.source < right.source
 }
 
-// Sort flat navigation once per output plan; hierarchical sections come later.
+// Retain the flat visible-page API for section listings and existing callers.
 export val visible = fn(pages:list<content.Page>):list<content.Page> {
     var ordered:list<content.Page> = []
     each(filter(pages, fn(page:content.Page):bool { !page.hidden }), fn(page:content.Page) {
@@ -24,4 +65,157 @@ export val visible = fn(pages:list<content.Page>):list<content.Page> {
         ordered = updated
     })
     ordered
+}
+
+val orderNodes = fn(nodes:list<Node>):list<Node> {
+    val earlier = fn(left:Node, right:Node):bool {
+        val a = left.order
+        val b = right.order
+        if (a != nil && b != nil && a != b) { return a < b }
+        if (a != nil && b == nil) { return true }
+        if (a == nil && b != nil) { return false }
+        if (left.title != right.title) { return left.title < right.title }
+        val leftSource = if (left.source == "") { left.path } else { left.source }
+        val rightSource = if (right.source == "") { right.path } else { right.source }
+        leftSource < rightSource
+    }
+    var ordered:list<Node> = []
+    each(nodes, fn(node:Node) {
+        val insert = fn(i:num):list<Node> {
+            if (i == len(ordered) || earlier(node, ordered[i])) { ordered[0:i] + [node] + ordered[i:] }
+            else { recur(i + 1) }
+        }
+        val updated = insert(0)
+        ordered = updated
+    })
+    ordered
+}
+
+val pageNode = fn(page:Summary):Node {
+    {
+        kind: "page", path: page.source, source: page.source, title: page.title,
+        description: page.description, route: page.route, url: page.url, canonical_url: page.canonical_url,
+        order: page.order, has_page: true, children: [], has_children: false, active: false, ancestor: false,
+    }
+}
+
+// Group by source hierarchy, independently of any explicit route overrides.
+export val build = fn(pages:list<content.Page>, sectionList:list<sections.Section>):Tree {
+    val summaries = map(visible(pages), summary)
+    var groups:map<str, list<Summary>> = {}
+    each(summaries, fn(page:Summary) {
+        val group = groups[page.section] ?? []
+        groups = groups + {[page.section]: group :+ page}
+    })
+    var info:map<str, SectionInfo> = {}
+    each(sectionList, fn(section:sections.Section) {
+        val indexSource = if (section.path == "") { "index.md" } else { section.path + "/index.md" }
+        val landing = find(summaries, fn(page:Summary):bool { page.source == indexSource })
+        val title = if (section.titleExplicit || landing == nil) { section.title } else { landing.title }
+        info = info + {[section.path]: {
+            path: section.path, parent: section.parent, title: title,
+            description: section.description, metadata: section.metadata,
+            order: section.order ?? (if (landing == nil) { nil } else { landing.order }),
+            source: if (landing == nil) { "" } else { landing.source },
+            route: if (landing == nil) { "" } else { landing.route },
+            url: if (landing == nil) { "" } else { landing.url },
+            canonical_url: if (landing == nil) { "" } else { landing.canonical_url },
+            has_page: landing != nil,
+        }}
+    })
+    var bySection:map<str, list<Node>> = {}
+    val children = fn(folder:str, depth:num):list<Node> {
+        if (depth > 32) {
+            throw Error {type: "ssg.validation", code: "SSG-NAV-001", msg: "section navigation exceeds 32 levels: $folder"}
+        }
+        var nodes:list<Node> = []
+        each(groups[folder] ?? [], fn(page:Summary) {
+            val indexSource = if (folder == "") { "index.md" } else { folder + "/index.md" }
+            if (folder == "" || page.source != indexSource) { nodes = nodes :+ pageNode(page) }
+        })
+        each(sectionList, fn(section:sections.Section) {
+            if (section.path != "" && section.parent == folder) {
+                val nested = children(section.path, depth + 1)
+                val identity = info[section.path]
+                if (identity == nil) { throw "missing section identity: ${section.path}" }
+                if (identity.has_page || len(nested) != 0) {
+                    nodes = nodes :+ {
+                        kind: "section", path: section.path, source: identity.source, title: identity.title,
+                        description: identity.description, route: identity.route, url: identity.url,
+                        canonical_url: identity.canonical_url, order: identity.order,
+                        has_page: identity.has_page, children: nested, has_children: len(nested) != 0,
+                        active: false, ancestor: false,
+                    }
+                }
+            }
+        })
+        val ordered = orderNodes(nodes)
+        bySection = bySection + {[folder]: ordered}
+        ordered
+    }
+    val entries = children("", 0)
+    {entries: entries, bySection: bySection, sectionInfo: info, sectionPages: groups}
+}
+
+val mark = fn(nodes:list<Node>, current:content.Page):list<Node> {
+    map(nodes, fn(node:Node):Node {
+        val active = node.source == current.source
+        val ancestor = !active && node.kind == "section" &&
+            (current.section == node.path || paths.starts(current.section, node.path + "/"))
+        node copy {active: active, ancestor: ancestor, children: mark(node.children, current)}
+    })
+}
+
+export val context = fn(tree:Tree, current:content.Page):Context {
+    val group = tree.sectionPages[current.section] ?? []
+    var previous:Summary|nil = nil
+    var next:Summary|nil = nil
+    var position = 0
+    each(group, fn(item:Summary) {
+        if (item.source == current.source) {
+            if (position > 0) { previous = group[position - 1] }
+            if (position + 1 < len(group)) { next = group[position + 1] }
+        }
+        position = position + 1
+    })
+    var chain:list<str> = [""]
+    var prefix = ""
+    each(strings.split(current.section, "/"), fn(part:str) {
+        if (part != "") {
+            prefix = if (prefix == "") { part } else { prefix + "/" + part }
+            chain = chain :+ prefix
+        }
+    })
+    val breadcrumbs = map(chain, fn(folder:str):Breadcrumb {
+        val identity = tree.sectionInfo[folder]
+        if (identity == nil) { throw "missing section identity: $folder" }
+        val indexSource = if (folder == "") { "index.md" } else { folder + "/index.md" }
+        val active = current.source == indexSource
+        {
+            path: folder, source: if (active) { current.source } else { identity.source },
+            title: if (active && !identity.has_page) { current.title } else { identity.title },
+            route: identity.route, url: identity.url, has_page: identity.has_page,
+            active: active, ancestor: !active,
+        }
+    })
+    val indexSource = if (current.section == "") { "index.md" } else { current.section + "/index.md" }
+    val fullBreadcrumbs = if (current.source == indexSource) { breadcrumbs }
+        else { breadcrumbs :+ {
+            path: current.source, source: current.source, title: current.title, route: current.route,
+            url: current.url, has_page: true, active: true, ancestor: false,
+        } }
+    val identity = tree.sectionInfo[current.section]
+    if (identity == nil) { throw "missing current section: ${current.section}" }
+    {
+        navigation: mark(tree.entries, current), breadcrumbs: fullBreadcrumbs,
+        previous: previous, next: next,
+        section: {
+            path: identity.path, parent: identity.parent, title: identity.title,
+            description: identity.description, metadata: identity.metadata, order: identity.order,
+            source: identity.source, route: identity.route, url: identity.url,
+            canonical_url: identity.canonical_url, has_page: identity.has_page,
+            pages: map(group, fn(item:Summary):Summary { item copy {active: item.source == current.source} }),
+            children: mark(tree.bySection[current.section] ?? [], current),
+        },
+    }
 }

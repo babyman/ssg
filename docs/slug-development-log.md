@@ -459,3 +459,141 @@ and duplicate-route priority ahead of rendering, preserving previous output.
 
 `git diff --check` passed. Custom template rendering, partial validation,
 hierarchical navigation, explicit menus, and structured data are next.
+
+## 2026-11-25 — Custom templates and hierarchical navigation
+
+Added selected layout/partial loading, strict dependency validation, custom
+home/documentation layouts, and hierarchical navigation with breadcrumbs,
+section listings, and section-scoped previous/next. The installed Mustache
+and filesystem APIs were sufficient; no runtime/native changes were needed.
+
+### Record-typed values are not extensible maps
+
+**Encountered:** Extending a typed Summary with `summary + {children: ...}`
+failed with type_mismatch: a record merge sets only fields listed by the
+record type. Trying a `val fields:map = summary` binding also failed; an
+explicit map<str, any|nil> annotation did not convert a record into a map.
+An intermediate open-map implementation additionally failed when assigning
+an any|nil order lookup to num|nil: annotations do not narrow values.
+
+**Cause:** The installed record-types reference explains that record values
+may be maps or structs. A record type does not conform to a concrete map
+annotation, and record merges cannot introduce unspecified fields. This is
+intended language behavior, not a compiler defect. Nullable order/sequence
+fields also require accurate types and explicit narrowing.
+
+**Resolution:** Use dedicated recursive Node, Summary, SectionInfo,
+SectionContext, Breadcrumb, Context, and Tree contracts. Construct node and
+presentation values explicitly, and use copy only to update declared flags
+and children. Navigation Node contains list<Node>; that recursive structural
+alias compiles and works in the installed runtime. Presentation maps are
+created as literals, with any|nil values where the root context contains
+missing previous/next summaries.
+
+**Documentation suggestion:** Add an application example showing the record/
+map boundary and explicit construction of a presentation map from a typed
+record. The relevant installed source is
+$SLUG_HOME/docs/language/record-types.md (Conformance and Merging). No new
+conversion API or language change is assumed or requested by the application.
+
+### Optional chaining was an unsupported syntax assumption
+
+**Encountered:** A test used `context.previous?.source` and failed to compile
+with `expected ?? or ???`. This was a caller mistake: optional chaining is
+not part of the verified Slug syntax used by this application.
+
+**Resolution:** A small test helper explicitly matches nil versus Summary
+before accessing source. Production sequence code already uses nilable
+Summary values and guarded access. No runtime change was made.
+
+### Imported-type diagnostic weakness reappeared
+
+While navigation.slug had its record/map compile error, importing render.slug
+reported `type prefix navigation is not a module binding` at a qualified Tree
+annotation. Running navigation.slug directly exposed the actual type mismatch.
+This matches the previously recorded suspected diagnostic defect. The valid
+qualified type references worked after fixing the source module. A standalone
+compiler-only reproduction/upstream issue still has not been created; retain
+the suspected status rather than treating type imports as unsupported.
+
+### Mustache's empty strings are truthy
+
+**Found during API inspection:** Both empty strings and empty maps are truthy
+in the installed Mustache contract. Testing `{{#url}}` would not distinguish a
+section without a landing page from a real link.
+
+**Resolution:** Navigation nodes and breadcrumbs carry explicit has_page flags.
+Built-in and example templates use those booleans for link generation. HTML
+checks confirm there are no empty href attributes or fabricated landing-page
+links. This is documented template behavior, not a Mustache defect.
+
+### Missing-partial and recursion gaps now have an application solution
+
+**Evidence:** The installed parser exposes partial/parent references, nested
+section/block nodes, and parent block arguments. Contract tests cover those
+shapes. The renderer itself still ignores missing partials and has no public
+recursion-depth policy option.
+
+**Resolution:** Prepare one catalog per build and validate all reachable
+references, including inactive branches and unused parent block arguments,
+before Markdown/template rendering. Reject cycles; cap files, text size,
+parsed nesting/nodes, dependency depth, and repeated graph visits. Validate
+layout/partial names, regular files, and ancestor symlinks. Syntax errors retain
+source/parser line/cause. Unused templates are not loaded, and dependencies
+are reread on the next build rather than cached across builds.
+
+**Tradeoff/limit:** Data-terminating recursive partials are also rejected.
+The generator supplies escaped navigation_html for complete menus, plus a
+structured navigation tree for custom finite-depth markup. Syntax parsing
+occurs before the application's parsed-node nesting checks, so these limits
+are not a complete sandbox for hostile author templates. Final output and
+aggregate site memory remain unbounded.
+
+**Library suggestion:** Document/standardize the parsed node/dependency schema
+or expose a public reference-inspection API, ideally with reference source
+positions. SSG currently verifies and tests the installed representation;
+future representation drift should fail contract tests rather than silently
+weaken dependency validation. Existing suggestions for a strict missing-partial
+policy and bounded parse/render options remain useful. These are proposed
+capabilities, not installed exports, and no upstream issue was filed.
+
+### Verification
+
+All 83 Slug tests passed:
+
+```sh
+"$SLUG_HOME/target/release/slug" tests/all.slug
+```
+
+Coverage includes layout fallback/override, empty layouts, nested partials,
+parent blocks, delimiter changes, escaping, malformed/missing dependencies,
+cycles, repeated expansions, file/nesting/depth limits, partial reloads,
+source diagnostics, hierarchy ordering, active/ancestor flags, breadcrumbs,
+hidden/draft landing rules, lightweight summaries, sequences, and rebuilds
+that remove empty branches. Registry-before-render and failure-preservation
+regressions remain green.
+
+All example checks/builds passed, with repeated SHA-256 snapshots identical
+and check leaving output unchanged:
+
+```sh
+"$SLUG_HOME/target/release/slug" src/main.slug check --project examples/minimal
+"$SLUG_HOME/target/release/slug" src/main.slug build --project examples/minimal
+"$SLUG_HOME/target/release/slug" src/main.slug check --project examples/documentation
+"$SLUG_HOME/target/release/slug" src/main.slug build --project examples/documentation
+"$SLUG_HOME/target/release/slug" src/main.slug check --project examples/configured
+"$SLUG_HOME/target/release/slug" src/main.slug build --project examples/configured
+"$SLUG_HOME/target/release/slug" src/main.slug build --project examples/configured --drafts
+```
+
+The documentation example now has four pages with distinct home/documentation
+layouts, nested partials, and a Reference section without an index page.
+HTML inspection verified one H1 per page, balanced nested lists, nonempty
+link targets, active links, section-scoped sequence links, and no fabricated
+Reference landing URL. A separate CLI fixture from another working directory
+verified custom template roots, inheritance, symlink rejection for both layouts
+and partials, missing/syntax/cycle diagnostics, non-writing check, deterministic
+rebuilds, and preservation of previous output after failures.
+
+`git diff --check` passed. Explicit menus and structured data remain the next
+milestone-3 work; their context fields are currently empty placeholders.

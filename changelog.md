@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Load custom Mustache layouts/partials with built-in default fallback, escaping,
+  parent/block support, source-aware failures, and contained dependency loading.
+- Reject missing partials, cyclic includes, and template depth/size/expansion
+  limits before page rendering; cache prepared dependencies per build.
+- Add hierarchical navigation, active/ancestor flags, breadcrumbs, section page
+  listings, section-scoped previous/next, and escaped navigation_html.
+- Add typed lightweight/recursive navigation records and prevent hidden/draft-only
+  or empty branches from creating automatic links.
+- Update built-in presentation and the documentation example with separate home/
+  documentation layouts, shared partials, and a section without a landing page.
+
 - Add section.toml metadata, empty/no-index sections, template inheritance with
   provenance, and section warnings/diagnostics without inheriting page-specific fields.
 - Add explicit page routes and alias reservations with typed registry lookups.

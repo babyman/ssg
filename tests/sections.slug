@@ -132,7 +132,7 @@ export val sectionWarningsReachTheModel = fn() {
 }
 
 @test
-export val selectedUnsupportedTemplatesFailAtPlanning = fn() {
+export val selectedMissingTemplatesFailAtPlanning = fn() {
     val root = temporaryProject()
     defer { fs.removeAll(root) }
     io.write(root + "/site.toml", "[defaults]\ntemplate = 'custom'")

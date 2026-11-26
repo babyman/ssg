@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="{{site.language}}">
+{{> shared/head}}
+<body class="home-layout">
+{{> header}}
+<main>
+    {{{page.html}}}
+    <h2>Explore the documentation</h2>
+    <ul>
+    {{#navigation}}
+        {{#has_page}}<li><a href="{{url}}">{{title}}</a></li>{{/has_page}}
+    {{/navigation}}
+    </ul>
+</main>
+{{> footer}}
+</body>
+</html>

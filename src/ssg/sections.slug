@@ -8,7 +8,7 @@ val templates = import("ssg.templates")
 val {each, contains, any} = import("slug.std")
 
 export type Section = {
-    path:str, parent:str, source:str, configured:bool, title:str, description:str,
+    path:str, parent:str, source:str, configured:bool, title:str, titleExplicit:bool, description:str,
     order:num|nil, defaults:map, metadata:map, warnings:list<str>,
 }
 export type Defaults = {template:str, source:str}
@@ -108,7 +108,7 @@ export val discover = fn(config:configuration.SiteConfig, files:list<str>, folde
         })
         result = result :+ {
             path: folder, parent: directory(folder), source: source, configured: configured,
-            title: title, description: description, order: order, defaults: resolvedDefaults,
+            title: title, titleExplicit: raw.title != nil, description: description, order: order, defaults: resolvedDefaults,
             metadata: metadata, warnings: warnings,
         }
     })

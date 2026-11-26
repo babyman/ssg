@@ -1,0 +1,243 @@
+val test = import("slug.test")
+val fs = import("slug.io.fs")
+val io = import("ssg.io")
+val site = import("ssg.site")
+val templates = import("ssg.templates")
+val mustache = import("slug.text.mustache")
+val strings = import("slug.string")
+val {each, range} = import("slug.std")
+val {temporaryProject, find} = import("support")
+
+@test
+export val parsedMustacheDependencyContract = fn() {
+    val partial = mustache.parse('{{> ui/header}}').mustache[0]
+    test.assertEqual(partial.kind, "partial")
+    test.assertEqual(partial.name, "ui/header")
+    val parent = mustache.parse('{{<base}}{{$body}}{{> inner}}{{/body}}{{/base}}').mustache[0]
+    test.assertEqual(parent.kind, "parent")
+    test.assertEqual(parent.name, "base")
+    test.assertEqual(parent.blocks.body[0].kind, "partial")
+    test.assertEqual(parent.blocks.body[0].name, "inner")
+}
+
+@test
+export val customLayoutPartialsAndEscaping = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/site.toml", "[site]\ntitle = '<Site>'\n[defaults]\ntemplate = 'custom'")
+    io.write(root + "/content/index.md", "+++\ntitle = '<Page>'\nauthor = 'A & B'\n+++\n# Body\n\n**Content**")
+    io.write(root + "/templates/custom.mustache", '{{> ui/header}}<h1>{{page.title}}</h1><article>{{{page.html}}}</article><footer>{{page.metadata.author}}</footer>')
+    io.write(root + "/templates/partials/ui/header.mustache", '<header>{{site.title}}</header>')
+    site.build(root)
+    val html = io.text(root + "/dist/index.html")
+    test.assertTrue(find(html, '<header>&lt;Site&gt;</header>') != nil)
+    test.assertTrue(find(html, '<h1>&lt;Page&gt;</h1>') != nil)
+    test.assertTrue(find(html, '<strong>Content</strong>') != nil)
+    test.assertTrue(find(html, '<footer>A &amp; B</footer>') != nil)
+    io.write(root + "/templates/partials/ui/header.mustache", '<header>Updated {{site.title}}</header>')
+    site.build(root)
+    test.assertTrue(find(io.text(root + "/dist/index.html"), '<header>Updated &lt;Site&gt;</header>') != nil)
+}
+
+@test
+export val defaultFallbackOverrideAndEmptyLayout = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/index.md", "# Home")
+    site.build(root)
+    val builtIn = io.text(root + "/dist/index.html")
+    test.assertTrue(find(builtIn, '<!DOCTYPE html>') != nil)
+    io.write(root + "/templates/default.mustache", 'Override: {{page.title}} {{{page.html}}}')
+    site.build(root)
+    test.assertTrue(find(io.text(root + "/dist/index.html"), 'Override: Home') != nil)
+    io.write(root + "/templates/default.mustache", "")
+    site.build(root)
+    test.assertEqual(io.text(root + "/dist/index.html"), "")
+    fs.remove(root + "/templates/default.mustache")
+    site.build(root)
+    test.assertEqual(io.text(root + "/dist/index.html"), builtIn)
+}
+
+@test
+export val inheritedTemplatesRenderDifferentLayouts = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/site.toml", "[defaults]\ntemplate = 'home'")
+    io.write(root + "/content/index.md", "# Home")
+    io.write(root + "/content/guide/section.toml", "[defaults]\ntemplate = 'docs'")
+    io.write(root + "/content/guide/index.md", "# Guide")
+    io.write(root + "/templates/home.mustache", '<main class="home">{{{page.html}}}</main>')
+    io.write(root + "/templates/docs.mustache", '<main class="docs">{{section.title}} {{{page.html}}}</main>')
+    io.write(root + "/templates/unused.mustache", '{{#broken}}')
+    site.build(root)
+    test.assertTrue(find(io.text(root + "/dist/index.html"), 'class="home"') != nil)
+    test.assertTrue(find(io.text(root + "/dist/guide/index.html"), 'class="docs">Guide') != nil)
+}
+
+@test
+export val missingLayoutAndPartialDiagnostics = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/content/index.md", "# Home")
+    io.write(root + "/site.toml", "[defaults]\ntemplate = 'missing'")
+    val missing = test.assertThrows(fn() { site.build(root) }, "ssg.template")
+    match missing {
+        {code: code, data: data} => {
+            test.assertEqual(code, "SSG-TEMPLATE-002")
+            test.assertEqual(data.source, root + "/site.toml")
+            test.assertEqual(data.path, root + "/templates/missing.mustache")
+        }
+        _ => test.fail("expected missing layout context")
+    }
+    fs.remove(root + "/site.toml")
+    io.write(root + "/templates/default.mustache", '{{#never}}{{> absent}}{{/never}}')
+    val partial = test.assertThrows(fn() { site.build(root) }, "ssg.template")
+    match partial {
+        {code: code, data: data} => {
+            test.assertEqual(code, "SSG-TEMPLATE-004")
+            test.assertEqual(data.source, root + "/templates/default.mustache")
+            test.assertEqual(data.path, root + "/templates/partials/absent.mustache")
+        }
+        _ => test.fail("expected missing partial context")
+    }
+    test.assertEqual(fs.stat(root + "/dist"), nil)
+}
+
+@test
+export val parentBlocksAndDelimiterChanges = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/index.md", "# Home")
+    io.write(root + "/templates/default.mustache", '{{<base}}{{$body}}<h1>{{page.title}}</h1>{{> content}}{{/body}}{{/base}}')
+    io.write(root + "/templates/partials/base.mustache", '<article>{{$body}}Fallback{{/body}}</article>')
+    io.write(root + "/templates/partials/content.mustache", '{{{page.html}}}')
+    site.build(root)
+    test.assertTrue(find(io.text(root + "/dist/index.html"), '<article><h1>Home</h1>') != nil)
+    io.write(root + "/templates/default.mustache", '{{=<% %>=}}<%> content %>')
+    site.build(root)
+    test.assertEqual(io.text(root + "/dist/index.html"), "<h1>Home</h1>\n")
+    io.write(root + "/templates/default.mustache", '{{<base}}{{$unused}}{{> missing}}{{/unused}}{{/base}}')
+    test.assertThrows(fn() { site.build(root) }, "ssg.template")
+}
+
+@test
+export val cyclesAndDeepDependenciesAreBounded = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/index.md", "# Home")
+    io.write(root + "/templates/default.mustache", '{{> a}}')
+    io.write(root + "/templates/partials/a.mustache", '{{> b}}')
+    io.write(root + "/templates/partials/b.mustache", '{{#never}}{{> a}}{{/never}}')
+    val cycle = test.assertThrows(fn() { site.build(root) }, "ssg.template")
+    match cycle {
+        {code: code, msg: message} => {
+            test.assertEqual(code, "SSG-TEMPLATE-005")
+            test.assertTrue(find(message, "cyclic template include") != nil)
+        }
+        _ => test.fail("expected cycle diagnostic")
+    }
+    io.write(root + "/templates/default.mustache", '{{> p0}}')
+    each(range(34), fn(i:num) {
+        val text = if (i == 33) { "end" } else { "{{> p${i + 1}}}" }
+        io.write(root + "/templates/partials/p$i.mustache", text)
+    })
+    val deep = test.assertThrows(fn() { site.build(root) }, "ssg.template")
+    match deep {
+        {code: code} => test.assertEqual(code, "SSG-TEMPLATE-005")
+        _ => test.fail("expected depth limit")
+    }
+}
+
+@test
+export val repeatedDependencyExpansionHasABudget = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/index.md", "# Home")
+    io.write(root + "/templates/default.mustache", '{{> p0}}')
+    each(range(12), fn(i:num) {
+        val text = if (i == 11) { "end" } else { "{{> p${i + 1}}}{{> p${i + 1}}}" }
+        io.write(root + "/templates/partials/p$i.mustache", text)
+    })
+    val failure = test.assertThrows(fn() { site.build(root) }, "ssg.template")
+    match failure {
+        {code: code, msg: message} => {
+            test.assertEqual(code, "SSG-TEMPLATE-005")
+            test.assertTrue(find(message, "1024 visits") != nil)
+        }
+        _ => test.fail("expected expansion budget")
+    }
+}
+
+@test
+export val partialNamesAndFilesAreContained = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/index.md", "# Home")
+    each(["../outside", "/absolute", "ui//header", "header.mustache", "a/../header"], fn(value:str) {
+        io.write(root + "/templates/default.mustache", "{{> $value}}")
+        test.assertThrows(fn() { site.build(root) }, "ssg.template")
+    })
+    io.write(root + "/templates/default.mustache", '{{> directory}}')
+    fs.makeDirectory(root + "/templates/partials/directory.mustache", true)
+    test.assertThrows(fn() { site.build(root) }, "ssg.template")
+}
+
+@test
+export val syntaxErrorsPreserveOutputAndCause = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/index.md", "# Home")
+    site.build(root)
+    val previous = io.text(root + "/dist/index.html")
+    io.write(root + "/templates/default.mustache", '{{> broken}}')
+    io.write(root + "/templates/partials/broken.mustache", "\n{{#unclosed}}")
+    val failure = test.assertThrows(fn() { site.build(root) }, "ssg.template")
+    match failure {
+        {code: code, data: data, cause: cause} => {
+            test.assertEqual(code, "SSG-TEMPLATE-003")
+            test.assertEqual(data.source, root + "/templates/partials/broken.mustache")
+            test.assertEqual(data.location.line, 2)
+            test.assertEqual(cause.type, "mustache.syntax")
+        }
+        _ => test.fail("expected syntax context")
+    }
+    test.assertEqual(io.text(root + "/dist/index.html"), previous)
+    test.assertEqual(fs.stat(root + "/dist.ssg-stage"), nil)
+}
+
+@test
+export val templateValidationPrecedesMarkdownRendering = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/index.md", ("> " * 40) + "too deep")
+    io.write(root + "/templates/default.mustache", '{{> missing}}')
+    test.assertThrows(fn() { site.build(root) }, "ssg.template")
+}
+
+@test
+export val catalogAndNodeNestingLimits = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/index.md", "# Home")
+    var references = ""
+    each(range(127), fn(i:num) {
+        references = references + "{{> p$i}}"
+        io.write(root + "/templates/partials/p$i.mustache", "x")
+    })
+    io.write(root + "/templates/default.mustache", references)
+    site.build(root)
+    test.assertEqual(io.text(root + "/dist/index.html"), "x" * 127)
+    io.write(root + "/templates/default.mustache", references + "{{> extra}}")
+    io.write(root + "/templates/partials/extra.mustache", "x")
+    val files = test.assertThrows(fn() { site.build(root) }, "ssg.template")
+    match files {
+        {code: code, msg: message} => {
+            test.assertEqual(code, "SSG-TEMPLATE-005")
+            test.assertTrue(find(message, "128 files") != nil)
+        }
+        _ => test.fail("expected catalog limit")
+    }
+    io.write(root + "/templates/default.mustache", ('{{#x}}' * 33) + 'body' + ('{{/x}}' * 33))
+    test.assertThrows(fn() { site.build(root) }, "ssg.template")
+    test.assertEqual(io.text(root + "/dist/index.html"), "x" * 127)
+}

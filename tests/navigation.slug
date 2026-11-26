@@ -1,0 +1,236 @@
+val test = import("slug.test")
+val fs = import("slug.io.fs")
+val io = import("ssg.io")
+val site = import("ssg.site")
+val content = import("ssg.content")
+val navigation = import("ssg.navigation")
+val render = import("ssg.render")
+val json = import("slug.fmt.json")
+val strings = import("slug.string")
+val {each, map, find, range} = import("slug.std")
+val support = import("support")
+
+val fixture = fn():str {
+    val root = support.temporaryProject()
+    io.write(root + "/content/index.md", "+++\norder = 0\n+++\n# Home")
+    io.write(root + "/content/about.md", "+++\norder = 1\n+++\n# About")
+    io.write(root + "/content/guide/section.toml", "title = 'Guide & Learn'\norder = 10\n[maintainer]\nname = 'Slug'")
+    io.write(root + "/content/guide/index.md", "+++\norder = 0\nurl = '/manual/'\n+++\n# Guide home")
+    io.write(root + "/content/guide/a.md", "+++\norder = 10\nurl = '/learn/a/'\n+++\n# Alpha")
+    io.write(root + "/content/guide/b.md", "+++\norder = 20\n+++\n# Beta")
+    io.write(root + "/content/guide/hidden.md", "+++\nhidden = true\norder = -1\n+++\n# Hidden")
+    io.write(root + "/content/guide/draft.md", "+++\ndraft = true\norder = 15\n+++\n# Draft")
+    io.write(root + "/content/guide/sub/section.toml", "title = 'Advanced'\norder = 5")
+    io.write(root + "/content/guide/sub/deep.md", "+++\nurl = '/deep/'\n+++\n# Deep")
+    io.write(root + "/content/private/index.md", "+++\nhidden = true\n+++\n# Secret landing")
+    io.write(root + "/content/private/public.md", "# Public")
+    io.write(root + "/content/secret/index.md", "+++\nhidden = true\n+++\n# Hidden-only section")
+    fs.makeDirectory(root + "/content/empty", true)
+    return root
+}
+
+val page = fn(model:site.SiteModel, source:str):content.Page {
+    match find(model.pages, fn(item:content.Page):bool { item.source == source }) {
+        nil => throw "missing page: $source"
+        value => value
+    }
+}
+
+val node = fn(nodes:list<navigation.Node>, path:str):navigation.Node {
+    match find(nodes, fn(item:navigation.Node):bool { item.path == path }) {
+        nil => throw "missing navigation entry: $path"
+        value => value
+    }
+}
+
+val sourceOf = fn(value:navigation.Summary|nil):str|nil {
+    match value { nil => nil; page => page.source }
+}
+
+@test
+export val hierarchyOrderingAndLandingPages = fn() {
+    val root = fixture()
+    defer { fs.removeAll(root) }
+    val model = site.discover(site.load(root))
+    val tree = navigation.build(model.pages, model.sections)
+    test.assertEqual(map(tree.entries, fn(item:navigation.Node):str { item.path }), ["index.md", "about.md", "guide", "private"])
+    val guide = node(tree.entries, "guide")
+    test.assertEqual(guide.title, "Guide & Learn")
+    test.assertEqual(guide.source, "guide/index.md")
+    test.assertEqual(guide.url, "/manual/")
+    test.assertTrue(guide.has_page)
+    test.assertTrue(guide.has_children)
+    test.assertEqual(map(guide.children, fn(item:navigation.Node):str { item.path }), ["guide/sub", "guide/a.md", "guide/b.md"])
+    val advanced = node(guide.children, "guide/sub")
+    test.assertFalse(advanced.has_page)
+    test.assertEqual(advanced.url, "")
+    test.assertEqual(advanced.children[0].source, "guide/sub/deep.md")
+    test.assertEqual(advanced.children[0].url, "/deep/")
+}
+
+@test
+export val sourceHierarchyControlsActiveAndAncestorFlags = fn() {
+    val root = fixture()
+    defer { fs.removeAll(root) }
+    val model = site.discover(site.load(root))
+    val tree = navigation.build(model.pages, model.sections)
+    val context = navigation.context(tree, page(model, "guide/sub/deep.md"))
+    val guide = node(context.navigation, "guide")
+    test.assertTrue(guide.ancestor)
+    test.assertFalse(guide.active)
+    val advanced = node(guide.children, "guide/sub")
+    test.assertTrue(advanced.ancestor)
+    test.assertTrue(advanced.children[0].active)
+    val landing = navigation.context(tree, page(model, "guide/index.md"))
+    test.assertTrue(node(landing.navigation, "guide").active)
+    test.assertFalse(node(landing.navigation, "guide").ancestor)
+}
+
+@test
+export val breadcrumbsIncludeUnlinkedSections = fn() {
+    val root = fixture()
+    defer { fs.removeAll(root) }
+    val model = site.discover(site.load(root))
+    val tree = navigation.build(model.pages, model.sections)
+    val context = navigation.context(tree, page(model, "guide/sub/deep.md"))
+    test.assertEqual(map(context.breadcrumbs, fn(item:navigation.Breadcrumb):str { item.title }), ["Home", "Guide & Learn", "Advanced", "Deep"])
+    test.assertEqual(context.breadcrumbs[1].url, "/manual/")
+    test.assertFalse(context.breadcrumbs[2].has_page)
+    test.assertTrue(context.breadcrumbs[3].active)
+    val landing = navigation.context(tree, page(model, "guide/index.md"))
+    test.assertEqual(len(landing.breadcrumbs), 2)
+    test.assertTrue(landing.breadcrumbs[1].active)
+    val home = navigation.context(tree, page(model, "index.md"))
+    test.assertEqual(len(home.breadcrumbs), 1)
+    test.assertTrue(home.breadcrumbs[0].active)
+}
+
+@test
+export val previousNextAndSectionListings = fn() {
+    val root = fixture()
+    defer { fs.removeAll(root) }
+    val model = site.discover(site.load(root))
+    val tree = navigation.build(model.pages, model.sections)
+    val context = navigation.context(tree, page(model, "guide/a.md"))
+    test.assertEqual(sourceOf(context.previous), "guide/index.md")
+    test.assertEqual(sourceOf(context.next), "guide/b.md")
+    test.assertEqual(map(context.section.pages, fn(item:navigation.Summary):str { item.source }), ["guide/index.md", "guide/a.md", "guide/b.md"])
+    test.assertTrue(context.section.pages[1].active)
+    test.assertEqual(context.section.metadata.maintainer, {name: "Slug"})
+    val about = navigation.context(tree, page(model, "about.md"))
+    test.assertEqual(sourceOf(about.previous), "index.md")
+    test.assertEqual(about.next, nil, "sequences must not cross into child sections")
+    val hidden = navigation.context(tree, page(model, "guide/hidden.md"))
+    test.assertEqual(hidden.previous, nil)
+    test.assertEqual(hidden.next, nil)
+}
+
+@test
+export val draftsAndHiddenLandingPages = fn() {
+    val root = fixture()
+    defer { fs.removeAll(root) }
+    val model = site.discover(site.load(root, {drafts: true}))
+    val tree = navigation.build(model.pages, model.sections)
+    val context = navigation.context(tree, page(model, "guide/a.md"))
+    test.assertEqual(sourceOf(context.next), "guide/draft.md")
+    val private = node(tree.entries, "private")
+    test.assertFalse(private.has_page)
+    test.assertEqual(private.source, "")
+    test.assertEqual(private.title, "private")
+    test.assertEqual(private.children[0].source, "private/public.md")
+    test.assertEqual(find(tree.entries, fn(item:navigation.Node):bool { item.path == "secret" }), nil)
+    test.assertEqual(find(tree.entries, fn(item:navigation.Node):bool { item.path == "empty" }), nil)
+}
+
+@test
+export val landingTitleAndOrderFallback = fn() {
+    val root = fixture()
+    defer { fs.removeAll(root) }
+    io.write(root + "/content/guide/section.toml", "[defaults]\ntemplate = 'default'")
+    val model = site.discover(site.load(root))
+    val tree = navigation.build(model.pages, model.sections)
+    test.assertEqual(node(tree.entries, "guide").title, "Guide home")
+    test.assertEqual(node(tree.entries, "guide").order, 0)
+}
+
+@test
+export val summariesAndRenderedTreeAreSafe = fn() {
+    val root = fixture()
+    defer { fs.removeAll(root) }
+    val model = site.discover(site.load(root))
+    val tree = navigation.build(model.pages, model.sections)
+    val current = page(model, "guide/a.md")
+    val context = render.context(current, model.config.site, tree)
+    test.assertEqual(context.menus, {})
+    test.assertEqual(context.data, {})
+    test.assertEqual(context.toc, [])
+    val summaryJson = json.stringify(navigation.summary(current))
+    test.assertEqual(support.find(summaryJson, '"html":'), nil)
+    test.assertEqual(support.find(summaryJson, '"markdown":'), nil)
+    site.build(root)
+    val html = io.text(root + "/dist/learn/a/index.html")
+    test.assertTrue(support.find(html, "Guide &amp; Learn") != nil)
+    test.assertTrue(support.find(html, '<ul class="nav-tree">') != nil)
+    test.assertTrue(support.find(html, 'href="/learn/a/" aria-current="page"') != nil)
+    test.assertEqual(support.find(html, 'href=""'), nil)
+    test.assertEqual(support.find(html, 'href="/private/"'), nil)
+    test.assertTrue(support.find(html, 'rel="prev" href="/manual/"') != nil)
+    test.assertTrue(support.find(html, 'rel="next" href="/guide/b/"') != nil)
+}
+
+@test
+export val navigationDepthHasAnExplicitLimit = fn() {
+    val root = support.temporaryProject()
+    defer { fs.removeAll(root) }
+    val folder = strings.join(map(range(33), fn(_:num):str { "d" }), "/")
+    io.write(root + "/content/$folder/page.md", "# Deep")
+    val failure = test.assertThrows(fn() { site.build(root) }, "ssg.validation")
+    match failure {
+        {code: code} => test.assertEqual(code, "SSG-NAV-001")
+        _ => test.fail("expected explicit navigation depth limit")
+    }
+}
+
+@test
+export val missingRootAndHiddenCurrentLandingHaveBreadcrumbs = fn() {
+    val root = support.temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/site.toml", "[site]\ntitle = 'Site'")
+    io.write(root + "/content/guide/index.md", "+++\nhidden = true\n+++\n# Hidden landing")
+    io.write(root + "/content/guide/page.md", "# Visible")
+    val model = site.discover(site.load(root))
+    val tree = navigation.build(model.pages, model.sections)
+    val context = navigation.context(tree, page(model, "guide/index.md"))
+    test.assertEqual(context.breadcrumbs[0].title, "Site")
+    test.assertFalse(context.breadcrumbs[0].has_page)
+    test.assertEqual(context.breadcrumbs[1].title, "Hidden landing")
+    test.assertTrue(context.breadcrumbs[1].active)
+    test.assertEqual(context.previous, nil)
+    test.assertEqual(context.next, nil)
+    site.build(root)
+    val html = io.text(root + "/dist/guide/index.html")
+    test.assertEqual(support.find(html, 'href=""'), nil)
+    test.assertEqual(support.find(html, 'href="/guide/"'), nil)
+    test.assertTrue(support.find(html, 'href="/guide/page/"') != nil)
+}
+
+@test
+export val rebuildingUpdatesHierarchyAndSequences = fn() {
+    val root = fixture()
+    defer { fs.removeAll(root) }
+    site.build(root)
+    fs.remove(root + "/content/guide/a.md")
+    fs.remove(root + "/content/guide/b.md")
+    val model = site.discover(site.load(root))
+    val context = navigation.context(navigation.build(model.pages, model.sections), page(model, "guide/index.md"))
+    test.assertEqual(context.next, nil)
+    site.build(root)
+    test.assertEqual(support.find(io.text(root + "/dist/index.html"), 'href="/learn/a/"'), nil)
+    fs.remove(root + "/content/guide/index.md")
+    fs.remove(root + "/content/guide/sub/deep.md")
+    site.build(root)
+    val html = io.text(root + "/dist/index.html")
+    test.assertEqual(support.find(html, 'Guide &amp; Learn'), nil)
+    test.assertEqual(support.find(html, 'href="/deep/"'), nil)
+    test.assertEqual(fs.stat(root + "/dist/manual"), nil)
+}

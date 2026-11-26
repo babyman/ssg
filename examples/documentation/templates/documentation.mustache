@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="{{site.language}}">
+{{> shared/head}}
+<body class="documentation-layout">
+{{> header}}
+<main>
+    {{> breadcrumbs}}
+    {{{page.html}}}
+    <aside aria-label="Section pages">
+        <h2>In {{section.title}}</h2>
+        <ul>{{#section.pages}}<li><a href="{{url}}"{{#active}} aria-current="page"{{/active}}>{{title}}</a></li>{{/section.pages}}</ul>
+    </aside>
+    {{> sequence}}
+</main>
+{{> footer}}
+</body>
+</html>

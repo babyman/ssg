@@ -1,7 +1,14 @@
 val strings = import("slug.string")
-val {each} = import("slug.std")
+val fs = import("slug.io.fs")
+val mustache = import("slug.text.mustache")
+val io = import("ssg.io")
+val resources = import("ssg.resources")
+val {each, contains} = import("slug.std")
 
-// Template selection is supported now; custom rendering is a later stage.
+export type Catalog = {layouts:map<str, map>, partials:map<str, str>}
+export val maxDepth:num = 32
+
+// Layouts are short names; partial names may have slash-separated short segments.
 export val name = fn(value:str, source:str, property:str = "template"):str {
     val fail = fn() {
         throw Error {
@@ -18,12 +25,119 @@ export val name = fn(value:str, source:str, property:str = "template"):str {
     value
 }
 
-export val requireBuiltIn = fn(value:str, source:str):nil {
-    if (value != "default") {
-        throw Error {
-            type: "ssg.template", code: "SSG-TEMPLATE-002",
-            msg: "$source: template '$value': custom template rendering is not supported yet",
-            data: {source: source, property: "template", template: value},
+val limit = fn(source:str, message:str) {
+    throw Error {
+        type: "ssg.template", code: "SSG-TEMPLATE-005", msg: "$source: $message",
+        data: {source: source},
+    }
+}
+
+val parse = fn(text:str, source:str):map {
+    defer onerror(error) {
+        match error {
+            {type: "mustache.syntax", msg: message, data: location} => throw Error {
+                type: "ssg.template", code: "SSG-TEMPLATE-003", msg: "$source: $message",
+                data: {source: source, location: location}, cause: error,
+            }
+            _ => throw error
         }
     }
+    mustache.parse(text)
+}
+
+val references = fn(parsed:map, source:str):list<map> {
+    var result:list<map> = []
+    var nodesSeen = 0
+    val inspect = fn(nodes:list<map>, depth:num):nil {
+        if (depth > maxDepth) { limit(source, "template nesting exceeds $maxDepth") }
+        each(nodes, fn(node:map) {
+            nodesSeen = nodesSeen + 1
+            if (nodesSeen > 8192) { limit(source, "template exceeds 8192 parsed nodes") }
+            if (node.kind == "partial" || node.kind == "parent") {
+                val partialName:str = node.name
+                each(strings.split(partialName, "/"), fn(segment:str) { name(segment, source, "partial") })
+                result = result :+ {name: partialName, depth: depth}
+            }
+            if (node.kind == "section" || node.kind == "block") { inspect(node.nodes, depth + 1) }
+            else if (node.kind == "parent") {
+                each(strings.sort(keys(node.blocks)), fn(key:str) { inspect(node.blocks[key], depth + 1) })
+            } else if (node.kind != "partial" && node.kind != "text" && node.kind != "var") {
+                limit(source, "unsupported parsed template node")
+            }
+        })
+    }
+    inspect(parsed.mustache, 0)
+    result
+}
+
+// Validate all referenced dependencies before any page is rendered. Cycles are
+// rejected even if a particular data context would avoid the cyclic include.
+export val prepare = fn(root:str, selections:list<map>):Catalog {
+    io.safe(root)
+    var bundles:map<str, map> = {}
+    var layouts:map<str, map> = {}
+    var partials:map<str, str> = {}
+    var totalBytes = 0
+    var files = 0
+    val load = fn(kind:str, value:str, requestedBy:str):map {
+        val id = kind + ":" + value
+        val cached = bundles[id]
+        if (cached != nil) { return cached }
+        val path = if (kind == "layout") { fs.join([root, value + ".mustache"]) }
+            else { fs.join([root, "partials", value + ".mustache"]) }
+        io.safe(path)
+        val info = fs.stat(path)
+        val builtIn = info == nil && kind == "layout" && value == "default"
+        if (!builtIn && (info == nil || info.kind != "file")) {
+            val code = if (kind == "layout") { "SSG-TEMPLATE-002" } else { "SSG-TEMPLATE-004" }
+            throw Error {
+                type: "ssg.template", code: code,
+                msg: "$requestedBy: missing or non-file $kind '$value': $path",
+                data: {source: requestedBy, path: path, template: value},
+            }
+        }
+        val source = if (builtIn) { "<built-in default>" } else { path }
+        val text = if (builtIn) { resources.defaultTemplate } else { io.text(path) }
+        files = files + 1
+        totalBytes = totalBytes + len(strings.toBytes(text))
+        if (files > 128 || totalBytes > 1048576) { limit(source, "template catalog exceeds 128 files or 1 MiB") }
+        val parsed = parse(text, source)
+        val refs = references(parsed, source)
+        val bundle = {parsed: parsed, references: refs, source: source}
+        bundles = bundles + {[id]: bundle}
+        if (kind == "partial") { partials = partials + {[value]: text} }
+        bundle
+    }
+    each(selections, fn(selection:map) {
+        val selected = name(selection.name, selection.source)
+        if (layouts[selected] == nil) {
+            var visits = 0
+            val visit = fn(kind:str, value:str, requestedBy:str, chain:list<str>, depth:num):nil {
+                if (depth > maxDepth) { limit(requestedBy, "template dependency depth exceeds $maxDepth") }
+                val id = kind + ":" + value
+                if (contains(chain, id)) { limit(requestedBy, "cyclic template include: " + strings.join(chain :+ id, " -> ")) }
+                visits = visits + 1
+                if (visits > 1024) { limit(requestedBy, "template dependency expansion exceeds 1024 visits") }
+                val bundle = load(kind, value, requestedBy)
+                each(bundle.references, fn(reference:map) {
+                    visit("partial", reference.name, bundle.source, chain :+ id, depth + reference.depth + 1)
+                })
+            }
+            visit("layout", selected, selection.source, [], 0)
+            val bundle = load("layout", selected, selection.source)
+            layouts = layouts + {[selected]: bundle.parsed}
+        }
+    })
+    {layouts: layouts, partials: partials}
+}
+
+export val render = fn(catalog:Catalog, selected:str, context:map<str, any|nil>):str {
+    val parsed = catalog.layouts[selected]
+    if (parsed == nil) {
+        throw Error {
+            type: "ssg.template", code: "SSG-TEMPLATE-002",
+            msg: "template '$selected' was not prepared", data: {template: selected},
+        }
+    }
+    mustache.render(parsed, context, catalog.partials)
 }

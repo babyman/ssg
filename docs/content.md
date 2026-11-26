@@ -40,7 +40,7 @@ errors report the source document's line/column and preserve the cause.
 |---|---|---|
 | title | String; first simple H1 outside fenced code, then filename | Overrides the page title and navigation label without changing its route. Blank explicit titles fail. |
 | description | String; site.description when absent | Rendered as the page's escaped description meta tag. An explicitly empty string stays empty. |
-| template | String; inherited from site/section defaults | Selection resolves through each ancestor and then the page; only the built-in default can currently render. |
+| template | String; inherited from site/section defaults | Selects a Mustache layout; missing default uses the built-in presentation. |
 | order | Integer; unset | Explicit orders sort before unset orders, numerically; ties use title then content-relative source path. |
 | draft | Boolean; false | Excluded from normal output; may be included explicitly. |
 | hidden | Boolean; false | Generated normally but excluded from automatic navigation. |
@@ -57,11 +57,12 @@ Frontmatter cannot provide source, origin, markdown, bodyLine, html, route,
 output, canonical_url, metadata, section, or templateSource. Those names belong to the generator;
 attempts to use them fail instead of overriding generated values.
 
-Navigation is currently flat. Titles compare lexicographically without locale
-rules, with source paths as the final tie-breaker. Hidden pages do not appear
-even in their own navigation. Hierarchical section navigation, breadcrumbs,
-and previous/next links remain future work. See [sections](sections.md) for
-the section model and template inheritance already available.
+Navigation follows source sections, with explicit section metadata or visible
+landing pages supplying branch labels/order. Titles compare lexicographically
+without locale rules, with source paths as the final tie-breaker. Hidden pages
+do not appear even in their own navigation. See [navigation](navigation.md) for
+hierarchy, breadcrumbs, and section-scoped previous/next behavior, and
+[sections](sections.md) for template inheritance.
 
 ## Drafts and hidden pages
 
@@ -103,8 +104,9 @@ ssg.content.resolve(document, config, inherited = nil) returns a typed Page
 with resolved metadata and routing fields. site.discover supplies the resolved
 section defaults and exposes model.sections/model.warnings. It returns a typed SiteModel whose
 pages have already been filtered according to draft settings. Its pages
-remain in discovery order; navigation.visible produces the ordered visible
-list used by rendering.
+remain in discovery order. navigation.build produces the hierarchical tree;
+navigation.visible retains the flat visible-page helper. render.context combines
+related navigation with site/page data for [custom templates](templates.md).
 
 For the currently supported root-hosted sites, page.route and page.url are
 the logical route and deployed path and have equal values. page.output is

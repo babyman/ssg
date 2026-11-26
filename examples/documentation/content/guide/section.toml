@@ -3,4 +3,4 @@ description = "Documentation organized as a section"
 order = 10
 
 [defaults]
-template = "default"
+template = "documentation"

@@ -50,13 +50,13 @@ template = "default"
 | site.url | Empty | Optional root-hosted http(s) URL metadata; no canonical links or sitemap are generated yet. |
 | paths.content | content if present, otherwise project root | An explicitly configured content directory must exist. |
 | paths.assets | assets | Optional directory, copied to output/assets. |
-| paths.templates | templates | Reserved input directory only; custom templates are not loaded yet. |
+| paths.templates | templates | Selected Mustache layouts and referenced partials are loaded from this directory. |
 | paths.data | data | Reserved input directory only; structured data is not loaded yet. |
 | paths.output | dist | Owned output directory, replaced after successful planning. |
 | build.strict | true | Unknown generator properties fail. With false, they produce warnings. |
 | build.drafts | false | Include draft pages when true; CLI --drafts also enables inclusion. |
 | build.clean_urls | true | Set false for .html routes on non-index pages. |
-| defaults.template | default | Validated short name inherited by sections/pages; only default can currently render. |
+| defaults.template | default | Validated short name inherited by sections/pages; loads name.mustache, with a built-in fallback for missing default. |
 
 All known fields are type-checked even in non-strict mode. Arbitrary site
 metadata, including nested tables, is preserved in config.site and passed
@@ -130,12 +130,15 @@ TOML frontmatter, page metadata, draft/hidden semantics, section.toml,
 template inheritance, route overrides, and alias reservations are supported.
 See [content](content.md), [sections](sections.md), and [routes](routes.md).
 
-Template declarations may select valid custom names, but check/build fails
-when an included page resolves to a custom template: file loading/rendering
-and partials are not implemented yet. Overrides can resolve an inherited
-custom name back to default. Nonempty menus, heading IDs, highlighting, raw
-HTML, search, and sitemaps also fail when requested. Their boolean feature
-flags may explicitly be false. Aliases do not generate redirects yet.
+Selected custom templates and contained partials are supported; see
+[templates](templates.md). Missing layouts/partials, syntax errors, cycles,
+and dependency/resource limits fail before publication. Hierarchical menus,
+breadcrumbs, and section-scoped sequence links are described in
+[navigation](navigation.md).
+
+Nonempty explicit menus, heading IDs, highlighting, raw Markdown HTML, search,
+and sitemaps still fail when requested. Their boolean feature flags may
+explicitly be false. Data loading and alias redirects remain deferred.
 
 The installed TOML parser supports strings, decimal integers, booleans,
 arrays, inline tables, dotted keys, and table headers. Arrays of tables,

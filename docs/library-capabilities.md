@@ -12,7 +12,7 @@ the capabilities used here.
 |---|---|---|
 | slug.text.markdown | toHtml(source, options), safe CommonMark/GFM HTML; 64 KiB default limit | Used directly; raw HTML stays escaped and unsafe schemes are refused. |
 | slug.text.markdown.block / inline | Internal parsing helpers used by the renderer | No public full-document parse/transform/render contract. Need a stable document API for link inspection, rewriting, headings, code blocks, and plain text in milestone 4. Do not rewrite rendered HTML with regex. |
-| slug.text.mustache | parse, render(template, data, partials); escaped ordinary variables | Used for default presentation. Missing partials render empty and recursive expansion has no public depth option: milestone 3 needs explicit missing-partial validation and recursion bounds. |
+| slug.text.mustache | parse, render(template, data, partials); escaped ordinary variables | Used for default presentation. The library still renders missing partials empty and exposes no depth option; SSG now validates reachable dependencies, rejects cycles, and enforces preparation limits before rendering. |
 | slug.fmt.toml | parse returns maps; strings, decimal integers, booleans, arrays, inline tables, dotted keys and tables | Used for site configuration and frontmatter with source-aware errors. Floats, dates, multiline strings, nondecimal integers and arrays of tables are unsupported. Brief's [[menus.main]] and [[platforms]] examples need upstream support or an explicit documented alternative. |
 | slug.io.fs | openRead/openWrite, bounded read, write, close; stat/list; makeDirectory, rename, remove/removeAll, temporaryDirectory, join | Sorted discovery, link rejection, asset copying, and staged publication are possible without new native APIs. stat does not follow final links; every ancestor is inspected. No realpath/open-at containment guarantee against concurrent hostile filesystem changes. |
 | slug.string / slug.std | Unicode scalar strings, UTF-8 conversion, split/join/sort, transformations and iteration | Enough for deterministic sequential builds. URL encoding and general portable path semantics remain future work. |
@@ -78,3 +78,25 @@ Valid custom template names can now be inherited and overridden, but selected
 custom templates still fail planning until milestone 3 adds actual loading
 and rendering. The earlier Mustache missing-partial/recursion gaps still apply.
 See [sections](sections.md) and [routes](routes.md) for current contracts.
+
+## Custom templates and hierarchical navigation — 2026-11-25
+
+Mustache parse returns a map whose mustache node list exposes partial/parent
+references, section/block children, and parent block arguments in the inspected
+sources. Contract tests verify that representation. SSG uses it to validate
+all reachable dependencies before rendering, including inactive references,
+with cycle, nesting, file/text, and dependency-visit limits. The library still
+has no public bounded-render/missing-partial policy option; the application
+supplies these checks. Syntax parsing precedes SSG's parsed-node depth checks.
+
+Recursive structural aliases support the navigation Node/Tree contracts.
+Record-typed values cannot gain undeclared fields through merge and cannot
+be assumed to be concrete maps; explicit presentation maps avoid that boundary.
+The installed record-types reference documents this behavior. No runtime or
+native changes were required.
+
+A typed source hierarchy now feeds breadcrumbs, sibling sequences, section
+listings, and lightweight summaries. Built-in tree markup uses Mustache's normal
+escaping and has_page booleans, because empty strings are truthy in this engine.
+Custom layouts can consume either the structured tree or escaped navigation_html.
+See [templates](templates.md) and [navigation](navigation.md).

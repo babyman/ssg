@@ -3,7 +3,8 @@
 Directories beneath the content root are sections. SSG records their paths,
 parents, and optional section.toml metadata. Empty directories and sections
 without index.md participate in the model; they do not acquire generated
-landing pages. Navigation remains flat until the hierarchical-navigation work.
+landing pages. Hierarchical [navigation](navigation.md) includes sections with
+visible pages/children and omits empty or hidden/draft-only branches.
 
 A section.toml may also live directly at the content root:
 
@@ -55,12 +56,11 @@ Page.section is the content-relative directory, with an empty string for the
 root. These fields are derived and cannot be supplied in page frontmatter.
 
 Template names use nonempty ASCII letters, digits, hyphens, and underscores.
-Paths and filename extensions are not template names. Valid custom names may
-be selected and inherited in the model, but rendering currently supports only
-default. A build/check that includes a page selecting another name fails with
-SSG-TEMPLATE-002 and the supplying file. A page can explicitly override an
-inherited custom name back to default. Unused or excluded-draft selections
-are not rendered. Custom template loading and partials remain milestone 3.
+Paths and filename extensions are not layout names. Selected names load files
+from the configured template directory; only a missing default uses built-in
+presentation. A missing selected custom layout fails with SSG-TEMPLATE-002 and
+the supplying file. Unused or excluded-draft selections are not rendered.
+See [templates](templates.md) for partial resolution and dependency limits.
 
 ## Discovery and library API
 
@@ -74,7 +74,9 @@ newly created nested output parents from changing the source model.
 sections.discover(config, files, directories) returns typed Section values,
 sorted by path, including the root section. A section's source is its
 prospective section.toml path; configured indicates whether that file exists
-in the discovered inputs. sections.defaults(sectionList, pageSource, config)
+in the discovered inputs. titleExplicit records whether the label was declared,
+so navigation can otherwise use the landing page's title.
+sections.defaults(sectionList, pageSource, config)
 returns the resolved template and its provenance for the page's directory.
 site.discover uses both stages and exposes model.sections/model.warnings.
 

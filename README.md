@@ -14,9 +14,13 @@ See [configuration](docs/configuration.md), [content](docs/content.md),
 [sections](docs/sections.md), [routes](docs/routes.md), and
 [the configured example](examples/configured/site.toml).
 
-Custom template rendering, hierarchical navigation, source-relative link rewriting,
-local assets, and preview remain later work. Alias paths are reserved but redirect
-pages are not generated yet. Requested unavailable rendering features fail explicitly.
+Custom Mustache layouts and contained partials support distinct page presentations.
+Hierarchical navigation includes contextual flags, breadcrumbs, and section-scoped
+previous/next links. See [templates](docs/templates.md) and [navigation](docs/navigation.md).
+
+Explicit menus, structured data, source-relative link rewriting, local assets,
+and preview remain later work. Alias paths are reserved but redirect pages are
+not generated yet. Requested unavailable features fail explicitly.
 
 ## Run
 
@@ -53,9 +57,10 @@ routes and outputs; collisions with pages, assets, and built-in resources fail
 before rendering. Output validation also rejects ASCII case-only conflicts.
 
 Titles use frontmatter, then the first unindented `# ` heading outside fenced
-code, then the filename. Flat navigation excludes hidden pages and sorts by
-explicit numeric order, title, then source. Drafts are excluded unless --drafts
-or build.drafts=true is set. Hierarchical navigation remains future work.
+code, then the filename. Navigation follows source sections, excludes hidden
+pages, and sorts siblings by explicit numeric order, title, then source/path.
+Drafts are excluded unless --drafts or build.drafts=true is set. Sections without
+visible landing pages remain unlinked labels when they have visible children.
 
 Global `assets/` files are copied under `dist/assets/`, byte for byte.
 `assets/ssg.css` is reserved for built-in styling.
