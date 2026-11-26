@@ -29,6 +29,9 @@ failures before changing the environment.
 
 ## Working rules
 
+- Use docs/implementation-plan.md to track milestone tasks and acceptance checks;
+  update checklist status as work is implemented and verified.
+
 - Record struggles encountered while writing Slug in docs/slug-development-log.md,
   including diagnostics, impact, resolutions, and remaining library gaps.
 

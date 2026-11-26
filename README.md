@@ -1,7 +1,8 @@
 # Slug Site Generator
 
 A library-first static site generator written in Slug. The design and roadmap
-are in [the brief](docs/ssg-brief.md).
+are in [the brief](docs/ssg-brief.md). Track completed work and next steps in
+[the implementation checklist](docs/implementation-plan.md).
 
 The first implementation covers milestones 0 and 1: Markdown discovery, safe
 HTML, built-in Mustache presentation and CSS, clean URLs, global assets, and

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add a milestone implementation checklist with verified progress, dependencies,
+  acceptance checks, and the next configuration/content-model tasks.
+
 - Add an ongoing Slug development friction log with initial issues and resolutions.
 
 - Start the Slug Site Generator with a reusable load/discover/plan/write/build API.
