@@ -1,0 +1,30 @@
+val md = import("slug.text.markdown")
+val strings = import("slug.string")
+val content = import("ssg.content")
+
+export type Code = {text:str, info:str, language:str, span:md.Span|nil, line:num, column:num}
+export type Inspection = {text:str, code_blocks:list<Code>}
+
+export val language = fn(info:str):str {
+    val text = strings.trim(info)
+    val end = fn(index:num):num {
+        if (index == len(text) || strings.isSpace(text[index])) { index } else { recur(index + 1) }
+    }
+    text[0:end(0)]
+}
+
+export val inspect = fn(document:md.Document, page:content.Page):Inspection {
+    var blocks:list<Code> = []
+    md.transform(document, fn(node:md.Node):md.Node {
+        match node {
+            code:md.Node.CodeBlock => {
+                val line = page.bodyLine + (if (code.span == nil) { 0 } else { code.span.start.line - 1 })
+                val column = if (code.span == nil) { 1 } else { code.span.start.column }
+                blocks = blocks :+ {text: code.text, info: code.info, language: language(code.info), span: code.span, line: line, column: column}
+            }
+            _ => nil
+        }
+        node
+    })
+    {text: md.toText(document), code_blocks: blocks}
+}

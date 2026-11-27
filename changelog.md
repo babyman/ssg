@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Expose decoded page.text, ordered code_blocks with provenance, and plan.analysis.
+- Add opt-in markdown.highlight Slug syntax colors using a lossless inert display
+  tokenizer and bounded public-tree adapter; preserve escaped unknown languages.
+- Add inspection/highlighting guides, example code/CSS, protected derived fields,
+  and eight regression tests for safety, parity, limits, metadata, and rebuilding.
+
 - Generate deterministic heading IDs and nested TOCs by default, with documented
   Unicode/duplicate policies, escaped toc_html, and markdown.heading_ids=false.
 - Validate same/cross-page and menu page fragments against complete heading

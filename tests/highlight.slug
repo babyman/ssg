@@ -1,0 +1,144 @@
+val test = import("slug.test")
+val md = import("slug.text.markdown")
+val strings = import("slug.string")
+val highlight = import("ssg.highlight")
+val inspection = import("ssg.inspection")
+val site = import("ssg.site")
+val io = import("ssg.io")
+val fs = import("slug.io.fs")
+val {each} = import("slug.std")
+val {temporaryProject, find} = import("support")
+
+@test
+export val tokenizerIsLosslessAndToleratesIncompleteCode = fn() {
+    each([
+        "val café = 12.5e-2 + 0xff // comment\nprintln(\"Hello \$name\")",
+        "/* nested /* inner */ end */\n# comment\nval raw = 'raw <&>'\nval bytes = 0x\"00ff\"",
+        "val triple = \"\"\"line\n<&>\"\"\"\nval raw = '''raw\ntext'''",
+        "fn( { \"unterminated\\", "/* unfinished", "'unfinished", "1..2\n\t@tag", "",
+    ], fn(source:str) {
+        var reconstructed = ""
+        var next = 0
+        each(highlight.tokens(source), fn(token:highlight.Token) {
+            test.assertEqual(token.start, next)
+            test.assertEqual(token.text, source[token.start:token.end])
+            reconstructed = reconstructed + token.text
+            next = token.end
+        })
+        test.assertEqual(reconstructed, source)
+        test.assertEqual(next, len(source))
+    })
+}
+
+@test
+export val highlightedCodeEscapesEverySourceToken = fn() {
+    val html = highlight.code("val value = \"<script>&\" // <img>\n12 + 3")
+    test.assertTrue(find(html, '<span class="tok-keyword">val</span>') != nil)
+    test.assertTrue(find(html, "&lt;script&gt;&amp;") != nil)
+    test.assertTrue(find(html, 'class="tok-comment"') != nil)
+    test.assertTrue(find(html, '<span class="tok-number">12</span>') != nil)
+    test.assertEqual(find(html, "<script>"), nil)
+    test.assertEqual(find(html, "<img>"), nil)
+}
+
+@test
+export val renderingPreservesPublicMarkdownContainerContract = fn() {
+    each([
+        "# Heading\n\n```slug\nval x = 1\n```\n\nText **bold** [bad](javascript:alert)",
+        "> Quote\n>\n> ```slug\n> val x = 1\n> ```\n>\n> More",
+        "3. item\n\n   ```slug\n   val x = 1\n   ```\n\n4. next",
+        "- tight\n  - nested\n\n    ```slug\n    val x = 1\n    ```\n- end",
+        "```slug\nval x = 1\n```\n\n| a | b |\n| :- | -: |\n| *one* | ![alt](https://example.invalid/a) |\n\n---\n\n<script>inert</script>",
+    ], fn(source:str) {
+        val document = md.parse(source)
+        val rendered = highlight.render(document, true)
+        var plain = rendered
+        each(["keyword", "string", "number", "operator", "comment"], fn(kind:str) {
+            plain = strings.join(strings.split(plain, '<span class="tok-' + kind + '">'), "")
+        })
+        plain = strings.join(strings.split(plain, "</span>"), "")
+        test.assertEqual(plain, md.render(document))
+        test.assertEqual(highlight.render(document, false), md.render(document))
+    })
+}
+
+@test
+export val unknownLanguagesAndInlineCodeStayEscaped = fn() {
+    val document = md.parse("```slug\nval x = 1\n```\n\n```html\n<script>not executed</script>\n```\n\n`val inline = 1`\n\n```sluggy\nval plain = 1\n```")
+    val html = highlight.render(document, true)
+    test.assertTrue(find(html, '<code class="language-html">&lt;script&gt;not executed&lt;/script&gt;') != nil)
+    test.assertTrue(find(html, '<code>val inline = 1</code>') != nil)
+    test.assertTrue(find(html, '<code class="language-sluggy">val plain = 1') != nil)
+    test.assertEqual(find(html, "<script>"), nil)
+    val hostile = md.Document {children: [md.Node.CodeBlock {text: "<img>", info: "evil\"onclick=\"alert"}]}
+    test.assertEqual(highlight.render(hostile, true), md.render(hostile))
+}
+
+@test
+export val extractionRetainsTextCodeInfoOrderAndSourceLocations = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/index.md", "+++\r\ntitle='Home'\r\n+++\r\n# Hé *world*\r\n\r\n```slug demo\r\nval x = 1\r\n```\r\n\r\n> ```other\r\n> <&>\r\n> ```\r\n\r\n    indented\r\n\r\n`inline` [label](https://example.invalid)")
+    val plan = site.plan(site.discover(site.load(root)))
+    val extracted = plan.analysis["index.md"]
+    test.assertEqual(len(extracted.code_blocks), 3)
+    test.assertEqual(extracted.code_blocks[0].info, "slug demo")
+    test.assertEqual(extracted.code_blocks[0].language, "slug")
+    test.assertEqual(extracted.code_blocks[0].text, "val x = 1\n")
+    test.assertEqual(extracted.code_blocks[0].line, 6)
+    test.assertEqual(extracted.code_blocks[0].column, 1)
+    test.assertEqual(extracted.code_blocks[1].language, "other")
+    test.assertEqual(extracted.code_blocks[2].language, "")
+    test.assertTrue(find(extracted.text, "Hé world") != nil)
+    test.assertTrue(find(extracted.text, "val x = 1") != nil)
+    test.assertTrue(find(extracted.text, "inline label") != nil)
+    test.assertEqual(find(extracted.text, "<span"), nil)
+}
+
+@test
+export val inspectionIsImmutableAndLanguageUsesFirstWord = fn() {
+    test.assertEqual(inspection.language(" slug demo opts "), "slug")
+    test.assertEqual(inspection.language("\tother\nmore"), "other")
+    test.assertEqual(inspection.language(""), "")
+    val original = md.parse("```slug\nthrow 'inert'\n```")
+    val before = md.render(original)
+    highlight.render(original, true)
+    test.assertEqual(md.render(original), before)
+}
+
+@test
+export val configAndCustomTemplatesExposeInspection = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/index.md", "# Home\n\n```slug\nthrow \"never execute <&>\"\n```")
+    test.assertFalse(site.load(root).highlight)
+    io.write(root + "/site.toml", "[markdown]\nhighlight=true")
+    io.write(root + "/templates/default.mustache", '{{page.text}}|{{#page.code_blocks}}<p>{{language}}:{{text}}</p>{{/page.code_blocks}}|{{{page.html}}}')
+    test.assertTrue(site.load(root).highlight)
+    site.build(root)
+    val html = io.text(root + "/dist/index.html")
+    test.assertTrue(find(html, '<p>slug:throw') != nil)
+    test.assertTrue(find(html, 'class="tok-keyword">throw') != nil)
+    test.assertTrue(find(html, "never execute &lt;&amp;&gt;") != nil)
+    io.write(root + "/site.toml", "[markdown]\nhighlight='yes'")
+    test.assertThrows(fn() { site.load(root) }, "ssg.config")
+}
+
+@test
+export val highlightBoundsPreservePreviousOutput = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/site.toml", "[markdown]\nhighlight=true")
+    io.write(root + "/index.md", "# Good\n\n```slug\nval x = 1\n```")
+    site.build(root)
+    val previous = io.read(root + "/dist/index.html")
+    test.assertThrows(fn() { highlight.tokens("x" * 65537) }, "ssg.highlight")
+    io.write(root + "/index.md", "```slug\n" + ("+" * 40000) + "\n```")
+    val error = test.assertThrows(fn() { site.build(root) }, "ssg.highlight")
+    match error {
+        {code: code} => test.assertEqual(code, "SSG-HIGHLIGHT-001")
+        _ => test.fail("expected highlight output budget error")
+    }
+    test.assertEqual(io.read(root + "/dist/index.html"), previous)
+    test.assertEqual(fs.stat(root + "/dist.ssg-stage"), nil)
+}

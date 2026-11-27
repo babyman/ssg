@@ -122,3 +122,6 @@ site.plan exposes a complete typed registry before rendering and rejects all
 page/alias/asset output conflicts. See [routes and aliases](routes.md) for
 normalization, public registry lookups, source-aware diagnostics, and the
 reserved-alias behavior.
+
+Planned template pages also expose derived text and code_blocks, described in
+[code inspection](highlighting.md). These names are protected frontmatter fields.

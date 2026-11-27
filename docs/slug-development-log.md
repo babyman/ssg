@@ -967,3 +967,82 @@ from another working directory verified Unicode IDs, duplicate suffixes, encoded
 TOC links, non-writing check, fragment error source/exit status, previous-output
 preservation after heading removal, and heading_ids=false behavior. All commands
 used the configured release runner.
+
+
+## Plain-text/code inspection and Slug highlighting — 2026-11-27
+
+**Implementation:** Added ssg.inspection for decoded whole-document text and
+ordered code-block text/info/language/span/line/column. Both fenced and indented
+blocks participate because the public tree uses the same CodeBlock variant;
+inline code does not. Plan.analysis is keyed by included content-relative page
+source, and templates receive page.text/code_blocks. These new derived names
+are protected frontmatter fields. Values refresh each plan and remain separate
+from any highlighting HTML.
+
+**Lexer evaluation/alternative:** Inspected installed clutch sources/manifests
+and the compiler's internal Rust lexer. No installed callable Slug lexer export
+is available. Compiler reuse would need separate upstream runtime/binding scope,
+so implemented a bounded pure Slug display tokenizer. It preserves every scalar
+and span offset while categorizing keywords, strings, comments, numeric runs,
+identifiers, punctuation, and whitespace. It tolerates incomplete snippets and
+never compiles/executes them. Interpolation remains string text rather than a
+recursive expression parse; Unicode identifier classification and malformed
+numeric/string colors are intentionally approximate display behavior.
+
+**Renderer gap/alternative:** The public Markdown API has no code-render callback
+or trusted HTML node; RawHtml must remain escaped. The highlighter uses a narrow
+public-tree adapter after whole-tree native render validation: ordinary leaves
+retain native URL/HTML handling, while validated list/item/quote containers are
+composed around escaped code token spans. Tight-list paragraph handling removes
+only the native renderer's fixed wrapper. Tests compare output to public render
+after removing fixed highlighting spans across quotes, nested/tight/ordered
+lists, headings, tables, unsafe URLs, raw HTML, and thematic breaks. There is no
+regex rewrite of arbitrary HTML or weakening of raw-HTML safety. Default
+highlight=false retains native rendering; unknown languages remain native even
+when true. Added built-in token CSS and enabled the documentation example.
+
+**Struggles/diagnostics:** The emit helper declared :nil but ended with a
+conditional assignment; Slug correctly inferred bool|nil and rejected it with
+expected nil, got bool|nil. Added an explicit final nil. The first test fixture
+included $name in a double-quoted outer Slug string, causing an unknown-name
+compile diagnostic instead of representing code literally. Escaped the dollar
+for the outer string; lossless tokenizer tests now cover that literal snippet.
+A documentation-edit Python helper also had an unmatched parenthesis; it failed
+before any of that helper's edits and was corrected. These were application/
+fixture-authoring mistakes, not library defects. No new confirmed or suspected
+runtime/compiler/Markdown defect was found.
+
+**Suggestions/status:** A supported compiler tokenization API could avoid
+maintaining the display lexer separately, while still requiring an explicit
+policy for incomplete/invalid examples. A public Markdown code-render callback
+with a bounded trusted-fragment contract would avoid the structural adapter.
+These are proposed capabilities, not existing APIs; no upstream issue, runtime
+build, native staging, installation, or environment change was performed.
+
+**Limits:** Token input is capped at 64 KiB UTF-8, snippet and whole highlighted
+Markdown output at 1 MiB each. SSG-HIGHLIGHT-001 failures occur before publication
+and retain previous output. Native tree/byte/depth/output validation still runs
+first. Final template output and aggregate site memory remain unbounded. No
+language/info value causes code evaluation or subprocess invocation.
+
+**Verification:** All 140 tests passed (eight new inspection/highlighting tests):
+
+```sh
+"$SLUG_HOME/target/release/slug" tests/all.slug
+```
+
+Coverage includes lossless tokens/positions, comments/raw/triple/byte strings,
+incomplete snippets, escaped tokens, public renderer/container parity, unknown
+languages/hostile info/inline code, CRLF/frontmatter provenance, ordered nested/
+indented code extraction, text without markup, input immutability, custom
+contexts, enabled/disabled/invalid config, protected fields, limits, and failure
+preservation. Snippets containing throw remain inert and build successfully.
+
+All three example check/build commands passed with non-writing checks and
+identical repeated SHA-256 output snapshots. HTMLParser inspection recovered
+exact code text after token-span decoding, including Unicode and unsafe-looking
+HTML, and verified the documentation example's highlighted Slug/plain HTML blocks.
+A temporary nested-config fixture from another working directory verified both
+config modes, exact code text, inert throw, escaping, output-budget exit/diagnostic,
+and preservation of previous output. Whitespace and documentation links were
+checked separately after documentation updates.

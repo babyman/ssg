@@ -64,7 +64,7 @@ val stringList = fn(raw:map, key:str, source:str):list<str> {
 export val resolve = fn(document:frontmatter.SourceDocument, config:configuration.SiteConfig, inherited:sections.Defaults|nil = nil):Page {
     val raw = document.frontmatter
     val source = document.origin
-    val reserved = ["source", "origin", "markdown", "bodyLine", "html", "route", "output", "canonical_url", "metadata", "templateSource", "section"]
+    val reserved = ["source", "origin", "markdown", "bodyLine", "html", "text", "code_blocks", "route", "output", "canonical_url", "metadata", "templateSource", "section"]
     each(reserved, fn(key:str) {
         if (raw[key] != nil) { diagnostic.content(source, key, "reserved for the generator") }
     })

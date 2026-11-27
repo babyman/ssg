@@ -219,3 +219,33 @@ Existing library tree/text/output budgets still apply after heading IDs and link
 rewrites add text fields. Aggregate build memory remains unbounded. Whole-document
 plain-text/code extraction and highlighting remain separate SSG work. See
 [headings](headings.md) for the exact stable policies and API contracts.
+
+
+## Plain text, code inspection, and Slug highlighting — 2026-11-27
+
+The public Markdown transform/toText operations supply whole-document decoded
+text and ordered CodeBlock metadata, including nested blocks and provenance.
+The node model does not distinguish fenced and indented blocks, so inspection
+exposes both with their parser-normalized text/info. Plan/template contracts now
+include plan.analysis and page.text/code_blocks.
+
+The inspected installation exposes no callable Slug compiler lexer/highlighter
+API. The compiler lexer is internal Rust at crates/slug-frontend/src/source/
+syntax/lexer.rs. Reusing that implementation would require separate upstream
+binding/runtime work. SSG instead uses a bounded pure Slug display tokenizer;
+it is lossless and tolerant, not a compiler/semantic-validation substitute.
+Interpolation and malformed constructs can have approximate colors.
+
+Markdown also exposes no trusted HTML code node or renderer callback. The opt-in
+highlighter validates the entire tree through public render, delegates ordinary
+leaf blocks to that renderer, and composes current public list/item/quote
+containers. Tight paragraphs remove only the fixed public paragraph wrapper.
+Parity tests cover those contracts; a future public block-model/policy change
+requires adapter review. No arbitrary rendered-HTML regex rewrite, raw-HTML
+bypass, parser-internal imports, or runtime/native additions were used.
+
+Unknown languages and unlabelled blocks retain native escaped rendering. Fixed
+CSS classes and normally escaped token text keep all code inert. Input and
+highlight output limits augment existing Markdown validation. No network,
+compiler invocation, source execution, or library installation is part of this
+feature. See [inspection/highlighting](highlighting.md) for scope and limits.

@@ -66,7 +66,7 @@ author inputs, and final rendered output/aggregate site memory is not bounded.
 | Object | Current contents |
 |---|---|
 | site | Validated metadata and custom site fields, including base_path. |
-| page | title, description, source, route, url, canonical_url, template, order, draft, hidden, tags, metadata, and rendered html. |
+| page | title, description, source, route, url, canonical_url, template, order, draft, hidden, tags, metadata, rendered html, decoded text, and code_blocks. |
 | section | Current section identity/metadata, landing-page URL and has_page flag, ordered direct pages, and contextual child navigation nodes. |
 | navigation | Hierarchical, lightweight nodes with children and active/ancestor/has_children/has_page flags. |
 | navigation_html | Complete escaped nested-list menu, ready for explicit unescaped insertion. |
@@ -81,7 +81,8 @@ author inputs, and final rendered output/aggregate site memory is not bounded.
 See [navigation](navigation.md) for ordering, landing-page, draft, and hidden
 rules. In Mustache, an empty string is truthy: use has_page to decide whether
 to emit a link, rather than testing url. Existing feature configuration still
-rejects unavailable search, highlighting, and sitemap functionality.
+rejects unavailable search and sitemap functionality. Code inspection and opt-in
+Slug highlighting are described in [highlighting](highlighting.md).
 
 ## Library API and diagnostics
 

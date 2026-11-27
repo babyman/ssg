@@ -6,6 +6,7 @@ val render = import("ssg.render")
 val markdown = import("slug.text.markdown")
 val links = import("ssg.links")
 val headings = import("ssg.headings")
+val inspection = import("ssg.inspection")
 val configuration = import("ssg.config")
 val frontmatter = import("ssg.frontmatter")
 val content = import("ssg.content")
@@ -129,11 +130,14 @@ export val plan = fn(model:SiteModel):map {
             })
         })
     }
+    var analyses:map<str, inspection.Inspection> = {}
     var documents:map<str, markdown.Document> = {}
     each(model.pages, fn(page:content.Page) {
         val document = parsed[page.source] ?? markdown.parse(page.markdown)
         val rewritten = links.rewrite(document, page, routeRegistry)
         if (config.headingIds) { headings.validate(rewritten, page, anchors) }
+        val extracted = inspection.inspect(rewritten, page)
+        analyses = analyses + {[page.source]: extracted}
         documents = documents + {[page.source]: rewritten}
     })
     var entries:list<map> = []
@@ -142,14 +146,14 @@ export val plan = fn(model:SiteModel):map {
         entries = entries :+ {path: asset.output, content: bytes, source: asset.source}
     })
     each(model.pages, fn(page:content.Page) {
-        entries = entries :+ {path: page.output, content: render.page(page, config.site, navigationTree, catalog, menuSet, dataValues, documents[page.source], outlines[page.source]), source: page.origin}
+        entries = entries :+ {path: page.output, content: render.page(page, config.site, navigationTree, catalog, menuSet, dataValues, documents[page.source], outlines[page.source], analyses[page.source], config.highlight), source: page.origin}
     })
     entries = entries + [
         {path: "assets/ssg.css", content: render.stylesheet, source: "<built-in stylesheet>"},
         {path: marker, content: signature, source: "<output ownership marker>"},
     ]
     validate(entries)
-    {config: config, entries: entries, pages: len(model.pages), registry: routeRegistry, menus: menuSet, data: dataValues, headings: anchors}
+    {config: config, entries: entries, pages: len(model.pages), registry: routeRegistry, menus: menuSet, data: dataValues, headings: anchors, analysis: analyses}
 }
 
 export val write = fn(outputPlan:map):nil {

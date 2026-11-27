@@ -3,6 +3,9 @@ title = "Slug documentation"
 description = "Learn Slug with portable Markdown documentation"
 language = "en"
 
+[markdown]
+highlight = true
+
 [defaults]
 template = "home"
 

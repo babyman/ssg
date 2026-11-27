@@ -56,6 +56,7 @@ template = "default"
 | build.strict | true | Unknown generator properties fail. With false, they produce warnings. |
 | build.drafts | false | Include draft pages when true; CLI --drafts also enables inclusion. |
 | build.clean_urls | true | Set false for .html routes on non-index pages. |
+| markdown.highlight | false | Highlight Slug code blocks; unknown languages stay escaped. See [code inspection](highlighting.md). |
 | markdown.heading_ids | true | Generate heading IDs/TOCs and validate page fragments; false disables all three. |
 | defaults.template | default | Validated short name inherited by sections/pages; loads name.mustache, with a built-in fallback for missing default. |
 
@@ -145,7 +146,10 @@ before publication.
 Heading anchors, nested TOCs, and page-fragment checks are enabled by default;
 [markdown].heading_ids=false disables all three. See [headings](headings.md).
 
-Highlighting, raw Markdown HTML, search, and sitemaps still fail
+Opt-in Slug highlighting and page text/code inspection are supported; see
+[highlighting](highlighting.md).
+
+Raw Markdown HTML, search, and sitemaps still fail
 when requested. Their boolean feature flags may explicitly be false. Alias
 redirects remain deferred.
 

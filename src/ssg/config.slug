@@ -10,7 +10,7 @@ val {each, contains} = import("slug.std")
 
 export type SiteConfig = {
     root:str, content:str, output:str, assets:str, templates:str, data:str,
-    title:str, site:map, strict:bool, cleanUrls:bool, headingIds:bool, drafts:bool, defaultTemplate:str, source:str,
+    title:str, site:map, strict:bool, cleanUrls:bool, headingIds:bool, highlight:bool, drafts:bool, defaultTemplate:str, source:str,
     excluded:list<str>, warnings:list<str>, menus:menus.Definitions,
 }
 
@@ -183,7 +183,7 @@ export val load = fn(project:str = ".", overrides:map = {}):SiteConfig {
     val defaultTemplate = templates.name(text(defaults, "template", "default", source, "defaults."), source, "defaults.template")
     val markdown = table(raw, "markdown", source)
     warnings = warnings + known(markdown, ["heading_ids", "highlight", "allow_html"], source, "markdown.", strict)
-    each(["highlight", "allow_html"], fn(option:str) {
+    each(["allow_html"], fn(option:str) {
         if (boolean(markdown, option, false, source, "markdown.")) {
             diagnostic.config(source, "markdown." + option, "this feature is not supported yet")
         }
@@ -211,6 +211,7 @@ export val load = fn(project:str = ".", overrides:map = {}):SiteConfig {
         templates: directory(root, templateRelative, source, "paths.templates", false),
         data: directory(root, dataRelative, source, "paths.data", false),
         title: metadata.title, site: metadata, strict: strict, cleanUrls: cleanUrls,
+        highlight: boolean(markdown, "highlight", false, source, "markdown."),
         headingIds: boolean(markdown, "heading_ids", true, source, "markdown."),
         drafts: drafts, defaultTemplate: defaultTemplate,
         excluded: excluded, warnings: warnings, menus: menuConfig.definitions,

@@ -1,0 +1,142 @@
+val md = import("slug.text.markdown")
+val strings = import("slug.string")
+val mustache = import("slug.text.mustache")
+val inspection = import("ssg.inspection")
+val {each, contains} = import("slug.std")
+
+export type Token = {kind:str, text:str, start:num, end:num}
+val keywords = ["val", "var", "fn", "if", "else", "match", "return", "recur", "throw", "defer", "onerror", "onsuccess", "import", "export", "type", "struct", "enum", "foreign", "resource", "spawn", "fork", "nursery", "select", "case", "default", "true", "false", "nil"]
+val fail = fn(message:str) { throw Error {type: "ssg.highlight", code: "SSG-HIGHLIGHT-001", msg: message} }
+val starts = fn(source:str, index:num, text:str):bool {
+    index + len(text) <= len(source) && source[index:index + len(text)] == text
+}
+val word = fn(c:str):bool { strings.isLetter(c) || strings.isDigit(c) || c == "_" || strings.ord(c) > 127 }
+
+// A lossless, tolerant display tokenizer; it does not compile or execute Slug.
+export val tokens = fn(source:str):list<Token> {
+    if (len(strings.toBytes(source)) > 65536) { fail("highlight input exceeds 65536 bytes") }
+    val lineEnd = fn(index:num):num {
+        if (index == len(source) || source[index] == "\n" || source[index] == "\r") { index } else { recur(index + 1) }
+    }
+    val commentEnd = fn(index:num, depth:num):num {
+        if (index == len(source)) { return index }
+        if (starts(source, index, "/*")) { return recur(index + 2, depth + 1) }
+        if (starts(source, index, "*/")) {
+            if (depth == 1) { index + 2 } else { recur(index + 2, depth - 1) }
+        } else { recur(index + 1, depth) }
+    }
+    val stringEnd = fn(index:num, quote:str, escaped:bool):num {
+        if (index >= len(source)) { return len(source) }
+        if (escaped && source[index] == "\\") { return recur(index + (if (index + 1 < len(source)) { 2 } else { 1 }), quote, escaped) }
+        if (starts(source, index, quote)) { index + len(quote) } else { recur(index + 1, quote, escaped) }
+    }
+    val wordEnd = fn(index:num):num {
+        if (index == len(source) || !word(source[index])) { index } else { recur(index + 1) }
+    }
+    val numberEnd = fn(index:num):num {
+        if (index == len(source)) { return index }
+        val c = source[index]
+        if (word(c) || (c == "." && index + 1 < len(source) && strings.isDigit(source[index + 1])) ||
+            ((c == "+" || c == "-") && index > 0 && (source[index - 1] == "e" || source[index - 1] == "E"))) {
+            recur(index + 1)
+        } else { index }
+    }
+    val spaceEnd = fn(index:num):num {
+        if (index == len(source) || !strings.isSpace(source[index])) { index } else { recur(index + 1) }
+    }
+    val scan = fn(index:num, out:list<Token>):list<Token> {
+        if (index == len(source)) { return out }
+        val c = source[index]
+        val bytesPrefix = starts(source, index, '0x"')
+        val quoteAt = if (bytesPrefix) { index + 2 } else { index }
+        val quoting = source[quoteAt]
+        val quoted = bytesPrefix || c == "\"" || c == "'"
+        val token = if (c == "#" || starts(source, index, "//")) {
+            {kind: "comment", end: lineEnd(index)}
+        } else if (starts(source, index, "/*")) {
+            {kind: "comment", end: commentEnd(index + 2, 1)}
+        } else if (quoted) {
+            val triple = quoting + quoting + quoting
+            val quote = if (starts(source, quoteAt, triple)) { triple } else { quoting }
+            {kind: "string", end: stringEnd(quoteAt + len(quote), quote, quoting == "\"")}
+        } else if (strings.isDigit(c)) {
+            {kind: "number", end: numberEnd(index + 1)}
+        } else if (word(c)) {
+            val end = wordEnd(index + 1)
+            {kind: if (contains(keywords, source[index:end])) { "keyword" } else { "identifier" }, end: end}
+        } else if (strings.isSpace(c)) {
+            {kind: "space", end: spaceEnd(index + 1)}
+        } else { {kind: "operator", end: index + 1} }
+        val item:Token = {kind: token.kind, text: source[index:token.end], start: index, end: token.end}
+        recur(token.end, out :+ item)
+    }
+    scan(0, [])
+}
+
+export val code = fn(source:str):str {
+    var output:list<str> = []
+    var size = 0
+    each(tokens(source), fn(token:Token) {
+        val text = mustache.render("{{text}}", {text: token.text})
+        val html = if (token.kind == "space" || token.kind == "identifier") { text }
+            else { '<span class="tok-' + token.kind + '">' + text + '</span>' }
+        size = size + len(strings.toBytes(html))
+        if (size > 1048576) { fail("highlight output exceeds 1048576 bytes") }
+        output = output :+ html
+    })
+    strings.join(output, "")
+}
+
+// Delegate ordinary leaves to the public safe renderer. Only structural block
+// containers are composed here so code blocks can be rendered without HTML edits.
+export val render = fn(document:md.Document, enabled:bool = false):str {
+    val ordinary = md.render(document)
+    if (!enabled) { return ordinary }
+    var hasSlug = false
+    md.transform(document, fn(node:md.Node):md.Node {
+        match node { c:md.Node.CodeBlock => { if (inspection.language(c.info) == "slug") { hasSlug = true } }; _ => nil }
+        node
+    })
+    if (!hasSlug) { return ordinary }
+    var output:list<str> = []
+    var size = 0
+    var lineStart = true
+    val emit = fn(text:str):nil {
+        size = size + len(strings.toBytes(text))
+        if (size > 1048576) { fail("highlighted document exceeds 1048576 bytes") }
+        output = output :+ text
+        if (len(text) > 0) { lineStart = text[-1] == "\n" }
+        nil
+    }
+    val cr = fn():nil { if (!lineStart) { emit("\n") } }
+    val blocks = fn(nodes:list<md.Node>, tight:bool):nil {
+        each(nodes, fn(node:md.Node) {
+            match node {
+                c:md.Node.CodeBlock => {
+                    cr()
+                    if (inspection.language(c.info) == "slug") { emit('<pre><code class="language-slug">' + code(c.text) + "</code></pre>\n") }
+                    else { emit(md.render(md.Document {children: [c]})) }
+                }
+                quote:md.Node.BlockQuote => {
+                    cr(); emit("<blockquote>\n"); blocks(quote.children, false); cr(); emit("</blockquote>\n")
+                }
+                list:md.Node.List => {
+                    cr()
+                    val tag = if (list.ordered) { "ol" } else { "ul" }
+                    if (list.ordered && list.start != 1) { emit('<ol start="' + "${list.start}" + '">' + "\n") }
+                    else { emit("<$tag>\n") }
+                    blocks(list.children, list.tight)
+                    emit("</$tag>\n")
+                }
+                item:md.Node.Item => { cr(); emit("<li>"); blocks(item.children, tight); emit("</li>\n") }
+                p:md.Node.Paragraph => {
+                    val html = md.render(md.Document {children: [p]})
+                    if (tight) { emit(html[3:len(html) - 5]) } else { cr(); emit(html) }
+                }
+                _ => { cr(); emit(md.render(md.Document {children: [node]})) }
+            }
+        })
+    }
+    blocks(document.children, false)
+    strings.join(output, "")
+}
