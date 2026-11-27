@@ -236,7 +236,7 @@ export val metadataRenderingAndStableRoutes = fn() {
     val html = io.text(root + "/dist/index.html")
     test.assertTrue(find(html, "&lt;Explicit&gt;") != nil)
     test.assertTrue(find(html, 'content="A &amp; B"') != nil)
-    test.assertTrue(find(html, "<h1>Body</h1>") != nil)
+    test.assertTrue(find(html, '<h1 id="body">Body</h1>') != nil)
     test.assertEqual(find(html, "+++"), nil)
     test.assertEqual(find(html, "title ="), nil)
     io.write(root + "/content/index.md", "+++\ntitle = 'Changed title'\n+++\n# Changed body")

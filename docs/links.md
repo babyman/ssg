@@ -27,8 +27,8 @@ guide/index.md. Use an explicit Markdown source or a generated root path.
   a published page, global/local asset, or built-in resource. Alias reservations do
   not count because redirect pages are not generated. Root paths refer to
   generated URLs, so /guide/index.md is not a source reference.
-- Empty, query-only, and fragment-only destinations are preserved. Fragment
-  existence is not checked yet, including fragments on rewritten documents.
+- Empty, query-only, and fragment-only destinations are preserved. Nonempty
+  page fragments are [validated against heading IDs](headings.md) when enabled.
 - URI schemes and network-path URLs are preserved for the Markdown renderer's
   existing safety policy. Unsafe schemes such as javascript are filtered by
   that renderer. External destinations are never requested or checked for
@@ -41,7 +41,8 @@ guide/index.md. Use an explicit Markdown source or a generated root path.
 Local path components retain the current ASCII policy: letters, digits, dots,
 hyphens, underscores, and slash separators. Percent-encoded paths, Unicode,
 spaces, backslashes, and colons in local path components are rejected. Query
-and fragment suffixes are preserved without path validation or URL decoding.
+and fragment suffixes are preserved without local-path validation. Page fragments
+are percent-decoded once for heading lookup, without rewriting their URL spelling.
 Do not use encoded paths as an alternative to the unsupported filename forms.
 
 Direct, reference, and autolinks use the public parsed tree. Links inside
@@ -54,8 +55,9 @@ to the parser's contract, so it is not a link target to validate.
 
 site.plan validates page/global destinations and output ownership, loads data,
 and prepares selected template dependencies. It parses included pages to collect
-referenced local assets, validates the complete registry, resolves menus, then
-rewrites every page before rendering templates or publishing output. Failures leave
+referenced local assets and prepares all heading indexes. It validates the
+complete registry, resolves menus, then rewrites and validates every page’s
+fragments before rendering templates or publishing output. Failures leave
 previous output intact; check never publishes or creates output parents.
 Rewritten trees are local to each plan and do not mutate Page.markdown.
 
@@ -77,6 +79,7 @@ Unicode-scalar contract. The stored span itself is relative to the body.
 | SSG-LINK-002 | Missing/excluded document or unpublished generated path. |
 | SSG-LINK-003 | Missing/excluded/reserved local asset or invalid asset type. |
 | SSG-LINK-004 | Referenced local asset exceeds the 8 MiB limit. |
+| SSG-LINK-005 | Missing or invalid page-heading fragment. |
 
 Markdown syntax/tree/limit errors retain the library's existing diagnostics.
 Links written directly in Mustache layouts or metadata are outside this

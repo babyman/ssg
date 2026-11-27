@@ -75,7 +75,8 @@ author inputs, and final rendered output/aggregate site memory is not bounded.
 | menus | Named ordered entry lists with per-page active flags; see [menus](menus.md). |
 | has_main_menu / has_footer_menu | Booleans for conditional built-in/example menu regions. |
 | data | Nested JSON/TOML values keyed by relative filename; see [data](data.md). |
-| toc | Empty placeholder until heading extraction is implemented. |
+| toc | Ordered nested heading entries: title, level, id, url, children. |
+| has_toc / toc_html | Nonempty TOC flag and escaped nested-list markup; see [headings](headings.md). |
 
 See [navigation](navigation.md) for ordering, landing-page, draft, and hidden
 rules. In Mustache, an empty string is truthy: use has_page to decide whether

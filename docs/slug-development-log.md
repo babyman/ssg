@@ -894,3 +894,76 @@ Whitespace checks passed for staged and unstaged changes. Changed-document
 prose links passed after the checker stripped URL query/fragment suffixes before
 filesystem lookup. The SiteModel.files addition and custom-model migration are
 documented in the content and asset guides.
+
+
+## Heading anchors, fragment checks, and TOCs — 2026-11-26
+
+**Implementation:** Added ssg.headings to prepare typed heading IDs, nested TOCs,
+and per-page ID catalogs before any cross-page fragment validation. The public
+Markdown transform and toText APIs extract decoded labels and preserve spans.
+IDs default on, use the brief's -2 duplicate suffix convention, and avoid all
+previously assigned IDs, including natural suffix names. TOCs include all levels,
+nest under the nearest preceding lower level, and expose title/level/id/url/
+children plus has_toc and escaped toc_html. Built-in and documentation layouts
+render the generated TOC. markdown.heading_ids=false disables IDs/TOCs/page
+fragment checks; known document/asset target validation still runs.
+
+**Unicode/API discovery:** Installed string.lower/isLetter/isDigit/isSpace are
+explicitly ASCII-only, so using their names as evidence of Unicode case folding
+or categorization would be incorrect. The documented policy lowercases ASCII,
+collapses ASCII punctuation/controls and a fixed Unicode separator set, preserves
+other non-ASCII scalars, and does no normalization/transliteration/case folding.
+Tests distinguish precomposed and decomposed spellings and preserve non-ASCII
+uppercase characters. bytes.toHex/fromHex plus UTF-8 conversion implement
+fragment encoding and strict one-pass decoding without inventing URL APIs.
+
+**Validation:** Markdown same-page, query/fragment, source-relative, and root-page
+links resolve against every included page's headings after route rewriting.
+Nonempty fragments match decoded exact IDs case-sensitively; malformed escapes,
+invalid UTF-8, and missing IDs use SSG-LINK-005 with original occurrence spans
+and frontmatter-adjusted line/column. Named-menu page URL fragments use the same
+rules with SSG-MENU-003 and one-based configuration properties. Asset/external
+fragments are not heading fragments. Empty fragments are valid. IDs supplied
+only by templates/raw HTML and browser text-fragment directives are outside
+this heading index. No network requests or code execution were introduced.
+
+**Struggles/diagnostics:** Initial regression failures were expected behavior
+changes: exact <h1> output now has an id attribute, an old context test expected
+toc=[], a configuration test expected heading_ids=true to be unsupported, and
+several existing successful-link fixtures used nonexistent #intro/#later/#top
+placeholders. Updated output/context/feature expectations and added real target
+headings to those fixtures. Did not weaken fragment checking to preserve the
+placeholders. After those updates all existing tests passed. No new compiler,
+runtime, Markdown, or byte-library defect was observed, and no environment
+change or runtime/clutch installation was needed.
+
+**Library suggestions/status:** Reusable UTF-8 URL component encode/decode helpers
+would reduce application duplication. Full Unicode normalization/case folding
+could support a different future ID policy, but the inspected core APIs do not
+provide that contract and the current policy deliberately does not imply it.
+These are suggestions, not defects or installed exports; no upstream changes
+or issues were created. A future ID-policy change needs migration consideration
+because published fragment URLs are part of the site contract.
+
+**Verification:** All 132 tests passed (12 new heading/fragment/TOC tests):
+
+```sh
+"$SLUG_HOME/target/release/slug" tests/all.slug
+```
+
+New coverage includes Unicode scalars/separators/encoded URLs, decomposed text,
+fallback/duplicate/natural-suffix IDs, setext and quoted headings, inline label
+extraction/escaping, nested/skipped-level TOCs, inert code, cross-page final
+routes, hidden pages, malformed UTF-8/percent fragments, menu errors, original
+CRLF/reference/frontmatter locations, disabled/invalid configuration, custom
+TOC templates, no-heading pages, and rebuild failure preservation.
+
+All three example check/build commands passed. SHA-256 snapshots confirmed that
+check leaves output unchanged and repeated builds are deterministic. HTMLParser
+inspection found unique IDs and valid generated internal fragment links. The
+documentation example exercises TOC nesting, source-relative fragments, a menu
+fragment, and its shared local diagram. A temporary nested-config fixture run
+from another working directory verified Unicode IDs, duplicate suffixes, encoded
+TOC links, non-writing check, fragment error source/exit status, previous-output
+preservation after heading removal, and heading_ids=false behavior. All commands
+used the configured release runner.

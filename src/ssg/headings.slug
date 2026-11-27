@@ -1,0 +1,144 @@
+val md = import("slug.text.markdown")
+val strings = import("slug.string")
+val bytes = import("slug.bytes")
+val mustache = import("slug.text.mustache")
+val content = import("ssg.content")
+val {each, hasKey, contains} = import("slug.std")
+
+export type Node = {title:str, level:num, id:str, url:str, children:list<Node>}
+export type Prepared = {document:md.Document, toc:list<Node>, ids:list<str>}
+export type Catalog = map<str, list<str>>
+
+val space = fn(c:str):bool {
+    val n = strings.ord(c)
+    n <= 32 || (n >= 127 && n <= 160) || n == 5760 || (n >= 8192 && n <= 8202) ||
+        n == 8232 || n == 8233 || n == 8239 || n == 8287 || n == 12288
+}
+
+// No Unicode normalization or case folding is implied by the ASCII lower API.
+export val identifier = fn(text:str):str {
+    var result = ""
+    var separator = false
+    each(strings.chars(strings.lower(text)), fn(c:str) {
+        val keep = strings.isLetter(c) || strings.isDigit(c) || c == "_" || (strings.ord(c) > 127 && !space(c))
+        if (keep) {
+            if (separator && result != "") { result = result + "-" }
+            result = result + c
+            separator = false
+        } else { separator = true }
+    })
+    if (result == "") { "heading" } else { result }
+}
+
+export val url = fn(id:str):str {
+    var encoded = "#"
+    each(strings.chars(id), fn(c:str) {
+        if (strings.isLetter(c) || strings.isDigit(c) || c == "_" || c == "-") { encoded = encoded + c }
+        else {
+            val hex = strings.upper(bytes.toHex(strings.toBytes(c)))
+            val add = fn(index:num):nil {
+                if (index == len(hex)) { return nil }
+                encoded = encoded + "%" + hex[index:index + 2]
+                recur(index + 2)
+            }
+            add(0)
+        }
+    })
+    encoded
+}
+
+val append = fn(tree:list<Node>, entry:Node):list<Node> {
+    if (len(tree) == 0 || tree[-1].level >= entry.level) { return tree :+ entry }
+    val parent = tree[-1]
+    val children = append(parent.children, entry)
+    tree[0:len(tree) - 1] :+ (parent copy {children: children})
+}
+
+export val prepare = fn(document:md.Document, enabled:bool = true):Prepared {
+    if (!enabled) { return {document: document, toc: [], ids: []} }
+    var used:map<str, bool> = {}
+    var ids:list<str> = []
+    var toc:list<Node> = []
+    val updated = md.transform(document, fn(node:md.Node):md.Node {
+        match node {
+            h:md.Node.Heading => {
+                val title = md.toText(md.Document {children: [md.Node.Paragraph {children: h.children}]})
+                val base = identifier(title)
+                val unique = fn(index:num):str {
+                    val candidate = if (index == 1) { base } else { "$base-$index" }
+                    if (hasKey(used, candidate)) { recur(index + 1) } else { candidate }
+                }
+                val id = unique(1)
+                used = used + {[id]: true}
+                ids = ids :+ id
+                val entry:Node = {title: title, level: h.level, id: id, url: url(id), children: []}
+                val tree = append(toc, entry)
+                toc = tree
+                h copy {id: id}
+            }
+            _ => node
+        }
+    })
+    {document: updated, toc: toc, ids: ids}
+}
+
+export val html = fn(tree:list<Node>):str {
+    if (len(tree) == 0) { return "" }
+    var out = ""
+    each(tree, fn(entry:Node) {
+        val children = html(entry.children)
+        out = out + mustache.render('<li><a href="{{url}}">{{title}}</a>{{{children}}}</li>',
+            {url: entry.url, title: entry.title, children: children})
+    })
+    "<ul>" + out + "</ul>"
+}
+
+val decode = fn(text:str):str|nil {
+    defer onerror(error) { return nil }
+    val go = fn(index:num, out:bytes):str {
+        if (index == len(text)) { return strings.fromBytes(out) }
+        if (text[index] == "%") {
+            if (index + 2 >= len(text)) { throw "incomplete percent escape" }
+            val part = bytes.fromHex(text[index + 1:index + 3])
+            recur(index + 3, out + part)
+        } else { recur(index + 1, out + strings.toBytes(text[index])) }
+    }
+    go(0, 0x"")
+}
+
+// Only page fragments are heading fragments; assets and external URLs have their
+// own fragment semantics. Empty fragments mean the top of the document.
+export val valid = fn(destination:str, currentUrl:str, catalog:Catalog):bool {
+    val parts = strings.split(destination, "#")
+    if (len(parts) == 1) { return true }
+    val path = strings.split(parts[0], "?")[0]
+    if (path != "" && (path[0:1] != "/" || (len(path) > 1 && path[0:2] == "//"))) { return true }
+    val ids = catalog[if (path == "") { currentUrl } else { path }]
+    if (ids == nil) { return true }
+    val fragment = decode(strings.join(parts[1:], "#"))
+    if (fragment == nil) { return false }
+    fragment == "" || contains(ids, fragment)
+}
+
+export val validate = fn(document:md.Document, page:content.Page, catalog:Catalog):nil {
+    val check = fn(url:str, span:md.Span|nil):nil {
+        if (!valid(url, page.url, catalog)) {
+            val line = page.bodyLine + (if (span == nil) { 0 } else { span.start.line - 1 })
+            val column = if (span == nil) { 1 } else { span.start.column }
+            throw Error {
+                type: "ssg.link", code: "SSG-LINK-005",
+                msg: "${page.origin}:$line:$column: missing or invalid heading fragment ($url)",
+                data: {source: page.origin, url: url, line: line, column: column, span: span},
+            }
+        }
+    }
+    md.transform(document, fn(node:md.Node):md.Node {
+        match node {
+            l:md.Node.Link => check(l.url, l.span)
+            i:md.Node.Image => check(i.url, i.span)
+            _ => nil
+        }
+        node
+    })
+    nil
+}

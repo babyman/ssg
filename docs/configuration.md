@@ -56,6 +56,7 @@ template = "default"
 | build.strict | true | Unknown generator properties fail. With false, they produce warnings. |
 | build.drafts | false | Include draft pages when true; CLI --drafts also enables inclusion. |
 | build.clean_urls | true | Set false for .html routes on non-index pages. |
+| markdown.heading_ids | true | Generate heading IDs/TOCs and validate page fragments; false disables all three. |
 | defaults.template | default | Validated short name inherited by sections/pages; loads name.mustache, with a built-in fallback for missing default. |
 
 All known fields are type-checked even in non-strict mode. Arbitrary site
@@ -141,7 +142,10 @@ entry declaring label and exactly one of page/url. JSON/TOML [data](data.md)
 is loaded before rendering; malformed values and namespace collisions fail
 before publication.
 
-Heading IDs, highlighting, raw Markdown HTML, search, and sitemaps still fail
+Heading anchors, nested TOCs, and page-fragment checks are enabled by default;
+[markdown].heading_ids=false disables all three. See [headings](headings.md).
+
+Highlighting, raw Markdown HTML, search, and sitemaps still fail
 when requested. Their boolean feature flags may explicitly be false. Alias
 redirects remain deferred.
 

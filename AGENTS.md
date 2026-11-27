@@ -26,7 +26,8 @@ failures before changing the environment.
   registry.slug validates destinations before rendering, templates.slug prepares
   contained layouts/partials, menus.slug validates/resolves explicit menus,
   data.slug loads nested JSON/TOML values, links.slug rewrites/validates parsed
-  Markdown destinations, and resources.slug holds built-in HTML/styles.
+  Markdown destinations, headings.slug prepares anchors/TOCs/fragment checks,
+  and resources.slug holds built-in HTML/styles.
 - Run: "$SLUG_HOME/target/release/slug" src/main.slug build --project examples/minimal
 - Validate: "$SLUG_HOME/target/release/slug" src/main.slug check --project examples/minimal
 - Tests: "$SLUG_HOME/target/release/slug" tests/all.slug
@@ -46,7 +47,8 @@ failures before changing the environment.
   Source-relative .md links and generated paths resolve through the registry;
   referenced local assets join the same registry and preserve content-relative
   paths. SiteModel.files is the discovery eligibility snapshot; see docs/links.md
-  and docs/assets.md.
+  and docs/assets.md. Heading IDs, TOCs, and page-fragment checks default on;
+  [markdown].heading_ids=false disables them. See docs/headings.md.
   Global assets/ is optional; output defaults to dist/ and requires SSG ownership.
 - Scope and known gaps: README.md and docs/library-capabilities.md.
 

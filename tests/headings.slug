@@ -1,0 +1,165 @@
+val md = import("slug.text.markdown")
+val headings = import("ssg.headings")
+val site = import("ssg.site")
+val io = import("ssg.io")
+val fs = import("slug.io.fs")
+val test = import("slug.test")
+val {each} = import("slug.std")
+val {temporaryProject, find} = import("support")
+
+@test
+export val identifierPolicyAndUnicodeAreExplicit = fn() {
+    test.assertEqual(headings.identifier("  Hello, WORLD! -- next_step  "), "hello-world-next_step")
+    test.assertEqual(headings.identifier("Café ÉTÉ 中文 😀"), "café-ÉtÉ-中文-😀")
+    test.assertEqual(headings.identifier("a　b c"), "a-b-c")
+    test.assertEqual(headings.identifier("!!!"), "heading")
+    test.assertEqual(headings.identifier(""), "heading")
+    test.assertEqual(headings.identifier("Café"), "café")
+    test.assertEqual(headings.url("café-中文"), "#caf%C3%A9-%E4%B8%AD%E6%96%87")
+}
+
+@test
+export val duplicateIdsAvoidNaturalSuffixCollisions = fn() {
+    val original = md.parse("# A-2\n\n# A\n\n# A\n\n# A\n\n# !!!\n\n# ???\n\n# Heading-2")
+    val prepared = headings.prepare(original)
+    test.assertEqual(prepared.ids, ["a-2", "a", "a-3", "a-4", "heading", "heading-2", "heading-2-2"])
+    test.assertTrue(find(md.render(prepared.document), '<h1 id="a-3">A</h1>') != nil)
+    test.assertEqual(md.render(original), md.toHtml("# A-2\n\n# A\n\n# A\n\n# A\n\n# !!!\n\n# ???\n\n# Heading-2"))
+}
+
+@test
+export val tocNestsByNearestPrecedingLowerLevel = fn() {
+    val prepared = headings.prepare(md.parse("# Top\n\n### Skipped\n\n#### Deep\n\n## Middle\n\n# Next\n\n### Last"))
+    test.assertEqual(len(prepared.toc), 2)
+    test.assertEqual(prepared.toc[0].children[0].title, "Skipped")
+    test.assertEqual(prepared.toc[0].children[0].children[0].title, "Deep")
+    test.assertEqual(prepared.toc[0].children[1].title, "Middle")
+    test.assertEqual(prepared.toc[1].children[0].title, "Last")
+    test.assertEqual(prepared.toc[0].children[0].level, 3)
+}
+
+@test
+export val headingTextUsesDecodedInlineTreeAndEscapesToc = fn() {
+    val prepared = headings.prepare(md.parse("# A *bold* `code` &amp; [label](https://example.invalid) ![alt](https://example.invalid/p.png) <tag>\n\nSetext\n======\n\n> ## Quoted\n\n```md\n# inert\n```"))
+    test.assertEqual(prepared.toc[0].title, "A bold code & label alt <tag>")
+    test.assertEqual(prepared.ids, ["a-bold-code-label-alt-tag", "setext", "quoted"])
+    test.assertTrue(find(headings.html(prepared.toc), "&amp; label alt &lt;tag&gt;") != nil)
+    test.assertEqual(find(headings.html(prepared.toc), "<tag>"), nil)
+    test.assertTrue(find(md.render(prepared.document), '<h1 id="setext">Setext</h1>') != nil)
+}
+
+@test
+export val fragmentsHandleEncodingQueriesAndAssetSemantics = fn() {
+    val catalog:headings.Catalog = {"/": ["home", "café", "a_b"], "/next/": ["intro"]}
+    each(["#home", "#%68ome", "#caf%C3%A9", "#café", "?view=1#home", "/next/?x=1#intro", "#", "", "/asset.svg#anything", "https://example.invalid/#missing", "//example.invalid/#missing"], fn(url:str) {
+        test.assertTrue(headings.valid(url, "/", catalog), url)
+    })
+    each(["#missing", "#HOME", "#caf%E9", "#%", "#%GG", "#a+b", "#a_b?query", "/next/#home", "#%00"], fn(url:str) {
+        test.assertFalse(headings.valid(url, "/", catalog), url)
+    })
+}
+
+@test
+export val crossPageFragmentsUseFinalRoutesAndAllHeadingIndexes = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/site.toml", "[build]\nclean_urls=false")
+    io.write(root + "/content/a.md", "# A\n\n[Later](z.md?x=1#caf%C3%A9) [Self](#a) [Root](/manual/#café)")
+    io.write(root + "/content/z.md", "+++\nurl='/manual/'\nhidden=true\n+++\n# Café\n\n[Earlier](a.md#a)")
+    val plan = site.plan(site.discover(site.load(root)))
+    test.assertEqual(plan.headings["/manual/"], ["café"])
+    test.assertEqual(fs.stat(root + "/dist"), nil)
+    site.write(plan)
+    val html = io.text(root + "/dist/a.html")
+    test.assertTrue(find(html, 'href="/manual/?x=1#caf%C3%A9"') != nil)
+    test.assertTrue(find(io.text(root + "/dist/manual/index.html"), '<h1 id="café">Café</h1>') != nil)
+}
+
+@test
+export val brokenReferenceFragmentsRetainOriginalLocations = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/index.md", "+++\r\ntitle='Home'\r\n+++\r\n# Hé\r\n\r\n> [broken][ref]\r\n\r\n[ref]: #missing\r\n")
+    val error = test.assertThrows(fn() { site.build(root) }, "ssg.link")
+    match error {
+        {code: code, data: data} => {
+            test.assertEqual(code, "SSG-LINK-005")
+            test.assertEqual(data.line, 6)
+            test.assertEqual(data.column, 3)
+            test.assertEqual(data.source, root + "/index.md")
+        }
+        _ => test.fail("expected source-aware fragment error")
+    }
+}
+
+@test
+export val disabledIdsSuppressTocAndFragmentChecks = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/index.md", "# Home\n\n[Unchecked](#missing)")
+    test.assertTrue(site.load(root).headingIds)
+    io.write(root + "/site.toml", "[markdown]\nheading_ids=false")
+    test.assertFalse(site.load(root).headingIds)
+    io.write(root + "/templates/default.mustache", '{{has_toc}}|{{{toc_html}}}|{{{page.html}}}')
+    site.build(root)
+    test.assertEqual(io.text(root + "/dist/index.html"), 'false||<h1>Home</h1>' + "\n" + '<p><a href="#missing">Unchecked</a></p>' + "\n")
+    io.write(root + "/site.toml", "[markdown]\nheading_ids='yes'")
+    test.assertThrows(fn() { site.load(root) }, "ssg.config")
+}
+
+@test
+export val menuPageFragmentsAreValidated = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/index.md", "# Home")
+    io.write(root + "/site.toml", "[menus]\nmain=[{label='Home',url='/#home'}]")
+    site.build(root)
+    io.write(root + "/site.toml", "[menus]\nmain=[{label='Missing',url='/#absent'}]")
+    val error = test.assertThrows(fn() { site.build(root) }, "ssg.menu")
+    match error {
+        {code: code, data: data} => {
+            test.assertEqual(code, "SSG-MENU-003")
+            test.assertEqual(data.property, "menus.main[1].url")
+        }
+        _ => test.fail("expected menu fragment diagnostic")
+    }
+}
+
+@test
+export val headingEditsInvalidateFragmentsAndPreserveOutput = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/index.md", "# Home\n\n[Target](target.md#topic)")
+    io.write(root + "/target.md", "# Topic")
+    site.build(root)
+    val previous = io.read(root + "/dist/target/index.html")
+    io.write(root + "/target.md", "# Renamed")
+    test.assertThrows(fn() { site.build(root) }, "ssg.link")
+    test.assertEqual(io.read(root + "/dist/target/index.html"), previous)
+    test.assertEqual(fs.stat(root + "/dist.ssg-stage"), nil)
+    io.write(root + "/index.md", "# Home\n\n[Target](target.md#renamed)")
+    site.build(root)
+    test.assertTrue(find(io.text(root + "/dist/target/index.html"), 'id="renamed"') != nil)
+}
+
+@test
+export val customTemplatesConsumeNestedAndRenderedToc = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/index.md", "# Top\n\n### Child & detail\n\n## Sibling")
+    io.write(root + "/templates/default.mustache", '{{#has_toc}}<aside>{{{toc_html}}}</aside>{{/has_toc}}{{#toc}}<a href="{{url}}">{{title}}</a>{{#children}}<b>{{level}}:{{id}}</b>{{/children}}{{/toc}}{{{page.html}}}')
+    site.build(root)
+    val html = io.text(root + "/dist/index.html")
+    test.assertTrue(find(html, '<ul><li><a href="#top">Top</a><ul>') != nil)
+    test.assertTrue(find(html, "Child &amp; detail") != nil)
+    test.assertTrue(find(html, "<b>3:child-detail</b><b>2:sibling</b>") != nil)
+}
+
+@test
+export val documentsWithoutHeadingsHaveNoToc = fn() {
+    val prepared = headings.prepare(md.parse("A paragraph.\n\n```md\n# Not a heading\n```"))
+    test.assertEqual(prepared.ids, [])
+    test.assertEqual(prepared.toc, [])
+    test.assertEqual(headings.html(prepared.toc), "")
+    test.assertFalse(headings.valid("#missing", "/", {"/": []}))
+}

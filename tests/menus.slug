@@ -74,7 +74,7 @@ export val menuUrlSafety = fn() {
 export val generatedUrlQueriesAssetsAndActiveFlags = fn() {
     val root = temporaryProject()
     defer { fs.removeAll(root) }
-    io.write(root + "/content/index.md", "# Home")
+    io.write(root + "/content/index.md", "# Home\n\n## Top")
     io.write(root + "/assets/logo.svg", "asset")
     io.write(root + "/site.toml", '[menus]
 main = [

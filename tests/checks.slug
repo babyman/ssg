@@ -43,7 +43,7 @@ export val minimalBuildAndDeterminism = fn() {
     test.assertEqual(plan.pages, 1)
     site.write(plan)
     val first = io.text(root + "/dist/index.html")
-    test.assertTrue(find(first, "<h1>Hello</h1>") != nil)
+    test.assertTrue(find(first, '<h1 id="hello">Hello</h1>') != nil)
     site.build(root)
     test.assertEqual(io.text(root + "/dist/index.html"), first)
     test.assertEqual(io.text(root + "/dist/assets/ssg.css"), render.stylesheet)

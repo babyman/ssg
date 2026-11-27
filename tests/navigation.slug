@@ -163,7 +163,7 @@ export val summariesAndRenderedTreeAreSafe = fn() {
     val context = render.context(current, model.config.site, tree)
     test.assertEqual(context.menus, {})
     test.assertEqual(context.data, {})
-    test.assertEqual(context.toc, [])
+    test.assertEqual(context.toc[0].id, "alpha")
     val summaryJson = json.stringify(navigation.summary(current))
     test.assertEqual(support.find(summaryJson, '"html":'), nil)
     test.assertEqual(support.find(summaryJson, '"markdown":'), nil)

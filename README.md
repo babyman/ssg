@@ -24,7 +24,9 @@ See the documentation example for both.
 
 Source-relative [Markdown links](docs/links.md) follow published routes and fail
 on missing targets. Referenced [content-local assets](docs/assets.md) are published
-at their content-relative paths. Preview remains later work.
+at their content-relative paths. [Heading anchors and nested TOCs](docs/headings.md)
+include Unicode-aware fragment URLs and cross-page validation. Preview remains
+later work.
 Alias paths are reserved but redirect pages are
 not generated yet. Requested unavailable features fail explicitly.
 

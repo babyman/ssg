@@ -190,3 +190,32 @@ Existing ancestor checks reject symlinks; read-time checks and per-file limits
 remain necessary after stat. These checks do not defend against hostile concurrent
 filesystem changes. Final output and aggregate memory remain unbounded. The
 ASCII path/encoding policy is unchanged. See [assets](assets.md).
+
+
+## Heading anchors, fragments, and TOCs — 2026-11-26
+
+The installed public Markdown enum/transform/toText API supplies decoded heading
+labels and immutable heading-ID updates with original provenance retained. No
+parser internals, HTML rewriting, runtime rebuild, or new native API were needed.
+SSG now prepares all heading catalogs before rewriting/validating links, allowing
+forward and cross-page references independent of discovery order.
+
+The installed string.lower/isLetter/isDigit/isSpace APIs are explicitly ASCII
+operations. Heading policy therefore performs ASCII lowercasing, preserves other
+Unicode scalars (except a documented separator set), and does not claim Unicode
+normalization or full case folding. Per-page uniqueness accounts for previously
+assigned natural suffixes as well as duplicate titles. A hierarchy of at most six
+levels supplies structured TOC entries and generator-escaped nested-list HTML.
+
+Verified bytes.toHex/fromHex and UTF-8 conversion are sufficient for fragment
+percent encoding and strict one-pass decoding. These helpers are used only for
+heading fragments; local source/output filename restrictions remain ASCII.
+Invalid percent escapes/UTF-8 and missing page IDs fail with source diagnostics.
+Asset/external fragments retain their separate semantics. Empty fragments are
+accepted. Markdown and named-menu page fragments are checked when heading IDs
+are enabled; markdown.heading_ids=false disables IDs, TOCs, and those checks.
+
+Existing library tree/text/output budgets still apply after heading IDs and link
+rewrites add text fields. Aggregate build memory remains unbounded. Whole-document
+plain-text/code extraction and highlighting remain separate SSG work. See
+[headings](headings.md) for the exact stable policies and API contracts.

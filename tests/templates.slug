@@ -115,7 +115,7 @@ export val parentBlocksAndDelimiterChanges = fn() {
     test.assertTrue(find(io.text(root + "/dist/index.html"), '<article><h1>Home</h1>') != nil)
     io.write(root + "/templates/default.mustache", '{{=<% %>=}}<%> content %>')
     site.build(root)
-    test.assertEqual(io.text(root + "/dist/index.html"), "<h1>Home</h1>\n")
+    test.assertEqual(io.text(root + "/dist/index.html"), '<h1 id="home">Home</h1>' + "\n")
     io.write(root + "/templates/default.mustache", '{{<base}}{{$unused}}{{> missing}}{{/unused}}{{/base}}')
     test.assertThrows(fn() { site.build(root) }, "ssg.template")
 }

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Generate deterministic heading IDs and nested TOCs by default, with documented
+  Unicode/duplicate policies, escaped toc_html, and markdown.heading_ids=false.
+- Validate same/cross-page and menu page fragments against complete heading
+  indexes, including UTF-8 percent escapes and source-aware diagnostics.
+- Add the heading guide, documentation TOC/fragment examples, and twelve focused
+  tests; update prior fixtures for generated IDs and real fragment targets.
+
 - Publish referenced content-local assets at content-relative paths, preserving
   bytes and query/fragment suffixes; deduplicate shared references and refresh
   or remove copies on rebuild.

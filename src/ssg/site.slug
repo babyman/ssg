@@ -1,9 +1,11 @@
 val fs = import("slug.io.fs")
+val strings = import("slug.string")
 val paths = import("ssg.paths")
 val io = import("ssg.io")
 val render = import("ssg.render")
 val markdown = import("slug.text.markdown")
 val links = import("ssg.links")
+val headings = import("ssg.headings")
 val configuration = import("ssg.config")
 val frontmatter = import("ssg.frontmatter")
 val content = import("ssg.content")
@@ -87,8 +89,13 @@ export val plan = fn(model:SiteModel):map {
     val catalog = templates.prepare(config.templates, selections)
     val navigationTree = navigation.build(model.pages, model.sections)
     var parsed:map<str, markdown.Document> = {}
+    var outlines:map<str, headings.Prepared> = {}
+    var anchors:headings.Catalog = {}
     each(model.pages, fn(page:content.Page) {
-        val document = markdown.parse(page.markdown)
+        val outline = headings.prepare(markdown.parse(page.markdown), config.headingIds)
+        val document = outline.document
+        outlines = outlines + {[page.source]: outline}
+        anchors = anchors + {[page.url]: outline.ids}
         parsed = parsed + {[page.source]: document}
         each(links.assets(document, page, config.content, model.files), fn(asset:registry.Asset) {
             // A configured global root can share an identical source/destination.
@@ -106,10 +113,27 @@ export val plan = fn(model:SiteModel):map {
         if (entry.route != "" && entry.kind != "alias") { publicPaths = publicPaths :+ entry.route }
     })
     val menuSet = menus.resolve(config.menus, routeRegistry.bySource, publicPaths, config.source)
+    if (config.headingIds) {
+        each(strings.sort(keys(menuSet)), fn(name:str) {
+            var index = 1
+            each(menuSet[name] ?? [], fn(entry:menus.Entry) {
+                if (!entry.external && !headings.valid(entry.url, "", anchors)) {
+                    val property = "menus.$name[$index].url"
+                    throw Error {
+                        type: "ssg.menu", code: "SSG-MENU-003",
+                        msg: "${config.source}: $property: missing or invalid heading fragment (${entry.url})",
+                        data: {source: config.source, property: property, url: entry.url},
+                    }
+                }
+                index = index + 1
+            })
+        })
+    }
     var documents:map<str, markdown.Document> = {}
     each(model.pages, fn(page:content.Page) {
         val document = parsed[page.source] ?? markdown.parse(page.markdown)
         val rewritten = links.rewrite(document, page, routeRegistry)
+        if (config.headingIds) { headings.validate(rewritten, page, anchors) }
         documents = documents + {[page.source]: rewritten}
     })
     var entries:list<map> = []
@@ -118,14 +142,14 @@ export val plan = fn(model:SiteModel):map {
         entries = entries :+ {path: asset.output, content: bytes, source: asset.source}
     })
     each(model.pages, fn(page:content.Page) {
-        entries = entries :+ {path: page.output, content: render.page(page, config.site, navigationTree, catalog, menuSet, dataValues, documents[page.source]), source: page.origin}
+        entries = entries :+ {path: page.output, content: render.page(page, config.site, navigationTree, catalog, menuSet, dataValues, documents[page.source], outlines[page.source]), source: page.origin}
     })
     entries = entries + [
         {path: "assets/ssg.css", content: render.stylesheet, source: "<built-in stylesheet>"},
         {path: marker, content: signature, source: "<output ownership marker>"},
     ]
     validate(entries)
-    {config: config, entries: entries, pages: len(model.pages), registry: routeRegistry, menus: menuSet, data: dataValues}
+    {config: config, entries: entries, pages: len(model.pages), registry: routeRegistry, menus: menuSet, data: dataValues, headings: anchors}
 }
 
 export val write = fn(outputPlan:map):nil {

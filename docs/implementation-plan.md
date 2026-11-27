@@ -7,12 +7,13 @@ delivery against it; it does not make the entire brief part of the current
 implementation. Checked items have implementation or recorded verification.
 Unchecked items remain work, including acceptance checks.
 
-Current position: milestones 2 and 3 are complete, with 120 passing Slug tests.
+Current position: milestones 2 and 3 are complete, with 132 passing Slug tests.
 Custom templates, hierarchical navigation, named menus, and nested JSON/TOML
 data are implemented and verified. Milestone 4’s public Markdown document API dependency is now verified, and
 page rendering uses the typed tree. Source-relative document links and generated
 URL validation and referenced local asset publication are implemented. Heading
-ID policy, fragment checking, and TOCs are next.
+IDs, page-fragment checking, and nested TOCs are implemented. Whole-document
+text/code extraction and highlighting remain milestone-4 work.
 
 ## How to maintain this plan
 
@@ -110,7 +111,7 @@ Mustache limitations.
 - [x] Load named Mustache templates with built-in default fallback and errors for explicitly missing templates.
 - [x] Keep template/partial resolution contained; diagnose missing partials and bound recursion.
 - [x] Document the public template context and lightweight page summaries.
-- [x] Expose site/page/section/navigation/breadcrumb/sequence, populated menus/data, and an explicit empty toc placeholder.
+- [x] Expose site/page/section/navigation/breadcrumb/sequence, populated menus/data, and nested heading TOCs.
 - [x] Build hierarchical navigation, including sections without landing pages.
 - [x] Sort page/section siblings by explicit numeric order, title, and source/path with locale-independent comparisons.
 - [x] Add active/ancestor/has_children flags, breadcrumbs, and previous/next within a section.
@@ -141,8 +142,8 @@ Any further upstream library changes require separate scope and the runtime rule
 - [x] Validate referenced content-local assets without network requests.
 - [x] Publish referenced local assets at content-relative paths and include them in collision checks.
 - [ ] Define and test URL component encoding and Unicode filename behavior before relaxing ASCII limits.
-- [ ] Specify heading normalization, Unicode handling, and duplicate-ID disambiguation.
-- [ ] Add deterministic heading anchors, fragment validation, and nested tables of contents.
+- [x] Specify heading normalization, Unicode handling, and duplicate-ID disambiguation.
+- [x] Add deterministic heading anchors, fragment validation, and nested tables of contents.
 - [ ] Extract plain text and fenced code blocks through verified public APIs.
 - [ ] Evaluate compiler lexer reuse versus a pure Slug syntax highlighter.
 - [ ] Highlight Slug examples; safely escape unknown-language code.
@@ -151,10 +152,10 @@ Any further upstream library changes require separate scope and the runtime rule
 Acceptance checks:
 
 - [x] Repository-relative Markdown links resolve to the correct generated pages.
-- [ ] Broken documents/assets/fragments fail with source-aware diagnostics.
-- [ ] Duplicate and Unicode headings have specified, deterministic identifiers.
+- [x] Broken documents/assets/fragments fail with source-aware diagnostics.
+- [x] Duplicate and Unicode headings have specified, deterministic identifiers.
 - [x] Local assets cannot escape input/output roots or collide with pages/aliases.
-- [ ] Test unsafe schemes, encoded URL forms, escaped HTML, and code that must never execute.
+- [x] Test unsafe schemes, encoded URL forms, escaped HTML, and code that must never execute.
 
 ## Milestone 5 — Production Slug website
 
@@ -235,7 +236,7 @@ Acceptance checks:
 
 ## Next implementation session
 
-Milestone 3 is complete. All 120 Slug tests and CLI/HTML fixtures pass. The
+Milestone 3 is complete. All 132 Slug tests and CLI/HTML fixtures pass. The
 four-page documentation example uses custom layouts, navigation, ordered main/
 footer menus, nested TOML release data, and a JSON platform list. Repeated builds
 produce identical hashes; checks do not write; validation failures preserve output.
@@ -246,9 +247,11 @@ validation. The documentation example exercises forward, sibling, and parent
 references, plus a shared local diagram used as an image and download. Local
 assets are validated, deduplicated, copied byte for byte, and removed when stale.
 
-Continue milestone 4 by specifying heading normalization, Unicode handling,
-duplicate ID disambiguation, fragment validation, and TOC behavior. Use the
-public tree and retain original source spans through these transformations.
+Heading IDs, nested TOCs, and cross-page/menu fragment validation are now
+implemented with explicit Unicode and duplicate policies. Continue milestone 4
+with reusable whole-document plain-text/fenced-code extraction and an audit of
+compiler lexer reuse versus a pure Slug highlighter. Keep code inert, unknown
+languages escaped, and the sequential build deterministic.
 Keep the current ASCII path policy until encoding rules are separately tested.
 Upstream runtime/library changes still require separate scope and confirmation.
 

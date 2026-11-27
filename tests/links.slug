@@ -25,7 +25,7 @@ export val sourceRelativeLinksUsePublishedRoutes = fn() {
     val root = temporaryProject()
     defer { fs.removeAll(root) }
     io.write(root + "/content/index.md", "# Home\n\n[Start](./guide/start.md?x=1&y=2#intro) [self](index.md)")
-    io.write(root + "/content/guide/start.md", "+++\nurl='/manual/'\n+++\n# Start\n\n[Home](../index.md) [sibling](deep/../other.md)")
+    io.write(root + "/content/guide/start.md", "+++\nurl='/manual/'\n+++\n# Start\n\n## Intro\n\n[Home](../index.md) [sibling](deep/../other.md)")
     io.write(root + "/content/guide/other.md", "+++\nhidden=true\n+++\n# Other")
     site.build(root)
     val home = io.text(root + "/dist/index.html")
@@ -105,7 +105,7 @@ export val publishedAssetsAndOtherUrisRetainRenderingPolicy = fn() {
     val root = temporaryProject()
     defer { fs.removeAll(root) }
     io.write(root + "/assets/logo.png", "image bytes")
-    io.write(root + "/index.md", "# Home\n\n[home](/?q=1#later) [css](/assets/ssg.css) ![Logo](/assets/logo.png?v=1) [anchor](#later) [query](?view=all) [external](https://example.invalid/a.md) [mail](mailto:a@example.invalid) [bad](javascript:alert)\n\n<script>inert</script>")
+    io.write(root + "/index.md", "# Home\n\n[home](/?q=1#later) [css](/assets/ssg.css) ![Logo](/assets/logo.png?v=1) [anchor](#later) [query](?view=all) [external](https://example.invalid/a.md) [mail](mailto:a@example.invalid) [bad](javascript:alert)\n\n<script>inert</script>\n\n## Later")
     site.build(root)
     val html = io.text(root + "/dist/index.html")
     test.assertTrue(find(html, 'src="/assets/logo.png?v=1"') != nil)

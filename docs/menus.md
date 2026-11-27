@@ -39,7 +39,8 @@ url may be a generated site path or an external http(s)/mailto URL:
 
 - Site paths must exactly match a generated page, global asset, or built-in
   public resource. Queries/fragments are preserved and ignored for target/active
-  lookup. Fragment existence is not validated until heading-anchor support.
+  lookup. Page fragments are [validated against headings](headings.md) when
+  heading IDs are enabled; asset/external fragments are not checked.
 - Alias-only reservations are not working redirects and cannot be URL targets.
 - External links require an explicit http://, https://, or mailto: scheme,
   case-insensitively. HTTP(S) hosts use the current limited ASCII host syntax;
@@ -91,3 +92,6 @@ after complete registry validation, including referenced content-local assets,
 and before Markdown/template rendering. Data loading and template preparation
 precede local asset collection. Failed validation preserves previous output;
 check never publishes files.
+
+Missing or invalid page-heading fragments use SSG-MENU-003 with the same
+configuration source and one-based URL property. Empty fragments are valid.

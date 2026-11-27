@@ -133,7 +133,6 @@ export val unavailableFeaturesAreExplicit = fn() {
     defer { fs.removeAll(root) }
     io.write(root + "/index.md", "# Home")
     each([
-        "[markdown]\nheading_ids = true",
         "[markdown]\nhighlight = true", "[markdown]\nallow_html = true",
         "[features]\nsearch = true", "[features]\nsitemap = true",
         "[site]\nbase_path = '/override'", "[site]\nurl = 'https://example.com/prefix/'",

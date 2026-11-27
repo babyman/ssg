@@ -14,6 +14,7 @@ main = [
     { label = "GitHub", url = "https://github.com/sluglang/slug-rs" },
 ]
 footer = [
+    { label = "Build flow", url = "/guide/#build-flow" },
     { label = "Hello world", page = "guide/hello.md" },
     { label = "Library reference", page = "guide/api/library.md" },
 ]
