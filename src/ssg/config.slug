@@ -5,12 +5,13 @@ val paths = import("ssg.paths")
 val io = import("ssg.io")
 val diagnostic = import("ssg.diagnostics")
 val templates = import("ssg.templates")
+val menus = import("ssg.menus")
 val {each, contains} = import("slug.std")
 
 export type SiteConfig = {
     root:str, content:str, output:str, assets:str, templates:str, data:str,
     title:str, site:map, strict:bool, cleanUrls:bool, drafts:bool, defaultTemplate:str, source:str,
-    excluded:list<str>, warnings:list<str>,
+    excluded:list<str>, warnings:list<str>, menus:menus.Definitions,
 }
 
 val table = fn(document:map, key:str, source:str):map {
@@ -194,7 +195,8 @@ export val load = fn(project:str = ".", overrides:map = {}):SiteConfig {
             diagnostic.config(source, "features." + option, "this feature is not supported yet")
         }
     })
-    if (len(table(raw, "menus", source)) != 0) { diagnostic.config(source, "menus", "explicit menus are not supported yet") }
+    val menuConfig = menus.parse(table(raw, "menus", source), source, strict)
+    warnings = warnings + menuConfig.warnings
     val metadata = siteMetadata(table(raw, "site", source), root, source)
     val reserved = ["dist", "dist.ssg-stage", "dist.ssg-backup", "assets", "templates", "data", "src", "tests", "docs", "slug-lang", "clutch", "target", "examples", "resources"]
     val excluded = if (contentRelative == ".") {
@@ -210,6 +212,6 @@ export val load = fn(project:str = ".", overrides:map = {}):SiteConfig {
         data: directory(root, dataRelative, source, "paths.data", false),
         title: metadata.title, site: metadata, strict: strict, cleanUrls: cleanUrls,
         drafts: drafts, defaultTemplate: defaultTemplate,
-        excluded: excluded, warnings: warnings,
+        excluded: excluded, warnings: warnings, menus: menuConfig.definitions,
     }
 }

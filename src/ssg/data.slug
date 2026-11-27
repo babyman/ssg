@@ -1,0 +1,103 @@
+val fs = import("slug.io.fs")
+val strings = import("slug.string")
+val json = import("slug.fmt.json")
+val toml = import("slug.fmt.toml")
+val io = import("ssg.io")
+val paths = import("ssg.paths")
+val {each} = import("slug.std")
+
+export type Values = map<str, json.Json>
+
+val fail = fn(source:str, message:str, code:str = "SSG-DATA-001", related:str = "") {
+    throw Error {
+        type: "ssg.data", code: code, msg: "$source: $message",
+        data: {source: source, related_source: related},
+    }
+}
+
+val parse = fn(source:str, bytes:bytes):json.Json {
+    defer onerror(error) {
+        match error {
+            {msg: message, data: location} => throw Error {
+                type: "ssg.data", code: "SSG-DATA-002", msg: "$source: $message",
+                data: {source: source, location: location}, cause: error,
+            }
+            _ => throw error
+        }
+    }
+    val text = strings.fromBytes(bytes)
+    if (paths.ends(source, ".json")) { json.parseStrict(text, {maxDepth: 64}) } else { toml.parse(text) }
+}
+
+val checkDepth = fn(value:any|nil, source:str, depth:num = 0):nil {
+    if (depth > 64) { fail(source, "data nesting exceeds 64 levels", "SSG-DATA-004") }
+    match value {
+        values:list => {
+            if (depth >= 64) { fail(source, "data nesting exceeds 64 levels", "SSG-DATA-004") }
+            each(values, fn(item:any|nil) { checkDepth(item, source, depth + 1) })
+        }
+        values:map => {
+            if (depth >= 64) { fail(source, "data nesting exceeds 64 levels", "SSG-DATA-004") }
+            each(strings.sort(keys(values)), fn(key:str) { checkDepth(values[key], source, depth + 1) })
+        }
+        _ => nil
+    }
+}
+
+val assign = fn(root:Values, parts:list<str>, value:json.Json):Values {
+    val key = parts[0]
+    if (len(parts) == 1) { return root + {[key]: value} }
+    val child = match root[key] {
+        nil => {}
+        values:map => values
+        _ => fail(key, "file/directory data key conflict", "SSG-DATA-003")
+    }
+    root + {[key]: assign(child, parts[1:], value)}
+}
+
+export val load = fn(root:str):Values {
+    io.safe(root)
+    val info = fs.stat(root)
+    if (info == nil) { return {} }
+    if (info.kind != "directory") { fail(root, "expected a data directory") }
+    val files = io.walk(root)
+    if (len(files) > 128) { fail(root, "data catalog exceeds 128 files", "SSG-DATA-004") }
+    var owners:map<str, str> = {}
+    var inputs:list<map> = []
+    each(files, fn(file:str) {
+        val source = fs.join([root, file])
+        val extension = if (paths.ends(file, ".json")) { 5 } else if (paths.ends(file, ".toml")) { 5 }
+            else { fail(source, "data files must use lowercase .json or .toml") }
+        val key = file[0:len(file) - extension]
+        val parts = strings.split(key, "/")
+        if (len(parts) > 32) { fail(source, "data key path exceeds 32 levels", "SSG-DATA-004") }
+        each(parts, fn(part:str) {
+            if (part == "") { fail(source, "empty data key component") }
+            each(strings.chars(part), fn(c:str) {
+                if (!((c >= "a" && c <= "z") || (c >= "A" && c <= "Z") ||
+                    (c >= "0" && c <= "9") || c == "-" || c == "_")) {
+                    fail(source, "data key components require ASCII letters, digits, '-' or '_'")
+                }
+            })
+        })
+        each(strings.sort(keys(owners)), fn(previous:str) {
+            if (key == previous || paths.starts(key, previous + "/") || paths.starts(previous, key + "/")) {
+                fail(source, "conflicting data keys: $previous and $key", "SSG-DATA-003", owners[previous] ?? "")
+            }
+        })
+        owners = owners + {[key]: source}
+        inputs = inputs :+ {source: source, parts: parts}
+    })
+    var result:Values = {}
+    var totalBytes = 0
+    each(inputs, fn(input:map) {
+        val bytes = io.read(input.source)
+        totalBytes = totalBytes + len(bytes)
+        if (totalBytes > 1048576) { fail(input.source, "data catalog exceeds 1 MiB", "SSG-DATA-004") }
+        val value = parse(input.source, bytes)
+        checkDepth(value, input.source)
+        val updated = assign(result, input.parts, value)
+        result = updated
+    })
+    result
+}

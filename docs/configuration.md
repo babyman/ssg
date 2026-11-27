@@ -51,7 +51,7 @@ template = "default"
 | paths.content | content if present, otherwise project root | An explicitly configured content directory must exist. |
 | paths.assets | assets | Optional directory, copied to output/assets. |
 | paths.templates | templates | Selected Mustache layouts and referenced partials are loaded from this directory. |
-| paths.data | data | Reserved input directory only; structured data is not loaded yet. |
+| paths.data | data | Optional JSON/TOML data directory; see [structured data](data.md). |
 | paths.output | dist | Owned output directory, replaced after successful planning. |
 | build.strict | true | Unknown generator properties fail. With false, they produce warnings. |
 | build.drafts | false | Include draft pages when true; CLI --drafts also enables inclusion. |
@@ -136,9 +136,14 @@ and dependency/resource limits fail before publication. Hierarchical menus,
 breadcrumbs, and section-scoped sequence links are described in
 [navigation](navigation.md).
 
-Nonempty explicit menus, heading IDs, highlighting, raw Markdown HTML, search,
-and sitemaps still fail when requested. Their boolean feature flags may
-explicitly be false. Data loading and alias redirects remain deferred.
+Named [menus](menus.md) use arrays of inline tables under [menus], with each
+entry declaring label and exactly one of page/url. JSON/TOML [data](data.md)
+is loaded before rendering; malformed values and namespace collisions fail
+before publication.
+
+Heading IDs, highlighting, raw Markdown HTML, search, and sitemaps still fail
+when requested. Their boolean feature flags may explicitly be false. Alias
+redirects remain deferred.
 
 The installed TOML parser supports strings, decimal integers, booleans,
 arrays, inline tables, dotted keys, and table headers. Arrays of tables,

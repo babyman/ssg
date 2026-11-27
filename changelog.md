@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Add ordered named menus with published-page resolution, generated/external URL
+  validation, per-page active flags, strict entry validation, and main/footer markup.
+- Load nested JSON/TOML template data with strict JSON duplicate detection,
+  namespace collision checks, bounded input, and source-aware diagnostics.
+- Validate menus/data before rendering or publication; retain previous output on
+  errors and reload data on every plan.
+- Extend the documentation example and guides with menus, release/platform data,
+  and the supported inline-table TOML alternative; complete milestone 3 with 100 tests.
+
 - Load custom Mustache layouts/partials with built-in default fallback, escaping,
   parent/block support, source-aware failures, and contained dependency loading.
 - Reject missing partials, cyclic includes, and template depth/size/expansion

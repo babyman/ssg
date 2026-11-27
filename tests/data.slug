@@ -1,0 +1,171 @@
+val test = import("slug.test")
+val fs = import("slug.io.fs")
+val strings = import("slug.string")
+val json = import("slug.fmt.json")
+val data = import("ssg.data")
+val io = import("ssg.io")
+val site = import("ssg.site")
+val {each, contains, range} = import("slug.std")
+val {temporaryProject, find} = import("support")
+
+@test
+export val nestedJsonTomlAndScalarValues = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/data/releases/current.json", '{"version":"0.1","values":[1,2.5,null]}')
+    io.write(root + "/data/platforms.toml", 'platforms = [{ name = "macOS", supported = true }, { name = "Linux", supported = false }]')
+    io.write(root + "/data/nothing.json", 'null')
+    io.write(root + "/data/flag.json", 'false')
+    io.write(root + "/data/zero.json", '0')
+    io.write(root + "/data/blank.json", '""')
+    io.write(root + "/data/list.json", '["one","two"]')
+    val loaded = data.load(root + "/data")
+    test.assertEqual(loaded["releases"], {current: {version: "0.1", values: [1, 2.5, nil]}})
+    test.assertEqual(loaded["platforms"], {platforms: [{name: "macOS", supported: true}, {name: "Linux", supported: false}]})
+    test.assertTrue(contains(keys(loaded), "nothing"), "null-valued keys must remain present")
+    test.assertEqual(loaded["nothing"], nil)
+    test.assertEqual(loaded["flag"], false)
+    test.assertEqual(loaded["zero"], 0)
+    test.assertEqual(loaded["blank"], "")
+    test.assertEqual(loaded["list"], ["one", "two"])
+    test.assertEqual(json.stringify(loaded), json.stringify(data.load(root + "/data")))
+}
+
+@test
+export val missingAndEmptyDirectories = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    test.assertEqual(data.load(root + "/absent"), {})
+    fs.makeDirectory(root + "/data")
+    test.assertEqual(data.load(root + "/data"), {})
+    io.write(root + "/data/.ignored.json", "invalid JSON")
+    test.assertEqual(data.load(root + "/data"), {})
+    io.write(root + "/file.json", '{}')
+    test.assertThrows(fn() { data.load(root + "/file.json") }, "ssg.data")
+}
+
+@test
+export val duplicateFileKeysAndDirectoryPrefixes = fn() {
+    each(["null", "false", "0", '""', '{}', '[]'], fn(value:str) {
+        val root = temporaryProject()
+        defer { fs.removeAll(root) }
+        io.write(root + "/data/item.json", value)
+        io.write(root + "/data/item.toml", "version = 'duplicate'")
+        val failure = test.assertThrows(fn() { data.load(root + "/data") }, "ssg.data")
+        match failure {
+            {code: code, data: detail} => {
+                test.assertEqual(code, "SSG-DATA-003")
+                test.assertTrue(find(detail.source, "item.toml") != nil)
+                test.assertTrue(find(detail.related_source, "item.json") != nil)
+            }
+            _ => test.fail("expected both data producers")
+        }
+        fs.remove(root + "/data/item.toml")
+        io.write(root + "/data/item/child.json", '{}')
+        test.assertThrows(fn() { data.load(root + "/data") }, "ssg.data")
+    })
+}
+
+@test
+export val duplicateObjectKeysAndMalformedJsonAreRejected = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    each(['{"x":null,"x":1}', '{"nested":{"x":1,"x":2}}', '{"body":1,"\u0062ody":2}', '{"x":', '[1,]'], fn(text:str) {
+        io.write(root + "/data/value.json", text)
+        val failure = test.assertThrows(fn() { data.load(root + "/data") }, "ssg.data")
+        match failure {
+            {code: code, data: detail, cause: cause} => {
+                test.assertEqual(code, "SSG-DATA-002")
+                test.assertEqual(detail.source, root + "/data/value.json")
+                test.assertTrue(detail.location.offset >= 0)
+                test.assertEqual(cause.type, "json.parse")
+            }
+            _ => test.fail("expected JSON source and cause")
+        }
+    })
+}
+
+@test
+export val malformedTomlRetainsParserLocation = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/data/value.toml", "title = 'Valid'\nversion =")
+    val failure = test.assertThrows(fn() { data.load(root + "/data") }, "ssg.data")
+    match failure {
+        {code: code, data: detail, cause: cause} => {
+            test.assertEqual(code, "SSG-DATA-002")
+            test.assertEqual(detail.source, root + "/data/value.toml")
+            test.assertEqual(detail.location.line, 2)
+            test.assertEqual(cause.type, "toml.parse")
+        }
+        _ => test.fail("expected TOML source and cause")
+    }
+    io.write(root + "/data/value.toml", "[[platforms]]\nname = 'unsupported'")
+    test.assertThrows(fn() { data.load(root + "/data") }, "ssg.data")
+}
+
+@test
+export val invalidFileNamesAndUnsupportedFormats = fn() {
+    each(["a.b.json", "has space.toml", "value.yaml", "value.JSON", ".json"], fn(name:str) {
+        val root = temporaryProject()
+        defer { fs.removeAll(root) }
+        io.write(root + "/data/$name", '{}')
+        if (name == ".json") {
+            test.assertEqual(data.load(root + "/data"), {}, "hidden files follow the shared discovery policy")
+        } else { test.assertThrows(fn() { data.load(root + "/data") }, "ssg.data") }
+    })
+}
+
+@test
+export val dataRendersEscapedAndReloadsBetweenBuilds = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/content/index.md", "# Home")
+    io.write(root + "/templates/default.mustache", '<h1>{{data.release.version}}</h1>{{#data.platforms}}<p>{{name}}</p>{{/data.platforms}}')
+    io.write(root + "/data/release.toml", "version = '<Slug & version>'")
+    io.write(root + "/data/platforms.json", '[{"name":"macOS"},{"name":"Linux"}]')
+    val plan = site.plan(site.discover(site.load(root)))
+    test.assertEqual(plan.data["release"], {version: "<Slug & version>"})
+    test.assertEqual(fs.stat(root + "/dist"), nil)
+    site.write(plan)
+    test.assertEqual(io.text(root + "/dist/index.html"), '<h1>&lt;Slug &amp; version&gt;</h1><p>macOS</p><p>Linux</p>')
+    io.write(root + "/data/release.toml", "version = 'Updated'")
+    site.build(root)
+    test.assertTrue(find(io.text(root + "/dist/index.html"), "Updated") != nil)
+    fs.remove(root + "/data/release.toml")
+    site.build(root)
+    test.assertTrue(find(io.text(root + "/dist/index.html"), '<h1></h1>') != nil)
+}
+
+@test
+export val invalidDataPreservesPublishedOutput = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/content/index.md", "# Home")
+    site.build(root)
+    val previous = io.text(root + "/dist/index.html")
+    io.write(root + "/data/value.json", '{"broken":')
+    test.assertThrows(fn() { site.build(root) }, "ssg.data")
+    test.assertEqual(io.text(root + "/dist/index.html"), previous)
+    test.assertEqual(fs.stat(root + "/dist.ssg-stage"), nil)
+    io.write(root + "/templates/default.mustache", '{{> missing}}')
+    test.assertThrows(fn() { site.build(root) }, "ssg.data")
+}
+
+@test
+export val dataDepthAndFileBudgets = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/data/deep.json", ("[" * 65) + ( "]" * 65))
+    test.assertThrows(fn() { data.load(root + "/data") }, "ssg.data")
+    fs.remove(root + "/data/deep.json")
+    io.write(root + "/data/deep.toml", "value = " + ("[" * 65) + ( "]" * 65))
+    val deep = test.assertThrows(fn() { data.load(root + "/data") }, "ssg.data")
+    match deep {
+        {code: code} => test.assertEqual(code, "SSG-DATA-004")
+        _ => test.fail("expected depth budget")
+    }
+    fs.remove(root + "/data/deep.toml")
+    each(range(129), fn(i:num) { io.write(root + "/data/value$i.json", "null") })
+    test.assertThrows(fn() { data.load(root + "/data") }, "ssg.data")
+}

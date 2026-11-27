@@ -10,10 +10,12 @@ export val defaultTemplate:str = '<!DOCTYPE html>
 <link rel="stylesheet" href="/assets/ssg.css">
 </head>
 <body>
+{{#has_main_menu}}<nav aria-label="Main menu">{{#menus.main}}<a href="{{url}}"{{#active}} aria-current="page"{{/active}}>{{label}}</a>{{/menus.main}}</nav>{{/has_main_menu}}
 <nav class="site-navigation" aria-label="Pages">{{{navigation_html}}}</nav>
 <nav aria-label="Breadcrumbs"><ol class="breadcrumbs">{{#breadcrumbs}}<li>{{#active}}<span aria-current="page">{{title}}</span>{{/active}}{{^active}}{{#has_page}}<a href="{{url}}">{{title}}</a>{{/has_page}}{{^has_page}}<span>{{title}}</span>{{/has_page}}{{/active}}</li>{{/breadcrumbs}}</ol></nav>
 <main>{{{page.html}}}</main>
 <nav class="page-sequence" aria-label="Page sequence">{{#previous}}<a rel="prev" href="{{url}}">Previous: {{title}}</a>{{/previous}}{{#next}}<a rel="next" href="{{url}}">Next: {{title}}</a>{{/next}}</nav>
+{{#has_footer_menu}}<nav aria-label="Footer menu">{{#menus.footer}}<a href="{{url}}"{{#active}} aria-current="page"{{/active}}>{{label}}</a>{{/menus.footer}}</nav>{{/has_footer_menu}}
 </body>
 </html>
 '

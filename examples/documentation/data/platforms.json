@@ -1,0 +1,4 @@
+[
+  {"name": "macOS", "architecture": "ARM64", "supported": true},
+  {"name": "Linux", "architecture": "x86_64", "supported": true}
+]

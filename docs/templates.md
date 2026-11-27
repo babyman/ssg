@@ -72,12 +72,15 @@ author inputs, and final rendered output/aggregate site memory is not bounded.
 | navigation_html | Complete escaped nested-list menu, ready for explicit unescaped insertion. |
 | breadcrumbs | Root-to-current entries with active and has_page flags. |
 | previous / next | Visible page summaries from the current source section, or nil. |
-| menus / data / toc | Empty placeholders until explicit menus, structured data, and heading extraction are implemented. |
+| menus | Named ordered entry lists with per-page active flags; see [menus](menus.md). |
+| has_main_menu / has_footer_menu | Booleans for conditional built-in/example menu regions. |
+| data | Nested JSON/TOML values keyed by relative filename; see [data](data.md). |
+| toc | Empty placeholder until heading extraction is implemented. |
 
 See [navigation](navigation.md) for ordering, landing-page, draft, and hidden
 rules. In Mustache, an empty string is truthy: use has_page to decide whether
 to emit a link, rather than testing url. Existing feature configuration still
-rejects unavailable menus, search, highlighting, and sitemap functionality.
+rejects unavailable search, highlighting, and sitemap functionality.
 
 ## Library API and diagnostics
 

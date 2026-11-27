@@ -1,16 +1,16 @@
 # Implementation plan
 
-Last reviewed: 2026-11-25.
+Last reviewed: 2026-11-26.
 
 The [brief](ssg-brief.md) defines intended behavior. This checklist tracks
 delivery against it; it does not make the entire brief part of the current
 implementation. Checked items have implementation or recorded verification.
 Unchecked items remain work, including acceptance checks.
 
-Current position: milestone 2 is complete and milestone 3 is in progress,
-with 83 passing Slug tests. Custom layouts/partials and hierarchical navigation,
-breadcrumbs, and sequence links are implemented. Explicit menus and structured
-data are the remaining milestone-3 feature work.
+Current position: milestones 2 and 3 are complete, with 100 passing Slug tests.
+Custom templates, hierarchical navigation, named menus, and nested JSON/TOML
+data are implemented and verified. Milestone 4 starts with the public Markdown
+document API dependency gate.
 
 ## How to maintain this plan
 
@@ -104,26 +104,26 @@ Acceptance checks:
 Dependencies: resolved milestone-2 model and explicit handling of TOML and
 Mustache limitations.
 
-- [ ] Decide and document how menus/data use arrays of tables: upstream support or a supported alternative.
+- [x] Decide and document how menus/data use arrays of tables: upstream support or a supported alternative.
 - [x] Load named Mustache templates with built-in default fallback and errors for explicitly missing templates.
 - [x] Keep template/partial resolution contained; diagnose missing partials and bound recursion.
 - [x] Document the public template context and lightweight page summaries.
-- [x] Expose implemented site/page/section/navigation/breadcrumb/sequence contexts with explicit empty menus/data/toc placeholders.
+- [x] Expose site/page/section/navigation/breadcrumb/sequence, populated menus/data, and an explicit empty toc placeholder.
 - [x] Build hierarchical navigation, including sections without landing pages.
 - [x] Sort page/section siblings by explicit numeric order, title, and source/path with locale-independent comparisons.
 - [x] Add active/ancestor/has_children flags, breadcrumbs, and previous/next within a section.
-- [ ] Resolve named menus through the registry, require exactly one of page/url, and preserve declaration order.
-- [ ] Load JSON/TOML data, validate nested key mapping, and reject duplicate keys.
+- [x] Resolve named menus through the registry, require exactly one of page/url, and preserve declaration order.
+- [x] Load JSON/TOML data, validate nested key mapping, and reject duplicate keys.
 - [x] Preserve escaped template variables and explicit unescaped page HTML.
 - [x] Extend the documentation example with distinct home/documentation layouts and partials.
-- [ ] Extend examples with explicit menus and structured data.
+- [x] Extend examples with explicit menus and structured data.
 
 Acceptance checks:
 
 - [x] Test inheritance-driven template selection, missing templates/partials, recursion bounds, and traversal.
 - [x] Test ordering, hidden/draft pages, section-only nodes, breadcrumbs, sequences, and hierarchy updates.
-- [ ] Test invalid menu references once explicit menus are implemented.
-- [ ] Test JSON/TOML values, nested data keys, and duplicate-key diagnostics.
+- [x] Test invalid menu references once explicit menus are implemented.
+- [x] Test JSON/TOML values, nested data keys, and duplicate-key diagnostics.
 - [x] Verify generated navigation and custom layouts update when content changes.
 
 ## Milestone 4 — Documentation functionality
@@ -232,19 +232,16 @@ Acceptance checks:
 
 ## Next implementation session
 
-Custom templates/partials and hierarchical navigation are complete for this
-increment. All 83 Slug tests and CLI/HTML fixtures pass. The documentation
-example uses home/documentation layouts, nested shared partials, breadcrumbs,
-section listings, and previous/next links. Dependency graphs reject cycles;
-complete menu HTML is available through navigation_html.
+Milestone 3 is complete. All 100 Slug tests and CLI/HTML fixtures pass. The
+four-page documentation example uses custom layouts, navigation, ordered main/
+footer menus, nested TOML release data, and a JSON platform list. Repeated builds
+produce identical hashes; checks do not write; validation failures preserve output.
 
-Finish milestone 3 in small changes:
-
-1. Decide the explicit TOML menu/data representation against the installed parser's arrays-of-tables limitation.
-2. Add named menus with exactly-one page/url validation, route-registry lookup, and declaration-order preservation.
-3. Load JSON/TOML structured data, define nested key mapping, and reject duplicate keys.
-4. Populate menus/data contexts, extend examples, and test missing/malformed references and values.
-5. Complete the remaining milestone-3 acceptance checks before moving to Markdown document transforms.
+Begin milestone 4 by specifying and verifying a stable public Markdown document
+parse/transform/render API. The installed toHtml API and internal helpers do not
+yet provide that contract. Establish the required capability before implementing
+source-relative links, local assets, heading IDs, or tables of contents; upstream
+runtime/library changes require separate scope and explicit confirmation.
 
 Keep registry-before-render validation, contained source loading, deterministic
 output, failure preservation, and non-writing check guarantees. Continue logging

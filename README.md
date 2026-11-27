@@ -18,8 +18,11 @@ Custom Mustache layouts and contained partials support distinct page presentatio
 Hierarchical navigation includes contextual flags, breadcrumbs, and section-scoped
 previous/next links. See [templates](docs/templates.md) and [navigation](docs/navigation.md).
 
-Explicit menus, structured data, source-relative link rewriting, local assets,
-and preview remain later work. Alias paths are reserved but redirect pages are
+Named [menus](docs/menus.md) resolve published pages and external URLs in declaration
+order. JSON/TOML [structured data](docs/data.md) is available in every template.
+See the documentation example for both.
+
+Source-relative link rewriting, local assets, and preview remain later work. Alias paths are reserved but redirect pages are
 not generated yet. Requested unavailable features fail explicitly.
 
 ## Run

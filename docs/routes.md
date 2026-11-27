@@ -60,8 +60,9 @@ site.plan first discovers global assets and builds the complete registry for
 included pages, aliases, assets, built-in styling, and the ownership marker.
 It validates routes, output containment, duplicate files, and file/directory
 prefix conflicts before Markdown or template rendering. It then checks output
-ownership, prepares selected template dependencies and navigation, and reads/
-renders file contents. Template validation follows registry validation, so a
+ownership, resolves explicit menus, loads structured data, and prepares selected
+template dependencies and navigation before Markdown rendering. Template validation
+follows registry validation, so a
 collision cannot be hidden by a missing template or Markdown rendering error.
 
 Output comparisons also reject ASCII case-only conflicts, so /Guide/ and

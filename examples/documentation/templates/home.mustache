@@ -11,6 +11,10 @@
         {{#has_page}}<li><a href="{{url}}">{{title}}</a></li>{{/has_page}}
     {{/navigation}}
     </ul>
+    <section aria-labelledby="platforms-title">
+        <h2 id="platforms-title">Supported platforms</h2>
+        <ul>{{#data.platforms}}{{#supported}}<li>{{name}}: {{architecture}}</li>{{/supported}}{{/data.platforms}}</ul>
+    </section>
 </main>
 {{> footer}}
 </body>

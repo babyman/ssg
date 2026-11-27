@@ -1,4 +1,5 @@
 <header>
     <p>{{site.title}}</p>
+    {{#has_main_menu}}<nav aria-label="Main menu">{{#menus.main}}<a href="{{url}}"{{#active}} aria-current="page"{{/active}}>{{label}}</a>{{/menus.main}}</nav>{{/has_main_menu}}
     <nav class="site-navigation" aria-label="Pages">{{{navigation_html}}}</nav>
 </header>

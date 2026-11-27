@@ -1,0 +1,164 @@
+val test = import("slug.test")
+val fs = import("slug.io.fs")
+val io = import("ssg.io")
+val site = import("ssg.site")
+val menus = import("ssg.menus")
+val toml = import("slug.fmt.toml")
+val {each, map, range} = import("slug.std")
+val {temporaryProject, find} = import("support")
+
+@test
+export val inlineTableMenuContractAndOrder = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/content/index.md", "# Home")
+    io.write(root + "/content/guide.md", "+++\nurl = '/manual/'\n+++\n# Guide")
+    io.write(root + "/site.toml", '[menus]
+main = [
+    { label = "Guide", page = "./guide.md" },
+    { label = "Home", page = "index.md" },
+    { label = "GitHub", url = "https://github.com/sluglang/slug-rs" },
+]
+footer = [{ label = "Email", url = "mailto:team@example.com" }]
+')
+    val config = site.load(root)
+    val declarations = config.menus["main"] ?? []
+    test.assertEqual(declarations[0].page, "guide.md")
+    val plan = site.plan(site.discover(config))
+    test.assertEqual(map(plan.menus.main, fn(entry:menus.Entry):str { entry.label }), ["Guide", "Home", "GitHub"])
+    test.assertEqual(plan.menus.main[0].url, "/manual/")
+    test.assertTrue(plan.menus.main[2].external)
+    test.assertEqual(plan.menus.footer[0].url, "mailto:team@example.com")
+    test.assertEqual(fs.stat(root + "/dist"), nil)
+    site.write(plan)
+    val html = io.text(root + "/dist/manual/index.html")
+    test.assertTrue(find(html, 'href="/manual/" aria-current="page">Guide</a>') != nil)
+    test.assertTrue(find(html, 'aria-label="Footer menu"') != nil)
+}
+
+@test
+export val menuShapeValidationAndWarnings = fn() {
+    each([
+        {main: "invalid"}, {main: [1]}, {main: [{label: "Missing"}]},
+        {main: [{label: "Both", page: "index.md", url: "/"}]},
+        {main: [{page: "index.md"}]}, {main: [{label: "", page: "index.md"}]},
+        {main: [{label: "Home", page: 1}]}, {main: [{label: "Home", url: false}]},
+        {main: [{label: "Home", page: "../outside.md"}]},
+        {main: [{label: "Home", page: "/index.md"}]},
+        {main: [{label: "Home", page: "index.html"}]},
+        {"main.nav": []}, {"": []},
+    ], fn(raw:map) { test.assertThrows(fn() { menus.parse(raw, "site.toml") }, "ssg.menu") })
+    val raw = {main: [{label: "Home", page: "index.md", unknown: true}]}
+    test.assertThrows(fn() { menus.parse(raw, "site.toml") }, "ssg.menu")
+    val parsed = menus.parse(raw, "site.toml", false)
+    test.assertEqual(len(parsed.warnings), 1)
+    test.assertTrue(find(parsed.warnings[0], "menus.main[1].unknown") != nil)
+    val declarations = parsed.definitions["main"] ?? []
+    test.assertEqual(declarations[0].label, "Home")
+}
+
+@test
+export val menuUrlSafety = fn() {
+    each([
+        "javascript:alert(1)", "JaVaScRiPt:alert(1)", "data:text/html,test", "file:///tmp/x",
+        "ftp://example.com", "//example.com", "relative/path", " http://example.com",
+        "https://", "https:///path", "https://example.com/with space", "java\nscript:alert(1)",
+        "/../outside/", "/a//b/", "/a/./b/", "/%2e%2e/", "/a\\b/", "mailto:",
+    ], fn(url:str) {
+        test.assertThrows(fn() { menus.parse({main: [{label: "Bad", url: url}]}, "site.toml", false) }, "ssg.menu")
+    })
+    test.assertEqual(len(menus.parse({main: [{label: "Good", url: "HTTPS://example.com/a?q=1&b=2#part"}]}, "site.toml").warnings), 0)
+}
+
+@test
+export val generatedUrlQueriesAssetsAndActiveFlags = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/content/index.md", "# Home")
+    io.write(root + "/assets/logo.svg", "asset")
+    io.write(root + "/site.toml", '[menus]
+main = [
+    { label = "Top", url = "/?view=1#top" },
+    { label = "Logo", url = "/assets/logo.svg" },
+    { label = "Elsewhere", url = "https://example.com/" },
+]
+')
+    val plan = site.plan(site.discover(site.load(root)))
+    val active = menus.context(plan.menus, "index.md", "/")
+    val entries = active["main"] ?? []
+    test.assertTrue(entries[0].active)
+    test.assertFalse(entries[1].active)
+    test.assertFalse(entries[2].active)
+    test.assertEqual(entries[0].url, "/?view=1#top")
+}
+
+@test
+export val hiddenPagesCanBeExplicitAndDraftsMustBeIncluded = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/content/index.md", "# Home")
+    io.write(root + "/content/hidden.md", "+++\nhidden = true\n+++\n# Hidden")
+    io.write(root + "/content/draft.md", "+++\ndraft = true\n+++\n# Draft")
+    io.write(root + "/site.toml", '[menus]
+main = [{ label = "Explicit hidden", page = "hidden.md" }]
+')
+    site.build(root)
+    test.assertTrue(find(io.text(root + "/dist/index.html"), 'href="/hidden/">Explicit hidden</a>') != nil)
+    io.write(root + "/site.toml", '[menus]
+main = [{ label = "Draft", page = "draft.md" }]
+')
+    val failure = test.assertThrows(fn() { site.build(root) }, "ssg.menu")
+    match failure {
+        {code: code, data: data} => {
+            test.assertEqual(code, "SSG-MENU-002")
+            test.assertEqual(data.source, root + "/site.toml")
+            test.assertEqual(data.property, "menus.main[1].page")
+        }
+        _ => test.fail("expected draft-reference diagnostic")
+    }
+    test.assertEqual(site.build(root, {drafts: true}).pages, 3)
+}
+
+@test
+export val aliasesAndMissingReferencesAreRejected = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/content/index.md", "+++\naliases = ['/old/']\n+++\n# Home")
+    each(["{ label = 'Missing', page = 'missing.md' }", "{ label = 'Old', url = '/old/' }", "{ label = 'Missing', url = '/missing/' }"], fn(entry:str) {
+        io.write(root + "/site.toml", "[menus]\nmain = [$entry]")
+        test.assertThrows(fn() { site.plan(site.discover(site.load(root))) }, "ssg.menu")
+        test.assertEqual(fs.stat(root + "/dist"), nil)
+    })
+}
+
+@test
+export val menuEscapingAndFailurePreservation = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/index.md", "# Home")
+    io.write(root + "/site.toml", '[menus]
+main = [{ label = "<Home & more>", url = "/?a=1&b=2" }]
+')
+    site.build(root)
+    val previous = io.text(root + "/dist/index.html")
+    test.assertTrue(find(previous, '&lt;Home &amp; more&gt;') != nil)
+    test.assertTrue(find(previous, 'href="/?a=1&amp;b=2"') != nil)
+    io.write(root + "/site.toml", '[menus]
+main = [{ label = "Bad", page = "missing.md" }]
+')
+    test.assertThrows(fn() { site.build(root) }, "ssg.menu")
+    test.assertEqual(io.text(root + "/dist/index.html"), previous)
+    test.assertEqual(fs.stat(root + "/dist.ssg-stage"), nil)
+}
+
+@test
+export val arraysOfTablesRemainAnExplicitParserLimitation = fn() {
+    test.assertThrows(fn() { toml.parse("[[menus.main]]\nlabel = 'Home'\npage = 'index.md'") }, "toml.parse")
+    val names = map(range(65), fn(i:num):str { "m$i" })
+    var raw:map = {}
+    each(names, fn(name:str) { raw = raw + {[name]: []} })
+    test.assertThrows(fn() { menus.parse(raw, "site.toml") }, "ssg.menu")
+    test.assertThrows(fn() {
+        menus.parse({main: map(range(1025), fn(_:num):map { {label: "Home", page: "index.md"} })}, "site.toml")
+    }, "ssg.menu")
+}

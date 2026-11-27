@@ -5,3 +5,15 @@ language = "en"
 
 [defaults]
 template = "home"
+
+[menus]
+main = [
+    { label = "Home", page = "index.md" },
+    { label = "Language guide", page = "guide/index.md" },
+    { label = "Library reference", page = "guide/api/library.md" },
+    { label = "GitHub", url = "https://github.com/sluglang/slug-rs" },
+]
+footer = [
+    { label = "Hello world", page = "guide/hello.md" },
+    { label = "Library reference", page = "guide/api/library.md" },
+]

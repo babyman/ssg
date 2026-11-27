@@ -74,5 +74,6 @@ render.context combines navigation context with site metadata and safe Markdown
 HTML. Built-in markup/styles live in ssg.resources.
 
 Navigation is limited to 32 section levels; deeper inputs report SSG-NAV-001
-before publication. Explicit menus and structured data are separate forthcoming
-features; the corresponding template context placeholders remain empty.
+before publication. Explicit [menus](menus.md) are independently declared and
+ordered; they can link hidden pages. [Structured data](data.md) is also available
+in every template context.

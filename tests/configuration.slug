@@ -136,7 +136,6 @@ export val unavailableFeaturesAreExplicit = fn() {
         "[markdown]\nheading_ids = true",
         "[markdown]\nhighlight = true", "[markdown]\nallow_html = true",
         "[features]\nsearch = true", "[features]\nsitemap = true",
-        "[menus]\nmain = []",
         "[site]\nbase_path = '/override'", "[site]\nurl = 'https://example.com/prefix/'",
     ], fn(content:str) {
         io.write(root + "/site.toml", content)
@@ -226,7 +225,7 @@ data = "records"
 ')
     io.write(root + "/static/files/manual.md", "asset content")
     io.write(root + "/presentation/template.md", "template content")
-    io.write(root + "/records/data.md", "data content")
+    io.write(root + "/records/data.json", '{"value":"data content"}')
     site.build(root)
     io.write(root + "/publish/site/old.md", "# Must not become a page")
     val model = site.discover(site.load(root))

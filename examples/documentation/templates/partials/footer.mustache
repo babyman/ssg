@@ -1,1 +1,5 @@
-<footer><p>{{site.description}}</p></footer>
+<footer>
+    <p>{{site.description}}</p>
+    <p>Release {{data.releases.current.version}} ({{data.releases.current.channel}})</p>
+    {{#has_footer_menu}}<nav aria-label="Footer menu">{{#menus.footer}}<a href="{{url}}"{{#active}} aria-current="page"{{/active}}>{{label}}</a>{{/menus.footer}}</nav>{{/has_footer_menu}}
+</footer>

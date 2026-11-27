@@ -1,0 +1,186 @@
+val strings = import("slug.string")
+val paths = import("ssg.paths")
+val routes = import("ssg.routes")
+val {each, contains} = import("slug.std")
+
+export type Declaration = {label:str, page:str|nil, url:str|nil, property:str}
+export type Definitions = map<str, list<Declaration>>
+export type Parsed = {definitions:Definitions, warnings:list<str>}
+export type Entry = {label:str, url:str, source:str, path:str, external:bool, active:bool}
+export type Resolved = map<str, list<Entry>>
+type Url = {url:str, path:str, external:bool}
+
+val fail = fn(source:str, property:str, message:str, code:str = "SSG-MENU-001") {
+    throw Error {
+        type: "ssg.menu", code: code, msg: "$source: $property: $message",
+        data: {source: source, property: property},
+    }
+}
+
+val text = fn(row:map, key:str, source:str, property:str):str {
+    match row[key] {
+        value:str => {
+            if (strings.trim(value) == "") { fail(source, property + "." + key, "must not be blank") }
+            value
+        }
+        _ => fail(source, property + "." + key, "expected a nonblank string")
+    }
+}
+
+val shortName = fn(value:str, source:str):nil {
+    if (value == "") { fail(source, "menus", "menu name must not be empty") }
+    each(strings.chars(value), fn(c:str) {
+        if (!((c >= "a" && c <= "z") || (c >= "A" && c <= "Z") ||
+            (c >= "0" && c <= "9") || c == "-" || c == "_")) {
+            fail(source, "menus", "menu names require ASCII letters, digits, '-' or '_': $value")
+        }
+    })
+}
+
+val pageSource = fn(value:str, source:str, property:str):str {
+    if (paths.starts(value, "/") || !paths.ends(value, ".md")) {
+        fail(source, property, "expected a content-relative .md source path")
+    }
+    defer onerror(error) {
+        match error {
+            {type: "ssg.validation", msg: message} => fail(source, property, message)
+            _ => throw error
+        }
+    }
+    paths.normalize(value)
+}
+
+val pathPart = fn(value:str):str {
+    val end = fn(i:num):num {
+        if (i == len(value) || value[i] == "?" || value[i] == "#") { i } else { recur(i + 1) }
+    }
+    value[0:end(0)]
+}
+
+val url = fn(value:str, source:str, property:str):Url {
+    each(strings.chars(value), fn(c:str) {
+        if (strings.ord(c) <= 32 || strings.ord(c) == 127 || c == "\\") {
+            fail(source, property, "URL contains whitespace, controls, or a backslash")
+        }
+    })
+    if (paths.starts(value, "/")) {
+        if (paths.starts(value, "//")) { fail(source, property, "network-path URLs are not supported") }
+        val path = pathPart(value)
+        defer onerror(error) {
+            match error {
+                {type: "ssg.validation", msg: message} => fail(source, property, message)
+                _ => throw error
+            }
+        }
+        paths.urlPath(path)
+        val parts = strings.split(path, "/")
+        var i = 0
+        each(parts, fn(part:str) {
+            if (part == "." || part == ".." || (part == "" && i != 0 && i != len(parts) - 1)) {
+                fail(source, property, "URL path contains an empty or traversal segment")
+            }
+            i = i + 1
+        })
+        return {url: value, path: path, external: false}
+    }
+    val lower = strings.lower(value)
+    if (paths.starts(lower, "http://") || paths.starts(lower, "https://")) {
+        val start = if (paths.starts(lower, "https://")) { 8 } else { 7 }
+        val host = strings.split(pathPart(value[start:]), "/")[0]
+        if (host == "") { fail(source, property, "HTTP(S) URL requires a host") }
+        each(strings.chars(host), fn(c:str) {
+            if (!((c >= "a" && c <= "z") || (c >= "A" && c <= "Z") ||
+                (c >= "0" && c <= "9") || c == "." || c == "-" || c == ":" || c == "[" || c == "]")) {
+                fail(source, property, "unsupported HTTP(S) host character")
+            }
+        })
+        return {url: value, path: "", external: true}
+    }
+    if (paths.starts(lower, "mailto:") && pathPart(value[7:]) != "") {
+        return {url: value, path: "", external: true}
+    }
+    fail(source, property, "expected a generated site path or an http(s)/mailto URL")
+}
+
+// Use arrays of inline tables until the installed TOML parser supports [[tables]].
+export val parse = fn(raw:map, source:str, strict:bool = true):Parsed {
+    var definitions:Definitions = {}
+    var warnings:list<str> = []
+    var total = 0
+    val names = strings.sort(keys(raw))
+    if (len(names) > 64) { fail(source, "menus", "at most 64 named menus are supported") }
+    each(names, fn(menuName:str) {
+        shortName(menuName, source)
+        val property = "menus." + menuName
+        val rows = match raw[menuName] {
+            items:list => items
+            _ => fail(source, property, "expected an array of inline tables")
+        }
+        var entries:list<Declaration> = []
+        var index = 1
+        each(rows, fn(item:any|nil) {
+            val entryProperty = property + "[$index]"
+            val row = match item {
+                value:map => value
+                _ => fail(source, entryProperty, "expected an inline table")
+            }
+            each(strings.sort(keys(row)), fn(key:str) {
+                if (!contains(["label", "page", "url"], key)) {
+                    if (strict) { fail(source, entryProperty + "." + key, "unknown property") }
+                    warnings = warnings :+ "$source: ignoring unknown property $entryProperty.$key"
+                }
+            })
+            if ((row.page == nil) == (row.url == nil)) { fail(source, entryProperty, "specify exactly one of page or url") }
+            val label = text(row, "label", source, entryProperty)
+            val page = if (row.page == nil) { nil } else { pageSource(text(row, "page", source, entryProperty), source, entryProperty + ".page") }
+            val target = if (row.url == nil) { nil } else { url(text(row, "url", source, entryProperty), source, entryProperty + ".url").url }
+            entries = entries :+ {label: label, page: page, url: target, property: entryProperty}
+            index = index + 1
+            total = total + 1
+            if (total > 1024) { fail(source, property, "menus exceed 1024 total entries") }
+        })
+        definitions = definitions + {[menuName]: entries}
+    })
+    {definitions: definitions, warnings: warnings}
+}
+
+export val resolve = fn(definitions:Definitions, bySource:map<str, routes.Route>, publicPaths:list<str>, source:str):Resolved {
+    var result:Resolved = {}
+    each(strings.sort(keys(definitions)), fn(menuName:str) {
+        var entries:list<Entry> = []
+        each(definitions[menuName] ?? [], fn(declaration:Declaration) {
+            val entry = match declaration.page {
+                page:str => {
+                    val route = bySource[page]
+                    if (route == nil) { fail(source, declaration.property + ".page", "page is missing or excluded: $page", "SSG-MENU-002") }
+                    {label: declaration.label, url: route.route, source: page, path: route.route, external: false, active: false}
+                }
+                nil => {
+                    val target = declaration.url
+                    if (target == nil) { fail(source, declaration.property, "menu declaration has no target") }
+                    val parsed = url(target, source, declaration.property + ".url")
+                    if (!parsed.external && !contains(publicPaths, parsed.path)) {
+                        fail(source, declaration.property + ".url", "URL does not name a generated page or asset: ${parsed.path}", "SSG-MENU-002")
+                    }
+                    {label: declaration.label, url: parsed.url, source: "", path: parsed.path, external: parsed.external, active: false}
+                }
+            }
+            entries = entries :+ entry
+        })
+        result = result + {[menuName]: entries}
+    })
+    result
+}
+
+export val context = fn(resolved:Resolved, currentSource:str, currentUrl:str):Resolved {
+    var result:Resolved = {}
+    each(strings.sort(keys(resolved)), fn(menuName:str) {
+        var entries:list<Entry> = []
+        each(resolved[menuName] ?? [], fn(entry:Entry) {
+            val active = !entry.external && (if (entry.source == "") { entry.path == currentUrl } else { entry.source == currentSource })
+            entries = entries :+ (entry copy {active: active})
+        })
+        result = result + {[menuName]: entries}
+    })
+    result
+}

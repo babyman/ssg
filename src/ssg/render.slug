@@ -4,6 +4,8 @@ val content = import("ssg.content")
 val navigation = import("ssg.navigation")
 val templates = import("ssg.templates")
 val resources = import("ssg.resources")
+val menus = import("ssg.menus")
+val data = import("ssg.data")
 val {each} = import("slug.std")
 
 export val stylesheet:str = resources.stylesheet
@@ -23,9 +25,10 @@ val navigationHtml = fn(nodes:list<navigation.Node>):str {
     '<ul class="nav-tree">' + html + '</ul>'
 }
 
-export val context = fn(document:content.Page, metadata:map, tree:navigation.Tree):map<str, any|nil> {
+export val context = fn(document:content.Page, metadata:map, tree:navigation.Tree, menuSet:menus.Resolved = {}, dataValues:data.Values = {}):map<str, any|nil> {
     val related = navigation.context(tree, document)
     val navHtml = navigationHtml(related.navigation)
+    val contextualMenus = menus.context(menuSet, document.source, document.url)
     {
         navigation: related.navigation, breadcrumbs: related.breadcrumbs,
         section: related.section, previous: related.previous, next: related.next,
@@ -38,10 +41,12 @@ export val context = fn(document:content.Page, metadata:map, tree:navigation.Tre
             html: markdown.toHtml(document.markdown),
         },
         navigation_html: navHtml,
-        menus: {}, data: {}, toc: [],
+        menus: contextualMenus, data: dataValues, toc: [],
+        has_main_menu: len(contextualMenus["main"] ?? []) != 0,
+        has_footer_menu: len(contextualMenus["footer"] ?? []) != 0,
     }
 }
 
-export val page = fn(document:content.Page, metadata:map, tree:navigation.Tree, catalog:templates.Catalog):str {
-    templates.render(catalog, document.template, context(document, metadata, tree))
+export val page = fn(document:content.Page, metadata:map, tree:navigation.Tree, catalog:templates.Catalog, menuSet:menus.Resolved = {}, dataValues:data.Values = {}):str {
+    templates.render(catalog, document.template, context(document, metadata, tree, menuSet, dataValues))
 }

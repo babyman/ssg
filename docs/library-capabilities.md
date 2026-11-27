@@ -13,7 +13,7 @@ the capabilities used here.
 | slug.text.markdown | toHtml(source, options), safe CommonMark/GFM HTML; 64 KiB default limit | Used directly; raw HTML stays escaped and unsafe schemes are refused. |
 | slug.text.markdown.block / inline | Internal parsing helpers used by the renderer | No public full-document parse/transform/render contract. Need a stable document API for link inspection, rewriting, headings, code blocks, and plain text in milestone 4. Do not rewrite rendered HTML with regex. |
 | slug.text.mustache | parse, render(template, data, partials); escaped ordinary variables | Used for default presentation. The library still renders missing partials empty and exposes no depth option; SSG now validates reachable dependencies, rejects cycles, and enforces preparation limits before rendering. |
-| slug.fmt.toml | parse returns maps; strings, decimal integers, booleans, arrays, inline tables, dotted keys and tables | Used for site configuration and frontmatter with source-aware errors. Floats, dates, multiline strings, nondecimal integers and arrays of tables are unsupported. Brief's [[menus.main]] and [[platforms]] examples need upstream support or an explicit documented alternative. |
+| slug.fmt.toml | parse returns maps; strings, decimal integers, booleans, arrays, inline tables, dotted keys and tables | Used for site configuration and frontmatter with source-aware errors. Floats, dates, multiline strings, nondecimal integers and arrays of tables are unsupported. Menus and data use the documented arrays-of-inline-tables alternative; the brief's [[menus.main]] and [[platforms]] syntax remains unsupported. |
 | slug.io.fs | openRead/openWrite, bounded read, write, close; stat/list; makeDirectory, rename, remove/removeAll, temporaryDirectory, join | Sorted discovery, link rejection, asset copying, and staged publication are possible without new native APIs. stat does not follow final links; every ancestor is inspected. No realpath/open-at containment guarantee against concurrent hostile filesystem changes. |
 | slug.string / slug.std | Unicode scalar strings, UTF-8 conversion, split/join/sort, transformations and iteration | Enough for deterministic sequential builds. URL encoding and general portable path semantics remain future work. |
 | slug.test / slug.test.runner | assertions, @test and @testWith discovery | Application harness returns runner status; library contracts tested alongside behavior. |
@@ -100,3 +100,28 @@ listings, and lightweight summaries. Built-in tree markup uses Mustache's normal
 escaping and has_page booleans, because empty strings are truthy in this engine.
 Custom layouts can consume either the structured tree or escaped navigation_html.
 See [templates](templates.md) and [navigation](navigation.md).
+
+
+## Menus and structured data — 2026-11-26
+
+The installed TOML parser accepts ordered arrays of inline tables, including
+multiline arrays. That is the explicit alternative for named menu declarations
+and TOML record lists; arrays-of-tables syntax remains unsupported. No parser
+preprocessing or runtime/library changes were introduced.
+
+slug.fmt.json exports Json and parseStrict(source, options). The latter rejects
+duplicate decoded object keys, including nested keys and duplicates after null,
+and accepts maxDepth=64. Tests verify malformed input, escaped-key equality,
+null/scalar/array roots, and offset/key diagnostics. TOML errors retain line/
+column; both formats retain causes when wrapped by data loading.
+
+Recursive aliases work for static Json/Values annotations but are documented
+as unavailable for runtime type matching. Data namespace insertion matches map
+and relies on the statically checked recursive value contract. Namespace owners
+are tracked separately from values, so null/false/zero cannot hide conflicts.
+
+Menu URL handling is an application-owned, limited root-hosted ASCII policy,
+not a general URL parser. Generated paths resolve through the complete registry;
+alias reservations are excluded because redirects are not generated. External
+http(s)/mailto destinations are never requested. See [menus](menus.md) and
+[data](data.md) for formats, limits, diagnostics, and public contracts.

@@ -24,7 +24,8 @@ failures before changing the environment.
   metadata, and navigation.slug builds contextual hierarchy/breadcrumbs/sequences.
   sections.slug resolves metadata/defaults, routes.slug normalizes routes,
   registry.slug validates destinations before rendering, templates.slug prepares
-  contained layouts/partials, and resources.slug holds built-in HTML/styles.
+  contained layouts/partials, menus.slug validates/resolves explicit menus,
+  data.slug loads nested JSON/TOML values, and resources.slug holds built-in HTML/styles.
 - Run: "$SLUG_HOME/target/release/slug" src/main.slug build --project examples/minimal
 - Validate: "$SLUG_HOME/target/release/slug" src/main.slug check --project examples/minimal
 - Tests: "$SLUG_HOME/target/release/slug" tests/all.slug
@@ -36,6 +37,8 @@ failures before changing the environment.
   Aliases reserve routes/outputs; redirect generation is deferred. Custom layouts
   and partials are supported; see docs/templates.md and docs/navigation.md.
   Cyclic partial graphs are rejected; use navigation_html for complete tree markup.
+  Named menus use arrays of inline TOML tables; see docs/menus.md. JSON/TOML
+  data is loaded from paths.data with namespace collision checks; see docs/data.md.
   Prefer content/ when present, otherwise discover Markdown from the project root.
   Global assets/ is optional; output defaults to dist/ and requires SSG ownership.
 - Scope and known gaps: README.md and docs/library-capabilities.md.

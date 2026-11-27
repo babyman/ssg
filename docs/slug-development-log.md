@@ -597,3 +597,124 @@ rebuilds, and preservation of previous output after failures.
 
 `git diff --check` passed. Explicit menus and structured data remain the next
 milestone-3 work; their context fields are currently empty placeholders.
+
+
+## Menus and structured data — 2026-11-26
+
+Implemented named ordered menus and nested JSON/TOML template data. Menus resolve
+published page sources through the registry, validate generated/external URLs,
+retain declaration order, and expose per-page active flags. Data is loaded once
+per plan, with independent namespace reservations, strict parsing, resource limits,
+and source-aware failures before template preparation or Markdown rendering.
+The documentation example now exercises main/footer menus, TOML release data,
+and a JSON platform array. No runtime, native clutch, or environment changes
+were required.
+
+### TOML arrays of tables remain a documented limitation
+
+**Component/evidence:** slug.fmt.toml accepts arrays of inline tables but rejects
+[[menus.main]] and [[platforms]]. Regression tests retain the rejection and
+parser source location. This was already established in the capability audit;
+it is not a newly observed parser defect.
+
+**Impact/resolution:** Use [menus] with main = [{label = "Home", page =
+"index.md"}] and inline-table arrays for TOML record lists. JSON also supports
+a top-level array without a wrapper. The guides document the different data
+lookup paths. Do not partially emulate unsupported TOML syntax.
+
+**Library suggestion/status:** Upstream arrays-of-tables support would allow the
+brief's original syntax and improve authoring large record lists. Proposed,
+not implemented or filed upstream; the supported alternative completes this task.
+
+### Recursive aliases cannot be runtime match constraints yet
+
+**Component/evidence:** A match arm values:Values in nested data insertion raised
+invalid_match. Values is map<str, json.Json>, whose Json alias is recursive.
+The installed nominal-types reference explicitly says recursive types are not
+yet runtime-checkable; static recursive annotations remain supported.
+
+**Impact/resolution:** Match values:map, retain typed Json/Values function
+boundaries, and validate namespace ownership separately before insertion.
+The full suite verifies nested structures and scalar/null preservation. This
+is a documented language limitation, not a confirmed defect. A future runtime
+recursive-type constraint capability could remove this narrowing workaround.
+
+### Optional map lookups require explicit narrowing
+
+**Component/evidence:** Tests indexing config.menus["main"][0] failed semantic
+checking because the first lookup is list<Declaration>|nil. Matching menus
+and indexing a list are separate narrowing steps.
+
+**Resolution:** Retain the lookup result with ?? [] before indexing and assert
+its contents. No casts, invented APIs, or runtime changes were needed. This
+is expected nilability checking, not a compiler defect.
+
+**Library suggestion/status:** In the inspected slug.std/core surface, contains
+is list-oriented. A documented map-key-presence helper would make it easier
+to distinguish an absent key from a present null value. keys plus list contains
+works today. Namespace ownership still needs separate tracking because file
+payloads must not merge with directory namespaces. Proposed only; no claim is
+made about unrelated clutches and no upstream issue was filed.
+
+### Strict JSON behavior and a test escape mistake
+
+**Component/evidence:** parseStrict correctly detects duplicate decoded keys,
+including "body" versus a JSON Unicode escape for its first letter. The initial
+raw Slug test literal accidentally used two backslashes, creating a literal
+backslash in a different JSON key; that fixture correctly did not collide.
+
+**Resolution/status:** Correct the fixture to one JSON escape in the raw literal.
+The escaped-key duplicate test now passes. This was a caller/test mistake;
+no JSON parser defect was observed. Separate malformed/nested/null-first duplicate
+fixtures also pass. The exported Json union represents parsed TOML values
+without a serialization roundtrip.
+
+### Application validation and remaining gaps
+
+Menu parsing reports one-based entry properties, rejects unknown fields in
+strict mode, and warns in non-strict mode. Missing/excluded draft targets and
+alias-only paths fail before publication; explicit hidden-page targets work.
+URL validation intentionally uses a limited ASCII host/path policy rather than
+claiming full standards compliance. A public URL parser/encoder remains a useful
+library suggestion from the earlier audit; no external library was installed.
+
+Data namespace reservations precede parsing and do not depend on truthiness:
+JSON/TOML duplicates and file/directory prefixes conflict even after null,
+false, zero, empty strings, or object payloads. JSON has a parser depth guard;
+TOML depth is checked after parsing because no parser depth option is exposed.
+A TOML bounded-parse option remains a proposed library improvement, not an
+installed API or a newly confirmed defect. Final rendered output and aggregate
+site memory are still not bounded by the input catalog limits.
+
+### Verification
+
+All 100 Slug tests passed (17 new menu/data tests):
+
+```sh
+"$SLUG_HOME/target/release/slug" tests/all.slug
+```
+
+All example checks/builds passed, followed by repeated SHA-256 comparisons:
+
+```sh
+"$SLUG_HOME/target/release/slug" src/main.slug check --project examples/minimal
+"$SLUG_HOME/target/release/slug" src/main.slug build --project examples/minimal
+"$SLUG_HOME/target/release/slug" src/main.slug check --project examples/documentation
+"$SLUG_HOME/target/release/slug" src/main.slug build --project examples/documentation
+"$SLUG_HOME/target/release/slug" src/main.slug check --project examples/configured
+"$SLUG_HOME/target/release/slug" src/main.slug build --project examples/configured
+```
+
+HTML inspection verified declaration-order menus, active links, main/footer
+regions, nested release/platform values, and no empty hrefs. A temporary CLI
+fixture run from another working directory verified nested configuration/custom
+input roots, page route overrides, escaped data, strict/non-strict unknown menu
+fields, unsafe URLs, missing targets, malformed TOML, namespace collisions,
+file/ancestor data symlinks, deterministic rebuilds, and previous-output
+preservation on each failure. Check did not create output parents. Milestone 3
+is complete; Markdown document API availability gates milestone 4.
+
+Final whitespace and changed-document link checks passed. A broader repository
+link scan also found pre-existing unresolved references in the supplied brief
+(concurrency.md, ../getting-started/installation.md, and concurrency-diagram.svg);
+the brief was left unchanged.

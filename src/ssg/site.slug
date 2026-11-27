@@ -9,6 +9,8 @@ val navigation = import("ssg.navigation")
 val sections = import("ssg.sections")
 val registry = import("ssg.registry")
 val templates = import("ssg.templates")
+val menus = import("ssg.menus")
+val data = import("ssg.data")
 val {each} = import("slug.std")
 
 val marker = ".ssg-output"
@@ -75,6 +77,12 @@ export val plan = fn(model:SiteModel):map {
     // Validate the entire destination namespace before Markdown or template rendering.
     val routeRegistry = registry.build(model.pages, assets)
     owned(config.output)
+    var publicPaths:list<str> = []
+    each(routeRegistry.entries, fn(entry:registry.Entry) {
+        if (entry.route != "" && entry.kind != "alias") { publicPaths = publicPaths :+ entry.route }
+    })
+    val menuSet = menus.resolve(config.menus, routeRegistry.bySource, publicPaths, config.source)
+    val dataValues = data.load(config.data)
     var selections:list<map> = []
     each(model.pages, fn(page:content.Page) {
         selections = selections :+ {name: page.template, source: page.templateSource}
@@ -87,14 +95,14 @@ export val plan = fn(model:SiteModel):map {
         entries = entries :+ {path: asset.output, content: bytes, source: asset.source}
     })
     each(model.pages, fn(page:content.Page) {
-        entries = entries :+ {path: page.output, content: render.page(page, config.site, navigationTree, catalog), source: page.origin}
+        entries = entries :+ {path: page.output, content: render.page(page, config.site, navigationTree, catalog, menuSet, dataValues), source: page.origin}
     })
     entries = entries + [
         {path: "assets/ssg.css", content: render.stylesheet, source: "<built-in stylesheet>"},
         {path: marker, content: signature, source: "<output ownership marker>"},
     ]
     validate(entries)
-    {config: config, entries: entries, pages: len(model.pages), registry: routeRegistry}
+    {config: config, entries: entries, pages: len(model.pages), registry: routeRegistry, menus: menuSet, data: dataValues}
 }
 
 export val write = fn(outputPlan:map):nil {
