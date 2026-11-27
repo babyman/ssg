@@ -56,14 +56,16 @@ syntax is a metadata error even in an excluded draft.
 
 ## Validation order and output integrity
 
-site.plan first discovers global assets and builds the complete registry for
-included pages, aliases, assets, built-in styling, and the ownership marker.
-It validates routes, output containment, duplicate files, and file/directory
-prefix conflicts before Markdown or template rendering. It then checks output
-ownership, resolves explicit menus, loads structured data, and prepares selected
-template dependencies and navigation before Markdown rendering. Template validation
-follows registry validation, so a
-collision cannot be hidden by a missing template or Markdown rendering error.
+site.plan first discovers global assets and validates the known page, alias,
+asset, built-in, and ownership destinations. It checks output ownership, loads
+data, and prepares selected templates before parsing Markdown. Parsed pages
+identify referenced [local assets](assets.md), which enter the complete registry
+and undergo the same containment/duplicate/prefix checks before link rewriting
+or HTML rendering. Explicit menus then resolve against the complete public set.
+
+Known page/global collisions cannot be hidden by missing templates or Markdown
+errors. Local asset collisions require parsing references first. All included
+page trees are rewritten before any page template is rendered or output published.
 
 Output comparisons also reject ASCII case-only conflicts, so /Guide/ and
 /guide/ cannot produce distinct files that would overwrite each other on a

@@ -1,0 +1,167 @@
+val test = import("slug.test")
+val fs = import("slug.io.fs")
+val io = import("ssg.io")
+val site = import("ssg.site")
+val strings = import("slug.string")
+val {each} = import("slug.std")
+val {temporaryProject, find} = import("support")
+
+@test
+export val localAssetsPreservePathsBytesAndSuffixes = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    val bytes = strings.toBytes("binary\0data\n")
+    io.write(root + "/content/guide/files/chart.bin", bytes)
+    io.write(root + "/content/guide/index.md", "+++\nurl='/manual/'\n+++\n# Guide\n\n![Chart](files/chart.bin?x=1&y=2#view) [download][file]\n\n[file]: ./files/chart.bin\n")
+    io.write(root + "/content/index.md", "# Home\n\n[Shared](guide/files/chart.bin)")
+    val plan = site.plan(site.discover(site.load(root)))
+    test.assertEqual(fs.stat(root + "/dist"), nil)
+    var copies = 0
+    each(plan.entries, fn(entry:map) { if (entry.path == "guide/files/chart.bin") { copies = copies + 1 } })
+    test.assertEqual(copies, 1)
+    site.write(plan)
+    test.assertEqual(io.read(root + "/dist/guide/files/chart.bin"), bytes)
+    val html = io.text(root + "/dist/manual/index.html")
+    test.assertTrue(find(html, 'src="/guide/files/chart.bin?x=1&amp;y=2#view"') != nil)
+    test.assertTrue(find(html, 'href="/guide/files/chart.bin"') != nil)
+    val first = html
+    site.build(root)
+    test.assertEqual(io.text(root + "/dist/manual/index.html"), first)
+}
+
+@test
+export val onlyReferencesFromIncludedPagesPublishAssets = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/content/index.md", "# Home\n\n`![code](unused.png)`\n\n```md\n[also code](unused.png)\n```")
+    io.write(root + "/content/draft.md", "+++\ndraft=true\n+++\n# Draft\n\n![draft](draft.png)")
+    io.write(root + "/content/unused.png", "unused")
+    io.write(root + "/content/draft.png", "draft")
+    site.build(root)
+    test.assertEqual(fs.stat(root + "/dist/unused.png"), nil)
+    test.assertEqual(fs.stat(root + "/dist/draft.png"), nil)
+    site.build(root, {drafts: true})
+    test.assertEqual(io.text(root + "/dist/draft.png"), "draft")
+    test.assertEqual(fs.stat(root + "/dist/unused.png"), nil)
+}
+
+@test
+export val localAssetsJoinGeneratedUrlAndMenuRegistry = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/site.toml", "[menus]\nmain=[{label='Download',url='/guide/manual.pdf'}]")
+    io.write(root + "/content/index.md", "# Home\n\n[Root URL](/guide/manual.pdf?dl=1)")
+    io.write(root + "/content/guide/index.md", "# Guide\n\n[File](manual.pdf)")
+    io.write(root + "/content/guide/manual.pdf", "pdf bytes")
+    val plan = site.plan(site.discover(site.load(root)))
+    test.assertEqual(plan.registry.byRoute["/guide/manual.pdf"].kind, "asset")
+    site.write(plan)
+    test.assertTrue(find(io.text(root + "/dist/index.html"), 'href="/guide/manual.pdf?dl=1"') != nil)
+    // Root URLs alone do not opt an otherwise unreferenced file into publication.
+    io.write(root + "/content/guide/index.md", "# Guide")
+    test.assertThrows(fn() { site.build(root) }, "ssg.menu")
+}
+
+@test
+export val localAssetCollisionsUseCompleteDestinationRegistry = fn() {
+    each([
+        {front: "url='/download.html'", local: "download.html", global: ""},
+        {front: "aliases=['/download.html']", local: "download.html", global: ""},
+        {front: "url='/guide/'", local: "guide/index.html", global: ""},
+        {front: "", local: "assets/ssg.css", global: ""},
+        {front: "", local: "assets/logo.bin", global: "logo.bin"},
+        {front: "url='/Download.html'", local: "download.html", global: ""},
+        {front: "url='/a/b/'", local: "a", global: ""},
+    ], fn(example:map) {
+        val root = temporaryProject()
+        defer { fs.removeAll(root) }
+        val front = if (example.front == "") { "" } else { "+++\n${example.front}\n+++\n" }
+        io.write(root + "/content/index.md", front + "# Home\n\n[Local](${example.local})")
+        io.write(root + "/content/" + example.local, "local bytes")
+        if (example.global != "") { io.write(root + "/assets/" + example.global, "global bytes") }
+        val verify = fn() {
+            defer onerror(error) {
+                test.assertEqual(error.type, "ssg.validation")
+                test.assertEqual(error.code, "SSG-ROUTE-002")
+                return nil
+            }
+            site.plan(site.discover(site.load(root)))
+            test.assertTrue(false, "expected destination collision")
+        }
+        verify()
+        test.assertEqual(fs.stat(root + "/dist"), nil)
+    })
+}
+
+@test
+export val hiddenExcludedAndReservedFilesCannotBecomeAssets = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/.hidden.png", "hidden")
+    io.write(root + "/private/.hidden.png", "hidden")
+    io.write(root + "/data/secret.json", "{}")
+    io.write(root + "/site.toml", "[site]\ntitle='Home'")
+    io.write(root + "/slug.toml", "")
+    io.write(root + "/section.toml", "title='Root'")
+    io.write(root + "/page.md", "# Page")
+    each([".hidden.png", "private/.hidden.png", "data/secret.json", "site.toml", "slug.toml", "section.toml", "../outside.png", "%2e%2e/secret.png"], fn(url:str) {
+        io.write(root + "/index.md", "# Home\n\n[Bad]($url)")
+        test.assertThrows(fn() { site.build(root) }, "ssg.link")
+    })
+    io.write(root + "/index.md", "# Home\n\n![Bad](page.md)")
+    test.assertThrows(fn() { site.build(root) }, "ssg.link")
+    io.write(root + "/index.md", "# Home\n\n[Directory](private/)")
+    test.assertThrows(fn() { site.build(root) }, "ssg.link")
+}
+
+@test
+export val rebuildsRefreshAssetsAndRemoveUnreferencedCopies = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/index.md", "# Home\n\n[Local](file.bin)")
+    io.write(root + "/file.bin", "first")
+    site.build(root)
+    io.write(root + "/file.bin", "second")
+    site.build(root)
+    test.assertEqual(io.text(root + "/dist/file.bin"), "second")
+    val previous = io.read(root + "/dist/index.html")
+    fs.remove(root + "/file.bin")
+    test.assertThrows(fn() { site.build(root) }, "ssg.link")
+    test.assertEqual(io.read(root + "/dist/index.html"), previous)
+    test.assertEqual(io.text(root + "/dist/file.bin"), "second")
+    test.assertEqual(fs.stat(root + "/dist.ssg-stage"), nil)
+    io.write(root + "/index.md", "# Home")
+    site.build(root)
+    test.assertEqual(fs.stat(root + "/dist/file.bin"), nil)
+}
+
+@test
+export val assetSizeAndSnapshotEligibilityAreChecked = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/index.md", "# Home\n\n[Local](file.bin)")
+    val model = site.discover(site.load(root))
+    io.write(root + "/file.bin", "arrived after discovery")
+    test.assertThrows(fn() { site.plan(model) }, "ssg.link")
+    io.write(root + "/file.bin", "x" * 8388609)
+    test.assertThrows(fn() { site.build(root) }, "ssg.link")
+    io.write(root + "/file.bin", "small")
+    val stale = site.discover(site.load(root))
+    fs.remove(root + "/file.bin")
+    test.assertThrows(fn() { site.plan(stale) }, "ssg.link")
+}
+
+@test
+export val globalAndLocalIdenticalProducersAreCopiedOnce = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/site.toml", "[paths]\nassets='content/assets'")
+    io.write(root + "/content/index.md", "# Home\n\n[Same](assets/shared.txt)")
+    io.write(root + "/content/assets/shared.txt", "shared")
+    val plan = site.plan(site.discover(site.load(root)))
+    var copies = 0
+    each(plan.entries, fn(entry:map) { if (entry.path == "assets/shared.txt") { copies = copies + 1 } })
+    test.assertEqual(copies, 1)
+    site.write(plan)
+    test.assertEqual(io.text(root + "/dist/assets/shared.txt"), "shared")
+}

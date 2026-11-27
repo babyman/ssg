@@ -718,3 +718,179 @@ Final whitespace and changed-document link checks passed. A broader repository
 link scan also found pre-existing unresolved references in the supplied brief
 (concurrency.md, ../getting-started/installation.md, and concurrency-diagram.svg);
 the brief was left unchanged.
+
+
+## Updated standard library and Markdown tree — 2026-11-26
+
+**Installed source:** b2f13fd4 (typed Markdown documents), following 5e607a05
+(std key checks and stable sorting). Verified installed module signatures,
+public documentation, upstream contract tests, and the local implementation
+support matrix. Used the existing release runner throughout; did not build,
+install, substitute a binary, or stage native libraries. Source revision is
+recorded separately from binary provenance.
+
+**Resolved gaps:** slug.text.markdown now exports typed Document/Node/Span,
+parse, transform, render, and toText. The public API supplies the document
+contract previously blocking milestone 4. Source/reference spans survive
+Unicode/CRLF input, and typed copies retain original provenance. std.hasKey
+now distinguishes absent keys from present nulls; std.sort is a stable generic
+comparator sort. The previous suggestions for these capabilities are resolved
+in this installation. Application namespace ownership still remains independent
+of payload values. No general sorting refactor was needed for this update.
+
+**Implementation:** Page HTML now comes from render(parse(source)), using only
+the public module. Four application contract tests cover representative parity
+with toHtml, typed link/heading transforms, input immutability, reference
+provenance, plain-text extraction, constructed-tree safety, byte/output limits,
+callback errors, null-valued keys, stable sort ties, and unchanged sort inputs.
+Link rewriting, heading ID generation, and TOC policy remain the next SSG work.
+
+**Struggle/diagnostic:** The first expected HTML fixture used a raw single-quoted
+Slug string with literal backslash-n sequences. The rendered HTML correctly had
+newlines, so assertEqual failed. Changed the expectation to concatenate actual
+newlines. This was a test-authoring mistake, not a library defect. No new
+confirmed or suspected library defect was observed in this audit.
+
+**Verification:** All 104 tests passed with:
+
+```sh
+"$SLUG_HOME/target/release/slug" tests/all.slug
+```
+
+Ran check and build for examples/minimal, examples/documentation, and
+examples/configured using the documented CLI commands. SHA-256 comparisons
+verified that checks leave output untouched, tree rendering produces exactly
+the previous example bytes, and repeated builds are deterministic. No checks
+required an environment change. The capability audit and implementation plan
+now mark the public document API dependency resolved.
+
+
+## Source-relative Markdown links — 2026-11-26
+
+**Implementation:** Added ssg.links classification and immutable typed rewrites
+for source-relative .md links. Resolve paths lexically against the source parent,
+allowing dot/parent components within content, and use the complete registry for
+published route overrides and clean/.html mode. Preserve query/fragment suffixes.
+Generated root paths must identify real pages, global assets, or built-ins;
+alias reservations and excluded drafts are rejected. Other relative assets fail
+explicitly pending content-local asset publication. External/other URI schemes
+remain under the existing safe renderer policy; no network requests occur.
+
+**Diagnostics:** ssg.link / SSG-LINK-001..003 retain origin, decoded URL, body span,
+and frontmatter-adjusted line/column. Reference links point at their occurrence.
+The plan prepares every included page tree before rendering any page template.
+Standalone render calls accept an optional prepared tree and otherwise retain
+their plain parse/render behavior. No runtime/library changes were needed.
+
+**Slug experience:** The verified typed enum matching, payload copy, nilable map
+narrowing, and transform callback APIs worked on the first implementation pass.
+No new compiler/runtime/library defect or workaround was encountered. Keeping
+source-path normalization separate from filesystem configuration normalization
+was necessary: configuration deliberately rejects all parent components, whereas
+Markdown sibling/parent references must permit bounded traversal. A pure lexical
+resolver avoids filesystem reads outside the already validated discovered model.
+
+**Remaining library suggestions/gaps:** General URL component parsing/encoding
+is still a separate capability; this increment deliberately retains the tested
+ASCII local-path policy and does not decode percent escapes. No library was
+installed or API invented. Heading policy, fragment existence, and content-local
+asset publication remain application work rather than parser defects.
+
+**Verification:** All 112 tests passed with the configured release runner:
+
+```sh
+"$SLUG_HOME/target/release/slug" tests/all.slug
+```
+
+Eight new tests cover classification, route overrides, .html mode, self/parent/
+sibling references, hidden/draft/alias targets, nested formatting/tables/references,
+inert code, CRLF/Unicode provenance with frontmatter, root escapes/encoded paths,
+generated image/global-asset validation, renderer scheme safety, non-writing
+planning, target removal, and preservation of previous output without staging.
+The documentation example now contains source-relative forward/sibling/parent
+links. Content-local assets and fragment validation are explicitly unfinished
+checklist items, rather than being marked complete with this slice.
+
+CLI checks/builds passed for all three examples with unchanged output after
+check and identical SHA-256 snapshots after repeated builds. HTML inspection
+confirmed the new documentation links. A temporary nested-config fixture run
+from another working directory verified route overrides, preserved suffixes,
+non-writing check, source-location failure exit, and unchanged published output
+after removing a target. Whitespace and changed-document prose link checks
+passed. The first link-check script also scanned fenced example Markdown as
+repository links; excluding fenced code corrected that verification script.
+
+
+## Referenced content-local assets — 2026-11-26
+
+**Implementation:** Referenced local images/downloads now preserve their path
+relative to content in output and rewrite to root-hosted URLs, including exact
+query/fragment suffixes. Shared references are deduplicated across pages and
+images/links. Included pages opt files into publication; root URLs and menus
+can use those outputs but do not publish files by themselves. Unreferenced
+files and draft-only references are omitted. Rebuilds refresh bytes and remove
+stale copies through the existing owned/staged output mechanism.
+
+**Containment/model:** SiteModel.files retains io.scan's discovered file list.
+Asset eligibility requires membership in that snapshot, a regular-file stat,
+ancestor symlink validation, and the existing local ASCII/traversal policy.
+Hidden/excluded paths, section.toml, slug.toml, and Markdown sources cannot be
+copied through relative image/asset references. New files require rediscovery;
+existing files are read fresh. stat checks the 8 MiB asset cap, and bounded
+io.read checks again when loading bytes. Missing/ineligible assets use
+SSG-LINK-003 and oversized assets SSG-LINK-004 with the referring source span.
+Filesystem/symlink/read-time errors retain existing diagnostics.
+
+**Planning adjustment:** Page/global collisions are checked before parsing.
+Data and template preparation retain their early checks. Parsed pages then
+supply the local asset catalog, the complete registry validates every output,
+and menus resolve before link rewriting/HTML rendering. This is necessary so
+root links and menu URLs can see local assets regardless of page order. Local
+collisions cannot be checked until references are parsed. Identical source/
+destination pairs share a copy even when configured global assets overlap
+content; distinct sources still collide. Documentation records this order.
+
+**Struggles/test corrections:** The Slug implementation compiled and existing
+112 tests passed on the first pass. During CLI verification, an assertion
+expected the root page's missing-file location, but deterministic discovery
+visited guide/index.md first; the actual frontmatter-adjusted line 6 was correct.
+The fixture was corrected. A collision fixture used url='/guide/file.bin',
+which the established route policy rejects before registry collision checks.
+Changed it to a valid trailing-slash route that conflicts physically with the
+asset file. Three focused unit cases were similarly corrected to valid .html
+routes, and all collision cases now assert SSG-ROUTE-002 specifically to prevent
+an unrelated validation failure from satisfying the test. These were fixture
+mistakes, not compiler/library defects.
+
+**Library suggestions/status:** No new confirmed or suspected library defect
+was found. Existing fs.stat/ancestor checks and bounded reads were sufficient.
+Race-resistant filesystem containment and general URL encoding remain previously
+recorded capabilities for future consideration; neither was invented or installed
+for this slice. Individual asset bounds do not imply aggregate build memory
+bounds. Heading policies and fragment validation remain application work.
+
+**Verification:** All 120 tests passed (eight new asset tests):
+
+```sh
+"$SLUG_HOME/target/release/slug" tests/all.slug
+```
+
+Coverage includes byte-identical binary copies, route overrides, preserved
+suffixes, references/shared copies, root URLs/menus, draft/code-only exclusion,
+page/alias/global/built-in/prefix/case-only collisions, hidden/config/reserved
+files, traversal, size limits, stale discovery, missing files, refresh/removal,
+and previous-output preservation without staging. The documentation example
+uses one shared SVG as a local image and download.
+
+All three example check/build commands passed; checks left output unchanged
+and repeated builds had identical SHA-256 snapshots. The example diagram's
+published bytes match its source. A temporary nested-config fixture from
+another working directory verified binary bytes, suffixes, non-writing check,
+frontmatter source locations, final-file and ancestor symlink rejection,
+collision failure preservation, and stale asset removal. All commands used the
+existing configured release runner; no runtime/environment changes were made.
+
+Whitespace checks passed for staged and unstaged changes. Changed-document
+prose links passed after the checker stripped URL query/fragment suffixes before
+filesystem lookup. The SiteModel.files addition and custom-model migration are
+documented in the content and asset guides.

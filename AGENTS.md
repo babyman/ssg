@@ -13,7 +13,7 @@ failures before changing the environment.
 
 - Purpose: generate deterministic static HTML from Markdown; see docs/ssg-brief.md.
 - Runtime: existing $SLUG_HOME/target/release/slug, full build, currently 0.1.0.
-  Audited source checkout: 8b2cbd83991b4e718050dedd0cdf91570890f410.
+  Audited source checkout: b2f13fd4f496745cefdee757c5c23389a22becd3.
 - Required clutches: slug.core, slug.io.fs, slug.text.markdown, slug.text.mustache;
   matching installed native filesystem library. Current filesystem support is POSIX.
 - Source: src/main.slug handles CLI input/output; src/ssg/paths.slug validates
@@ -25,7 +25,8 @@ failures before changing the environment.
   sections.slug resolves metadata/defaults, routes.slug normalizes routes,
   registry.slug validates destinations before rendering, templates.slug prepares
   contained layouts/partials, menus.slug validates/resolves explicit menus,
-  data.slug loads nested JSON/TOML values, and resources.slug holds built-in HTML/styles.
+  data.slug loads nested JSON/TOML values, links.slug rewrites/validates parsed
+  Markdown destinations, and resources.slug holds built-in HTML/styles.
 - Run: "$SLUG_HOME/target/release/slug" src/main.slug build --project examples/minimal
 - Validate: "$SLUG_HOME/target/release/slug" src/main.slug check --project examples/minimal
 - Tests: "$SLUG_HOME/target/release/slug" tests/all.slug
@@ -40,6 +41,12 @@ failures before changing the environment.
   Named menus use arrays of inline TOML tables; see docs/menus.md. JSON/TOML
   data is loaded from paths.data with namespace collision checks; see docs/data.md.
   Prefer content/ when present, otherwise discover Markdown from the project root.
+  Markdown rendering uses the public parse/render tree API; tests/markdown.slug
+  verifies transform/provenance/text and updated std.hasKey/stable sort contracts.
+  Source-relative .md links and generated paths resolve through the registry;
+  referenced local assets join the same registry and preserve content-relative
+  paths. SiteModel.files is the discovery eligibility snapshot; see docs/links.md
+  and docs/assets.md.
   Global assets/ is optional; output defaults to dist/ and requires SSG ownership.
 - Scope and known gaps: README.md and docs/library-capabilities.md.
 

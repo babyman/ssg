@@ -25,7 +25,7 @@ val navigationHtml = fn(nodes:list<navigation.Node>):str {
     '<ul class="nav-tree">' + html + '</ul>'
 }
 
-export val context = fn(document:content.Page, metadata:map, tree:navigation.Tree, menuSet:menus.Resolved = {}, dataValues:data.Values = {}):map<str, any|nil> {
+export val context = fn(document:content.Page, metadata:map, tree:navigation.Tree, menuSet:menus.Resolved = {}, dataValues:data.Values = {}, parsed:markdown.Document|nil = nil):map<str, any|nil> {
     val related = navigation.context(tree, document)
     val navHtml = navigationHtml(related.navigation)
     val contextualMenus = menus.context(menuSet, document.source, document.url)
@@ -38,7 +38,7 @@ export val context = fn(document:content.Page, metadata:map, tree:navigation.Tre
             route: document.route, url: document.url, canonical_url: document.canonical_url,
             template: document.template, order: document.order, draft: document.draft,
             hidden: document.hidden, tags: document.tags, metadata: document.metadata,
-            html: markdown.toHtml(document.markdown),
+            html: markdown.render(parsed ?? markdown.parse(document.markdown)),
         },
         navigation_html: navHtml,
         menus: contextualMenus, data: dataValues, toc: [],
@@ -47,6 +47,6 @@ export val context = fn(document:content.Page, metadata:map, tree:navigation.Tre
     }
 }
 
-export val page = fn(document:content.Page, metadata:map, tree:navigation.Tree, catalog:templates.Catalog, menuSet:menus.Resolved = {}, dataValues:data.Values = {}):str {
-    templates.render(catalog, document.template, context(document, metadata, tree, menuSet, dataValues))
+export val page = fn(document:content.Page, metadata:map, tree:navigation.Tree, catalog:templates.Catalog, menuSet:menus.Resolved = {}, dataValues:data.Values = {}, parsed:markdown.Document|nil = nil):str {
+    templates.render(catalog, document.template, context(document, metadata, tree, menuSet, dataValues, parsed))
 }

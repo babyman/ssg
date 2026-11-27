@@ -1,0 +1,66 @@
+val md = import("slug.text.markdown")
+val std = import("slug.std")
+val test = import("slug.test")
+
+@test
+export val treeRenderingMatchesExistingHtml = fn() {
+    std.each([
+        "# Hello *world*\n\n[Next][page]\n\n[page]: guide.md \"Guide\"",
+        "> Quote\n\n- one\n- two\n\n```slug\nval x = 1\n```",
+        "| a | b |\n| - | - |\n| ~~old~~ | &amp; |",
+        "<script>alert(1)</script>\n\n[bad](javascript:alert) ![bad](javascript:alert)",
+    ], fn(source:str) {
+        test.assertEqual(md.render(md.parse(source)), md.toHtml(source))
+    })
+}
+
+@test
+export val typedRewritesPreserveSourceAndInput = fn() {
+    val source = "# Hé *world*\r\n\r\n[Next][page]\r\n\r\n[page]: guide.md\r\n"
+    val original:md.Document = md.parse(source)
+    var linkSpan:md.Span|nil = nil
+    var definition:md.Span|nil = nil
+    val updated = md.transform(original, fn(node:md.Node):md.Node {
+        match node {
+            heading:md.Node.Heading => heading copy {id: "hello"}
+            link:md.Node.Link => {
+                linkSpan = link.span
+                definition = link.definition
+                link copy {url: "/guide/?from=home#start"}
+            }
+            _ => node
+        }
+    })
+    test.assertEqual(md.render(updated), '<h1 id="hello">Hé <em>world</em></h1>' + "\n" + '<p><a href="/guide/?from=home#start">Next</a></p>' + "\n")
+    test.assertEqual(md.render(original), md.toHtml(source))
+    test.assertEqual(md.toText(updated), "Hé world\nNext")
+    if (linkSpan == nil || definition == nil) { throw Error {type: "test.failure", msg: "missing link provenance"} }
+    test.assertEqual(source[linkSpan.start.offset:linkSpan.end.offset], "[Next][page]")
+    test.assertEqual(linkSpan.start.line, 3)
+    test.assertEqual(source[definition.start.offset:definition.end.offset], "[page]: guide.md\r\n")
+}
+
+@test
+export val treeSafetyAndBudgets = fn() {
+    val tree = md.Document {children: [md.Node.Paragraph {children: [
+        md.Node.RawHtml {text: "<script>"},
+        md.Node.Link {url: "javascript:alert", children: [md.Node.Text {text: "bad"}]},
+    ]}]}
+    test.assertEqual(md.render(tree), "<p>&lt;script&gt;bad</p>\n")
+    test.assertThrows(fn() { md.parse("too long", {maxBytes: 2}) }, "markdown.limit")
+    test.assertThrows(fn() { md.render(md.parse("hello"), {maxOutputBytes: 2}) }, "markdown.limit")
+    test.assertThrows(fn() { md.transform(md.parse("hello"), fn(node:md.Node):md.Node {
+        throw Error {type: "ssg.rewrite.test", msg: "callback failure"}
+    }) }, "ssg.rewrite.test")
+}
+
+@test
+export val updatedStandardLibraryContracts = fn() {
+    val values:map<str, any|nil> = {nothing: nil, disabled: false, zero: 0, empty: ""}
+    std.each(["nothing", "disabled", "zero", "empty"], fn(key:str) { test.assertTrue(std.hasKey(values, key)) })
+    test.assertFalse(std.hasKey(values, "absent"))
+    val original = [{rank: 2, name: "b"}, {rank: 1, name: "first"}, {rank: 1, name: "second"}]
+    val ordered = std.sort(original, fn(a:map, b:map):bool { a.rank < b.rank })
+    test.assertEqual(std.map(ordered, fn(item:map):str { item.name }), ["first", "second", "b"])
+    test.assertEqual(original[0].name, "b")
+}

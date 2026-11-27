@@ -7,10 +7,12 @@ delivery against it; it does not make the entire brief part of the current
 implementation. Checked items have implementation or recorded verification.
 Unchecked items remain work, including acceptance checks.
 
-Current position: milestones 2 and 3 are complete, with 100 passing Slug tests.
+Current position: milestones 2 and 3 are complete, with 120 passing Slug tests.
 Custom templates, hierarchical navigation, named menus, and nested JSON/TOML
-data are implemented and verified. Milestone 4 starts with the public Markdown
-document API dependency gate.
+data are implemented and verified. Milestone 4’s public Markdown document API dependency is now verified, and
+page rendering uses the typed tree. Source-relative document links and generated
+URL validation and referenced local asset publication are implemented. Heading
+ID policy, fragment checking, and TOCs are next.
 
 ## How to maintain this plan
 
@@ -128,15 +130,16 @@ Acceptance checks:
 
 ## Milestone 4 — Documentation functionality
 
-Dependency gate: verify a stable Markdown document parse/transform/render
-contract before building link rewriting against parser internals. Any upstream
-library implementation requires separate scope and the existing runtime rules.
+Dependency gate resolved: installed public parse/transform/render/toText contracts
+are verified by application tests. Use the public typed tree for transformations.
+Any further upstream library changes require separate scope and the runtime rules.
 
-- [ ] Specify the required public Markdown document API and establish an available implementation.
-- [ ] Classify document, asset, fragment, site-relative, external, and other URI links on parsed structures.
-- [ ] Resolve source-relative document links through the registry, preserving query/fragment components.
-- [ ] Validate missing documents/assets without making network requests.
-- [ ] Publish referenced local assets at content-relative paths and include them in collision checks.
+- [x] Specify the required public Markdown document API and establish an available implementation.
+- [x] Classify document, asset, fragment, site-relative, external, and other URI links on parsed structures.
+- [x] Resolve source-relative document links through the registry, preserving query/fragment components.
+- [x] Validate missing documents and generated global-asset URLs without network requests.
+- [x] Validate referenced content-local assets without network requests.
+- [x] Publish referenced local assets at content-relative paths and include them in collision checks.
 - [ ] Define and test URL component encoding and Unicode filename behavior before relaxing ASCII limits.
 - [ ] Specify heading normalization, Unicode handling, and duplicate-ID disambiguation.
 - [ ] Add deterministic heading anchors, fragment validation, and nested tables of contents.
@@ -147,10 +150,10 @@ library implementation requires separate scope and the existing runtime rules.
 
 Acceptance checks:
 
-- [ ] Repository-relative Markdown links resolve to the correct generated pages.
+- [x] Repository-relative Markdown links resolve to the correct generated pages.
 - [ ] Broken documents/assets/fragments fail with source-aware diagnostics.
 - [ ] Duplicate and Unicode headings have specified, deterministic identifiers.
-- [ ] Local assets cannot escape input/output roots or collide with pages/aliases.
+- [x] Local assets cannot escape input/output roots or collide with pages/aliases.
 - [ ] Test unsafe schemes, encoded URL forms, escaped HTML, and code that must never execute.
 
 ## Milestone 5 — Production Slug website
@@ -232,16 +235,22 @@ Acceptance checks:
 
 ## Next implementation session
 
-Milestone 3 is complete. All 100 Slug tests and CLI/HTML fixtures pass. The
+Milestone 3 is complete. All 120 Slug tests and CLI/HTML fixtures pass. The
 four-page documentation example uses custom layouts, navigation, ordered main/
 footer menus, nested TOML release data, and a JSON platform list. Repeated builds
 produce identical hashes; checks do not write; validation failures preserve output.
 
-Begin milestone 4 by specifying and verifying a stable public Markdown document
-parse/transform/render API. The installed toHtml API and internal helpers do not
-yet provide that contract. Establish the required capability before implementing
-source-relative links, local assets, heading IDs, or tables of contents; upstream
-runtime/library changes require separate scope and explicit confirmation.
+Source-relative Markdown links now use the public tree and complete registry,
+with preserved query/fragment suffixes, source-aware errors, and generated-path
+validation. The documentation example exercises forward, sibling, and parent
+references, plus a shared local diagram used as an image and download. Local
+assets are validated, deduplicated, copied byte for byte, and removed when stale.
+
+Continue milestone 4 by specifying heading normalization, Unicode handling,
+duplicate ID disambiguation, fragment validation, and TOC behavior. Use the
+public tree and retain original source spans through these transformations.
+Keep the current ASCII path policy until encoding rules are separately tested.
+Upstream runtime/library changes still require separate scope and confirmation.
 
 Keep registry-before-render validation, contained source loading, deterministic
 output, failure preservation, and non-writing check guarantees. Continue logging

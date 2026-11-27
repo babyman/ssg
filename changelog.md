@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- Publish referenced content-local assets at content-relative paths, preserving
+  bytes and query/fragment suffixes; deduplicate shared references and refresh
+  or remove copies on rebuild.
+- Check local asset eligibility, size, symlinks, and full-registry collisions
+  before rendering/publication. Add the discovery file snapshot to SiteModel,
+  an asset guide, a shared example diagram, and eight focused tests.
+
+- Rewrite source-relative Markdown document links through published routes,
+  preserving query/fragment suffixes, reference links, and source provenance.
+- Validate generated link/image paths; report missing/excluded targets, root
+  escapes, unsupported path forms, and unpublished content-local assets before
+  rendering. Add a link guide, example links, and eight regression tests.
+
+- Render pages through the installed public typed Markdown tree API. Verify
+  immutable rewrites, reference/source spans, plain text, safety, and budgets,
+  plus std.hasKey and stable sort; clear the milestone-4 API dependency gate.
+
 - Add ordered named menus with published-page resolution, generated/external URL
   validation, per-page active flags, strict entry validation, and main/footer markup.
 - Load nested JSON/TOML template data with strict JSON duplicate detection,

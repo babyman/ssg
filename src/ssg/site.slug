@@ -2,6 +2,8 @@ val fs = import("slug.io.fs")
 val paths = import("ssg.paths")
 val io = import("ssg.io")
 val render = import("ssg.render")
+val markdown = import("slug.text.markdown")
+val links = import("ssg.links")
 val configuration = import("ssg.config")
 val frontmatter = import("ssg.frontmatter")
 val content = import("ssg.content")
@@ -22,7 +24,7 @@ export val load = fn(project:str = ".", overrides:map = {}):configuration.SiteCo
 
 export type SiteModel = {
     config:configuration.SiteConfig, pages:list<content.Page>,
-    sections:list<sections.Section>, warnings:list<str>,
+    sections:list<sections.Section>, warnings:list<str>, files:list<str>,
 }
 
 export val discover = fn(config:configuration.SiteConfig):SiteModel {
@@ -44,7 +46,7 @@ export val discover = fn(config:configuration.SiteConfig):SiteModel {
         }
     })
     if (documentCount == 0) { paths.fail("no .md documents found in ${config.content}") }
-    {config: config, pages: pages, sections: sectionList, warnings: warnings}
+    {config: config, pages: pages, sections: sectionList, warnings: warnings, files: files}
 }
 
 // Keep the public output-plan validator; registry validation also reserves aliases.
@@ -74,14 +76,9 @@ export val plan = fn(model:SiteModel):map {
             assets = assets :+ {source: fs.join([config.assets, source]), output: "assets/" + source}
         })
     }
-    // Validate the entire destination namespace before Markdown or template rendering.
-    val routeRegistry = registry.build(model.pages, assets)
+    // Validate known page/global destinations before parsing; local assets join below.
+    registry.build(model.pages, assets)
     owned(config.output)
-    var publicPaths:list<str> = []
-    each(routeRegistry.entries, fn(entry:registry.Entry) {
-        if (entry.route != "" && entry.kind != "alias") { publicPaths = publicPaths :+ entry.route }
-    })
-    val menuSet = menus.resolve(config.menus, routeRegistry.bySource, publicPaths, config.source)
     val dataValues = data.load(config.data)
     var selections:list<map> = []
     each(model.pages, fn(page:content.Page) {
@@ -89,13 +86,39 @@ export val plan = fn(model:SiteModel):map {
     })
     val catalog = templates.prepare(config.templates, selections)
     val navigationTree = navigation.build(model.pages, model.sections)
+    var parsed:map<str, markdown.Document> = {}
+    each(model.pages, fn(page:content.Page) {
+        val document = markdown.parse(page.markdown)
+        parsed = parsed + {[page.source]: document}
+        each(links.assets(document, page, config.content, model.files), fn(asset:registry.Asset) {
+            // A configured global root can share an identical source/destination.
+            var duplicate = false
+            each(assets, fn(previous:registry.Asset) {
+                if (previous.source == asset.source && previous.output == asset.output) { duplicate = true }
+            })
+            if (!duplicate) { assets = assets :+ asset }
+        })
+    })
+    // Local assets enter the same namespace before link rewriting or HTML rendering.
+    val routeRegistry = registry.build(model.pages, assets)
+    var publicPaths:list<str> = []
+    each(routeRegistry.entries, fn(entry:registry.Entry) {
+        if (entry.route != "" && entry.kind != "alias") { publicPaths = publicPaths :+ entry.route }
+    })
+    val menuSet = menus.resolve(config.menus, routeRegistry.bySource, publicPaths, config.source)
+    var documents:map<str, markdown.Document> = {}
+    each(model.pages, fn(page:content.Page) {
+        val document = parsed[page.source] ?? markdown.parse(page.markdown)
+        val rewritten = links.rewrite(document, page, routeRegistry)
+        documents = documents + {[page.source]: rewritten}
+    })
     var entries:list<map> = []
     each(assets, fn(asset:registry.Asset) {
         val bytes = io.read(asset.source, 8388608)
         entries = entries :+ {path: asset.output, content: bytes, source: asset.source}
     })
     each(model.pages, fn(page:content.Page) {
-        entries = entries :+ {path: page.output, content: render.page(page, config.site, navigationTree, catalog, menuSet, dataValues), source: page.origin}
+        entries = entries :+ {path: page.output, content: render.page(page, config.site, navigationTree, catalog, menuSet, dataValues, documents[page.source]), source: page.origin}
     })
     entries = entries + [
         {path: "assets/ssg.css", content: render.stylesheet, source: "<built-in stylesheet>"},

@@ -104,7 +104,10 @@ ssg.content.resolve(document, config, inherited = nil) returns a typed Page
 with resolved metadata and routing fields. site.discover supplies the resolved
 section defaults and exposes model.sections/model.warnings. It returns a typed SiteModel whose
 pages have already been filtered according to draft settings. Its pages
-remain in discovery order. navigation.build produces the hierarchical tree;
+remain in discovery order. model.files contains the discovered content-relative
+file inventory used for [local asset](assets.md) eligibility. Custom code that
+constructs a SiteModel must now supply this field; use site.discover for the
+standard validated model. navigation.build produces the hierarchical tree;
 navigation.visible retains the flat visible-page helper. render.context combines
 related navigation with site/page data for [custom templates](templates.md).
 

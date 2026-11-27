@@ -1,0 +1,137 @@
+val test = import("slug.test")
+val fs = import("slug.io.fs")
+val io = import("ssg.io")
+val site = import("ssg.site")
+val links = import("ssg.links")
+val {temporaryProject, find} = import("support")
+val {each} = import("slug.std")
+
+@test
+export val classifiesUrlComponents = fn() {
+    test.assertEqual(links.classify("../a.md?q=one?two#three"), {kind: "document", path: "../a.md", suffix: "?q=one?two#three"})
+    test.assertEqual(links.classify("a.md#part?literal"), {kind: "document", path: "a.md", suffix: "#part?literal"})
+    test.assertEqual(links.classify("#part").kind, "same-page")
+    test.assertEqual(links.classify("?q=1").kind, "same-page")
+    test.assertEqual(links.classify("").kind, "same-page")
+    test.assertEqual(links.classify("//example.com/a.md").kind, "external")
+    test.assertEqual(links.classify("HTTPS://example.com/a.md").kind, "uri")
+    test.assertEqual(links.classify("mailto:team@example.com").kind, "uri")
+    test.assertEqual(links.classify("/a.md").kind, "site")
+    test.assertEqual(links.classify("picture.png").kind, "asset")
+}
+
+@test
+export val sourceRelativeLinksUsePublishedRoutes = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/content/index.md", "# Home\n\n[Start](./guide/start.md?x=1&y=2#intro) [self](index.md)")
+    io.write(root + "/content/guide/start.md", "+++\nurl='/manual/'\n+++\n# Start\n\n[Home](../index.md) [sibling](deep/../other.md)")
+    io.write(root + "/content/guide/other.md", "+++\nhidden=true\n+++\n# Other")
+    site.build(root)
+    val home = io.text(root + "/dist/index.html")
+    test.assertTrue(find(home, 'href="/manual/?x=1&amp;y=2#intro"') != nil)
+    test.assertTrue(find(home, '<a href="/">self</a>') != nil)
+    val start = io.text(root + "/dist/manual/index.html")
+    test.assertTrue(find(start, '<a href="/">Home</a>') != nil)
+    test.assertTrue(find(start, '<a href="/guide/other/">sibling</a>') != nil)
+    io.write(root + "/site.toml", "[build]\nclean_urls=false")
+    site.build(root)
+    test.assertTrue(find(io.text(root + "/dist/manual/index.html"), '<a href="/guide/other.html">sibling</a>') != nil)
+}
+
+@test
+export val referencesTablesAndNestedNodesAreRewritten = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/content/index.md", "# Home\n\n> - [**Next**][target]\n\n| link |\n| - |\n| [table](next.md) |\n\n[target]: next.md \"Title\"\n\n`[code](missing.md)`\n\n```md\n[also code](missing.md)\n```")
+    io.write(root + "/content/next.md", "# Next")
+    site.build(root)
+    val html = io.text(root + "/dist/index.html")
+    test.assertTrue(find(html, '<a href="/next/" title="Title"><strong>Next</strong></a>') != nil)
+    test.assertTrue(find(html, '<a href="/next/">table</a>') != nil)
+    test.assertTrue(find(html, "[code](missing.md)") != nil)
+}
+
+@test
+export val missingLinksHaveOriginalDocumentLocations = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/index.md", "+++\r\ntitle='Home'\r\n+++\r\n# Hé\r\n\r\n> [missing][ref]\r\n\r\n[ref]: gone.md\r\n")
+    val verify = fn() {
+        defer onerror(error) {
+            test.assertEqual(error.type, "ssg.link")
+            test.assertEqual(error.code, "SSG-LINK-002")
+            test.assertEqual(error.data.source, root + "/index.md")
+            test.assertEqual(error.data.url, "gone.md")
+            test.assertEqual(error.data.line, 6)
+            test.assertEqual(error.data.column, 3)
+            return nil
+        }
+        site.plan(site.discover(site.load(root)))
+        test.assertTrue(false, "expected link failure")
+    }
+    verify()
+}
+
+@test
+export val draftAndAliasTargetsDoNotPublishLinks = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/content/index.md", "# Home\n\n[Draft](draft.md)")
+    io.write(root + "/content/draft.md", "+++\ndraft=true\naliases=['/old/']\n+++\n# Draft")
+    test.assertThrows(fn() { site.build(root) }, "ssg.link")
+    site.build(root, {drafts: true})
+    test.assertTrue(find(io.text(root + "/dist/index.html"), '<a href="/draft/">Draft</a>') != nil)
+    io.write(root + "/content/index.md", "# Home\n\n[Old](/old/)")
+    test.assertThrows(fn() { site.build(root, {drafts: true}) }, "ssg.link")
+}
+
+@test
+export val localPathsStayWithinAsciiContentPolicy = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    each(["../outside.md", "a/../../outside.md", "%2e%2e/outside.md", "a%2fb.md", "a%20b.md", "hé.md", "./file:name.md"], fn(url:str) {
+        io.write(root + "/index.md", "# Home\n\n[bad]($url)")
+        test.assertThrows(fn() { site.build(root) }, "ssg.link")
+    })
+    each(["picture.png", "download.pdf", "missing.MD"], fn(url:str) {
+        io.write(root + "/index.md", "# Home\n\n[asset]($url)")
+        test.assertThrows(fn() { site.build(root) }, "ssg.link")
+    })
+}
+
+@test
+export val publishedAssetsAndOtherUrisRetainRenderingPolicy = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/assets/logo.png", "image bytes")
+    io.write(root + "/index.md", "# Home\n\n[home](/?q=1#later) [css](/assets/ssg.css) ![Logo](/assets/logo.png?v=1) [anchor](#later) [query](?view=all) [external](https://example.invalid/a.md) [mail](mailto:a@example.invalid) [bad](javascript:alert)\n\n<script>inert</script>")
+    site.build(root)
+    val html = io.text(root + "/dist/index.html")
+    test.assertTrue(find(html, 'src="/assets/logo.png?v=1"') != nil)
+    test.assertTrue(find(html, 'href="https://example.invalid/a.md"') != nil)
+    test.assertTrue(find(html, 'href="#later"') != nil)
+    test.assertTrue(find(html, 'href="?view=all"') != nil)
+    test.assertEqual(find(html, 'href="javascript:'), nil)
+    test.assertEqual(find(html, "<script>"), nil)
+    io.write(root + "/index.md", "# Home\n\n![bad](local.png)")
+    test.assertThrows(fn() { site.build(root) }, "ssg.link")
+    io.write(root + "/index.md", "# Home\n\n![bad](/assets/missing.png)")
+    test.assertThrows(fn() { site.build(root) }, "ssg.link")
+}
+
+@test
+export val brokenLinksPreserveOutputAndCheckDoesNotWrite = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/content/index.md", "# Home\n\n[Next](next.md)")
+    io.write(root + "/content/next.md", "# Next")
+    site.plan(site.discover(site.load(root)))
+    test.assertEqual(fs.stat(root + "/dist"), nil)
+    site.build(root)
+    val previous = io.read(root + "/dist/index.html")
+    fs.remove(root + "/content/next.md")
+    test.assertThrows(fn() { site.build(root) }, "ssg.link")
+    test.assertEqual(io.read(root + "/dist/index.html"), previous)
+    test.assertEqual(fs.stat(root + "/dist.ssg-stage"), nil)
+}

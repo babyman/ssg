@@ -76,7 +76,8 @@ replace the existing trusted-template/runtime assumptions.
 
 data.load(root) returns Values, a map whose values use the installed json.Json
 union. site.plan exposes it as plan.data and passes it to render.context/page.
-Registry and menu validation run before loading data. All structured data is
+Page/global registry validation runs before loading data. Menu resolution follows
+local asset collection and complete registry validation. All structured data is
 validated before template preparation and Markdown rendering, even if a
 particular template does not reference every file.
 

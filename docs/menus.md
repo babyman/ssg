@@ -87,5 +87,7 @@ Invalid declarations/URL syntax use ssg.menu / SSG-MENU-001. Missing or excluded
 targets use SSG-MENU-002. Both retain source/property, including a one-based
 entry position such as menus.main[2].page. Invalid top-level menus table shape
 or TOML syntax may still report configuration errors. Menu resolution occurs
-after registry validation and before data loading, template preparation, or
-Markdown rendering; failed validation preserves previous output and check never publishes files.
+after complete registry validation, including referenced content-local assets,
+and before Markdown/template rendering. Data loading and template preparation
+precede local asset collection. Failed validation preserves previous output;
+check never publishes files.

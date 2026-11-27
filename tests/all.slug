@@ -1,4 +1,4 @@
 val runner = import("slug.test.runner")
 val main = fn():num {
-    runner.run(["ssg.paths", "checks", "configuration", "content", "sections", "routes", "templates", "navigation", "menus", "data"], fn(name:str):list { describe(name) }, true)
+    runner.run(["ssg.paths", "checks", "configuration", "content", "sections", "routes", "templates", "navigation", "menus", "data", "markdown", "links", "assets"], fn(name:str):list { describe(name) }, true)
 }

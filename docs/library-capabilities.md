@@ -2,7 +2,7 @@
 
 Audited against the configured release runner at
 `$SLUG_HOME/target/release/slug`; source checkout revision
-`8b2cbd83991b4e718050dedd0cdf91570890f410`.
+`b2f13fd4f496745cefdee757c5c23389a22becd3`.
 The runner reports `slug-vm 0.1.0 (full build)`.
 The copied language guide records an older baseline. Source revision alone
 does not establish the binary build revision; runnable contract tests verify
@@ -10,12 +10,12 @@ the capabilities used here.
 
 | Module | Available contract | Consequence |
 |---|---|---|
-| slug.text.markdown | toHtml(source, options), safe CommonMark/GFM HTML; 64 KiB default limit | Used directly; raw HTML stays escaped and unsafe schemes are refused. |
-| slug.text.markdown.block / inline | Internal parsing helpers used by the renderer | No public full-document parse/transform/render contract. Need a stable document API for link inspection, rewriting, headings, code blocks, and plain text in milestone 4. Do not rewrite rendered HTML with regex. |
+| slug.text.markdown | Typed Node/Document/Span; parse, transform, render, toText; compatible toHtml | Page rendering uses parse/render. Imported typed rewrites, source/reference spans, text extraction, escaping, unsafe schemes, and budgets verified by application tests. |
+| slug.text.markdown.block / inline | Internal parsing helpers used by the renderer | Remain internal; the public typed document API now resolves the milestone-4 API dependency. Use that tree for link inspection and rewriting; do not rewrite rendered HTML with regex. |
 | slug.text.mustache | parse, render(template, data, partials); escaped ordinary variables | Used for default presentation. The library still renders missing partials empty and exposes no depth option; SSG now validates reachable dependencies, rejects cycles, and enforces preparation limits before rendering. |
 | slug.fmt.toml | parse returns maps; strings, decimal integers, booleans, arrays, inline tables, dotted keys and tables | Used for site configuration and frontmatter with source-aware errors. Floats, dates, multiline strings, nondecimal integers and arrays of tables are unsupported. Menus and data use the documented arrays-of-inline-tables alternative; the brief's [[menus.main]] and [[platforms]] syntax remains unsupported. |
 | slug.io.fs | openRead/openWrite, bounded read, write, close; stat/list; makeDirectory, rename, remove/removeAll, temporaryDirectory, join | Sorted discovery, link rejection, asset copying, and staged publication are possible without new native APIs. stat does not follow final links; every ancestor is inspected. No realpath/open-at containment guarantee against concurrent hostile filesystem changes. |
-| slug.string / slug.std | Unicode scalar strings, UTF-8 conversion, split/join/sort, transformations and iteration | Enough for deterministic sequential builds. URL encoding and general portable path semantics remain future work. |
+| slug.string / slug.std | Unicode scalar strings, UTF-8 conversion, transformations, iteration; std.hasKey and stable comparator sort | Imported generic contracts verified, including null-valued key presence, stable ties, and unchanged input. URL encoding and general portable path semantics remain future work. |
 | slug.test / slug.test.runner | assertions, @test and @testWith discovery | Application harness returns runner status; library contracts tested alongside behavior. |
 
 No runtime rebuilds, installations, native clutch staging, network access,
@@ -23,7 +23,8 @@ or source execution are part of a site build.
 
 This first slice supports POSIX filesystems and ASCII URL path characters.
 Links remain as authored until milestone 4; use deployed routes for now.
-Only global assets are copied. Symlinks are rejected, not followed.
+Global assets and referenced eligible content-local assets are copied. Symlinks
+are rejected, not followed.
 Concurrent builds and filesystem mutation during a build are unsupported.
 Publication uses two directory renames with rollback on a failed publish;
 there is a short interval between renames and no crash recovery protocol.
@@ -125,3 +126,67 @@ not a general URL parser. Generated paths resolve through the complete registry;
 alias reservations are excluded because redirects are not generated. External
 http(s)/mailto destinations are never requested. See [menus](menus.md) and
 [data](data.md) for formats, limits, diagnostics, and public contracts.
+
+
+## Typed Markdown API verified — 2026-11-26
+
+The updated installed source adds the public tree API at b2f13fd4, following
+standard-library additions at 5e607a05. These source revisions do not by
+themselves prove binary provenance; all imported APIs execute successfully
+through the existing configured release runner. No rebuild or installation
+was performed by SSG.
+
+Application contract tests verify parse/render parity on representative Markdown,
+reference resolution, immutable typed Link/Heading rewrites, original Unicode/
+CRLF occurrence and definition spans, plain text, raw HTML escaping, unsafe-link
+filtering, source/output limits, and callback error propagation. The public
+API validates constructed trees and uses separate byte/depth/node/output budgets.
+Page rendering now uses parse followed by render. All three example builds are
+byte-identical to their previous output and deterministic on repetition.
+
+The earlier public-document API gap and map-key-presence suggestion are resolved.
+Existing application sorting can be migrated independently; no broad refactor
+was needed for this compatibility change. Link resolution, local asset publication,
+heading ID policy, fragment checking, and TOC generation remain SSG feature work.
+
+
+## Source-relative document links — 2026-11-26
+
+The public typed transform is sufficient for document destination rewriting
+without parser internals or rendered-HTML editing. It visits links/images in
+nested inline/block structures and table cells, while leaving code/raw text
+inert. Reference occurrence spans provide original document line/column errors
+after adding Page.bodyLine. Rewritten trees remain plan-local immutable values.
+
+SSG now performs application-owned lexical content-relative .md resolution and
+exact generated URL lookup. It preserves query/fragment suffixes, excludes alias
+reservations and unpublished drafts, and rejects escapes/unsupported local path
+characters. No file is opened on behalf of a Markdown link and no network API
+is needed. Content-local assets remain an explicit unsupported-input error;
+heading/fragment checks and general URL encoding remain later work. URI schemes
+continue through the renderer's established filtering policy. See [links](links.md).
+
+
+## Referenced local assets — 2026-11-26
+
+The existing Markdown tree transform, filesystem stat/read, and registry APIs
+are sufficient for referenced content-local asset publication. No new native
+API, runtime rebuild, installation, or third-party library was needed.
+
+SiteModel.files now retains the discovered file inventory as eligibility input.
+links.assets collects referenced regular files, rejects hidden/excluded/reserved
+inputs and .md images, and bounds individual assets to 8 MiB. Shared references
+produce one source/destination pair; local/global pairs with exactly the same
+source and destination also share one copy. Distinct producers remain collisions.
+
+Planning validates known page/global destinations and ownership, loads data,
+prepares templates, parses pages to collect local assets, validates the complete
+registry, resolves menus, and rewrites every page before HTML rendering. The
+complete public registry includes local assets, so generated links and menus
+can refer to them. Only source-relative references in included Markdown pages
+opt local files into publication; root URLs/menus do not implicitly publish files.
+
+Existing ancestor checks reject symlinks; read-time checks and per-file limits
+remain necessary after stat. These checks do not defend against hostile concurrent
+filesystem changes. Final output and aggregate memory remain unbounded. The
+ASCII path/encoding policy is unchanged. See [assets](assets.md).

@@ -22,7 +22,10 @@ Named [menus](docs/menus.md) resolve published pages and external URLs in declar
 order. JSON/TOML [structured data](docs/data.md) is available in every template.
 See the documentation example for both.
 
-Source-relative link rewriting, local assets, and preview remain later work. Alias paths are reserved but redirect pages are
+Source-relative [Markdown links](docs/links.md) follow published routes and fail
+on missing targets. Referenced [content-local assets](docs/assets.md) are published
+at their content-relative paths. Preview remains later work.
+Alias paths are reserved but redirect pages are
 not generated yet. Requested unavailable features fail explicitly.
 
 ## Run
@@ -67,8 +70,10 @@ visible landing pages remain unlinked labels when they have visible children.
 
 Global `assets/` files are copied under `dist/assets/`, byte for byte.
 `assets/ssg.css` is reserved for built-in styling.
-Use deployed links such as `/guide/`; Markdown source links and content-local
-assets are not rewritten yet. The built-in presentation assumes root hosting.
+Use source-relative `.md` links or generated URLs such as `/guide/`. Generated
+local targets are validated. Referenced local files are copied at their path
+relative to content; shared references produce one copy. The built-in presentation
+assumes root hosting.
 
 Markdown is limited to 64 KiB per document; copied assets to 8 MiB each.
 The complete output plan is held in memory; aggregate memory is not bounded.
