@@ -41,7 +41,7 @@ export val context = fn(document:content.Page, metadata:map, tree:navigation.Tre
         site: metadata,
         page: {
             title: document.title, description: document.description, source: document.source,
-            route: document.route, url: document.url, canonical_url: document.canonical_url,
+            route: document.route, url: document.url, canonical_url: document.canonical_url, has_canonical_url: document.canonical_url != "",
             template: document.template, order: document.order, draft: document.draft,
             hidden: document.hidden, tags: document.tags, metadata: document.metadata,
             html: highlight.render(presented, highlighted),

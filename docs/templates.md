@@ -66,7 +66,7 @@ author inputs, and final rendered output/aggregate site memory is not bounded.
 | Object | Current contents |
 |---|---|
 | site | Validated metadata and custom site fields, including base_path. |
-| page | title, description, source, route, url, canonical_url, template, order, draft, hidden, tags, metadata, rendered html, decoded text, and code_blocks. |
+| page | title, description, source, route, url, canonical_url, has_canonical_url, template, order, draft, hidden, tags, metadata, rendered html, decoded text, and code_blocks. |
 | section | Current section identity/metadata, landing-page URL and has_page flag, ordered direct pages, and contextual child navigation nodes. |
 | navigation | Hierarchical, lightweight nodes with children and active/ancestor/has_children/has_page flags. |
 | navigation_html | Complete escaped nested-list menu, ready for explicit unescaped insertion. |
@@ -104,3 +104,9 @@ Symlink/path and per-file read limits can still report ssg.validation. Failed
 preparation leaves previous output intact, and check performs no publication.
 The [documentation example](../examples/documentation/site.toml) demonstrates
 separate home/documentation layouts, nested partials, breadcrumbs, and sequence links.
+
+
+Custom layouts should use {{site.base_path}}/assets/... for static resource
+URLs and the existing page/navigation/menu URL fields for links. Literal layout
+URLs are not rewritten. Use page.has_canonical_url to conditionally emit an
+escaped canonical link; see [deployment](deployment.md).

@@ -1,0 +1,179 @@
+val fs = import("slug.io.fs")
+val md = import("slug.text.markdown")
+val io = import("ssg.io")
+val site = import("ssg.site")
+val urls = import("ssg.urls")
+val navigation = import("ssg.navigation")
+val menus = import("ssg.menus")
+val test = import("slug.test")
+val {each} = import("slug.std")
+val {temporaryProject, find} = import("support")
+
+@test
+export val deploymentUrlParsingAndCanonicalJoining = fn() {
+    test.assertEqual(urls.parse("", "site.toml"), {origin: "", base_path: ""})
+    test.assertEqual(urls.parse("https://example.com/", "site.toml").base_path, "")
+    test.assertEqual(urls.parse("https://example.com", "site.toml").base_path, "")
+    test.assertEqual(urls.parse("https://example.com/docs/", "site.toml").base_path, "/docs")
+    test.assertEqual(urls.parse("http://localhost:8080/v1.0/docs", "site.toml").base_path, "/v1.0/docs")
+    test.assertEqual(urls.deploy("/", "/docs"), "/docs/")
+    test.assertEqual(urls.canonical("https://example.com/docs/", "/guide/"), "https://example.com/docs/guide/")
+    test.assertEqual(urls.canonical("https://example.com/docs", "/"), "https://example.com/docs/")
+    test.assertEqual(urls.canonical("", "/guide/"), "")
+}
+
+@test
+export val unsafeDeploymentPathsKeepSourceDiagnostics = fn() {
+    each([
+        "relative/docs", "ftp://example.com/docs", "https:///docs", "https://user@example.com/docs", "https://example.com//docs",
+        "https://example.com/docs//", "https://example.com/a/../docs", "https://example.com/a/./docs",
+        "https://example.com/%2e%2e", "https://example.com/a%2Fb", "https://example.com/café", "https://example.com/a b",
+        "https://example.com/docs?view=1", "https://example.com/docs#part", "https://example.com/a\\b",
+    ], fn(url:str) {
+        val error = test.assertThrows(fn() { urls.parse(url, "settings/site.toml") }, "ssg.config")
+        match error {
+            {code: code, data: data} => {
+                test.assertEqual(code, "SSG-CONFIG-001")
+                test.assertEqual(data.source, "settings/site.toml")
+                test.assertEqual(data.property, "site.url")
+            }
+            _ => test.fail("expected deployment configuration error")
+        }
+    })
+}
+
+@test
+export val logicalRoutesOutputsAndDeployedUrlsStaySeparate = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/site.toml", "[site]\nurl='https://example.com/docs/'")
+    io.write(root + "/content/index.md", "# Home")
+    io.write(root + "/content/guide/start.md", "+++\nurl='/manual/'\naliases=['/old/']\n+++\n# Start")
+    val model = site.discover(site.load(root))
+    val page = model.pages[0]
+    test.assertEqual(page.source, "guide/start.md")
+    test.assertEqual(page.route, "/manual/")
+    test.assertEqual(page.url, "/docs/manual/")
+    test.assertEqual(page.output, "manual/index.html")
+    test.assertEqual(page.canonical_url, "https://example.com/docs/manual/")
+    val plan = site.plan(model)
+    test.assertEqual(plan.registry.bySource["guide/start.md"].route, "/manual/")
+    test.assertEqual(plan.registry.byRoute["/old/"].kind, "alias")
+    test.assertEqual(plan.headings["/docs/manual/"], ["start"])
+    site.write(plan)
+    test.assertTrue(find(io.text(root + "/dist/manual/index.html"), 'rel="canonical" href="https://example.com/docs/manual/"') != nil)
+    test.assertEqual(fs.stat(root + "/dist/docs"), nil)
+    test.assertEqual(fs.stat(root + "/dist/old"), nil)
+}
+
+@test
+export val markdownAssetsAndFragmentsReceiveOneDeploymentPrefix = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/site.toml", "[site]\nurl='https://example.com/docs'")
+    io.write(root + "/content/index.md", "# Home\n\n[Guide](guide/page.md?x=1&y=2#topic) [Root](/guide/page/#topic) [Self](#home) [Query](?view=1#home) [Elsewhere](https://example.invalid/) [Network](//example.invalid/a) [Local](guide/file.bin?dl=1#asset) ![Global](/assets/logo.svg)")
+    io.write(root + "/content/guide/page.md", "# Topic\n\n[Back](../index.md#home)")
+    io.write(root + "/content/guide/file.bin", "bytes")
+    io.write(root + "/assets/logo.svg", "logo")
+    site.build(root)
+    val html = io.text(root + "/dist/index.html")
+    each(['href="/docs/guide/page/?x=1&amp;y=2#topic"', 'href="/docs/guide/page/#topic"', 'href="#home"', 'href="?view=1#home"', 'href="https://example.invalid/"', 'href="//example.invalid/a"', 'href="/docs/guide/file.bin?dl=1#asset"', 'src="/docs/assets/logo.svg"', 'href="/docs/assets/ssg.css"'], fn(part:str) {
+        test.assertTrue(find(html, part) != nil, part)
+    })
+    test.assertEqual(io.text(root + "/dist/guide/file.bin"), "bytes")
+    test.assertTrue(find(io.text(root + "/dist/guide/page/index.html"), 'href="/docs/#home"') != nil)
+}
+
+@test
+export val navigationMenusBreadcrumbsAndSequencesUseDeployedPaths = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/site.toml", "[site]\nurl='https://example.com/docs'\n[menus]\nmain=[{label='Home',page='index.md'},{label='Topic',url='/guide/a/#topic'},{label='External',url='https://example.invalid/'}]")
+    io.write(root + "/content/index.md", "# Home")
+    io.write(root + "/content/guide/index.md", "# Guide")
+    io.write(root + "/content/guide/a.md", "# Topic")
+    io.write(root + "/content/guide/b.md", "# Zed")
+    val model = site.discover(site.load(root))
+    val tree = navigation.build(model.pages, model.sections)
+    val current = model.pages[0]
+    test.assertEqual(current.source, "guide/a.md")
+    val related = navigation.context(tree, current)
+    test.assertEqual(related.breadcrumbs[0].url, "/docs/")
+    test.assertEqual(related.breadcrumbs[1].url, "/docs/guide/")
+    match related.next {
+        nil => test.fail("expected next page")
+        next => test.assertEqual(next.url, "/docs/guide/b/")
+    }
+    val plan = site.plan(model)
+    val active = menus.context(plan.menus, current.source, current.url)
+    val main = active["main"] ?? []
+    test.assertEqual(main[0].url, "/docs/")
+    test.assertEqual(main[1].path, "/docs/guide/a/")
+    test.assertTrue(main[1].active)
+    test.assertEqual(main[2].url, "https://example.invalid/")
+    site.write(plan)
+    val html = io.text(root + "/dist/guide/a/index.html")
+    test.assertTrue(find(html, 'href="/docs/guide/a/#topic" aria-current="page"') != nil)
+    test.assertTrue(find(html, 'href="#topic"') != nil)
+}
+
+@test
+export val htmlModeAndPrefixLikeLogicalRoutesAreUnambiguous = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/site.toml", "[site]\nurl='https://example.com/docs/'\n[build]\nclean_urls=false")
+    io.write(root + "/content/index.md", "# Home\n\n[Page](page.md) [Logical prefix](/docs/)")
+    io.write(root + "/content/page.md", "# Page")
+    io.write(root + "/content/docs/index.md", "# A logical docs route")
+    site.build(root)
+    val html = io.text(root + "/dist/index.html")
+    test.assertTrue(find(html, 'href="/docs/page.html"') != nil)
+    test.assertTrue(find(html, 'href="/docs/docs/"') != nil)
+    test.assertTrue(find(io.text(root + "/dist/page.html"), 'href="https://example.com/docs/page.html"') != nil)
+}
+
+@test
+export val customTemplatesUseBasePathAndCanonicalPresenceFlag = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/index.md", "# Home")
+    io.write(root + "/templates/default.mustache", '<link href="{{site.base_path}}/assets/ssg.css">{{#page.has_canonical_url}}<link rel="canonical" href="{{page.canonical_url}}">{{/page.has_canonical_url}}{{{page.html}}}')
+    site.build(root)
+    test.assertTrue(find(io.text(root + "/dist/index.html"), 'href="/assets/ssg.css"') != nil)
+    test.assertEqual(find(io.text(root + "/dist/index.html"), 'rel="canonical"'), nil)
+    io.write(root + "/site.toml", "[site]\nurl='https://example.com/nested/docs/'")
+    site.build(root)
+    val html = io.text(root + "/dist/index.html")
+    test.assertTrue(find(html, 'href="/nested/docs/assets/ssg.css"') != nil)
+    test.assertTrue(find(html, 'href="https://example.com/nested/docs/"') != nil)
+}
+
+@test
+export val rebasingPreservesPathsAndRejectsBrokenFragmentsBeforePublication = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/index.md", "# Home\n\n[Next](next.md#topic)")
+    io.write(root + "/next.md", "# Topic")
+    site.build(root)
+    io.write(root + "/site.toml", "[site]\nurl='https://example.com/docs'")
+    val plan = site.plan(site.discover(site.load(root)))
+    test.assertTrue(find(io.text(root + "/dist/index.html"), 'href="/next/#topic"') != nil)
+    site.write(plan)
+    val previous = io.read(root + "/dist/index.html")
+    io.write(root + "/next.md", "# Renamed")
+    test.assertThrows(fn() { site.build(root) }, "ssg.link")
+    test.assertEqual(io.read(root + "/dist/index.html"), previous)
+    io.write(root + "/site.toml", "[site]\nurl='https://example.com/docs//'")
+    test.assertThrows(fn() { site.build(root) }, "ssg.config")
+    test.assertEqual(io.read(root + "/dist/index.html"), previous)
+}
+
+@test
+export val asciiPublicationPolicyIncludesExplicitRoutes = fn() {
+    each(["café.md", "space name.md", "percent%20.md", "encoded%2Fname.md"], fn(source:str) {
+        val root = temporaryProject()
+        defer { fs.removeAll(root) }
+        io.write(root + "/content/" + source, "+++\nurl='/safe/'\n+++\n# Heading")
+        test.assertThrows(fn() { site.build(root) }, "ssg.validation")
+    })
+}

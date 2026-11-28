@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Derive deployment base paths from site.url and prefix page/menu/navigation/
+  asset URLs while retaining logical routes, registry keys, and output paths.
+- Emit conditional canonical links and make built-in/example CSS URLs portable
+  across root and subpath hosting; add a subpath documentation configuration.
+- Document and test the first-release ASCII filename policy, including source
+  names with explicit routes; defer broader Unicode/encoded filename support.
+- Add a deployment guide and nine regression tests covering URL validation,
+  prefixes, fragments, canonical links, rebasing, and failure preservation.
+
 - Expose decoded page.text, ordered code_blocks with provenance, and plan.analysis.
 - Add opt-in markdown.highlight Slug syntax colors using a lossless inert display
   tokenizer and bounded public-tree adapter; preserve escaped unknown languages.

@@ -1046,3 +1046,87 @@ A temporary nested-config fixture from another working directory verified both
 config modes, exact code text, inert throw, escaping, output-budget exit/diagnostic,
 and preservation of previous output. Whitespace and documentation links were
 checked separately after documentation updates.
+
+
+## Deployment base paths and filename policy — 2026-11-27
+
+**Implementation:** Added ssg.urls for the supported http(s) deployment mount
+contract, logical-to-deployed path joining, and optional canonical URLs. Derive
+site.base_path from site.url, retaining its generator-owned status. Both a single
+trailing slash and no trailing slash are accepted. Reject empty/traversal path
+segments, percent escapes, queries/fragments, Unicode/space/backslash paths,
+unsupported schemes, and unsupported host characters with SSG-CONFIG-001 source/
+site.url context. The existing host policy remains deliberately limited; this
+is not a general URL, IDNA, authority/port, or IPv6 validation library.
+
+**Model/stages:** Logical Page.route, aliases, registry keys, and output paths
+stay unchanged. Page.url, canonical URLs, navigation/breadcrumb/sequence fields,
+resolved menu URLs/active paths, and rewritten Markdown assets/pages get the
+prefix. Heading catalogs already use deployed Page.url, so same/cross-page/menu
+fragment validation works after rewriting. TOC/query-only/fragment-only links
+stay local; external/network URLs stay unchanged. Source root-relative URLs are
+always logical, with no heuristic stripping of prefix-like route names.
+
+**Template contract:** Built-in and example CSS URLs prepend site.base_path.
+Canonical links use page.has_canonical_url to avoid empty-string truthiness in
+Mustache. Custom layout literals and copied CSS/SVG/HTML dependencies are not
+rewritten. The new documentation site-subpath.toml demonstrates /docs using the
+same content and output layout. No host deployment or publication was attempted.
+
+**Confirmed application policy gap, fixed:** Component ssg.content. Evidence:
+content/café.md with frontmatter url='/safe/' previously bypassed the inferred
+filename's ASCII check and could publish. Expected first-release policy: source
+names remain ASCII regardless of explicit routes. Actual: only the explicit
+route was checked. Resolution: validate the discovered source path independently
+before route inference/override selection. Tests cover Unicode, spaces, and
+encoded-looking source names with explicit routes. Workaround for existing
+content: rename the source to an allowed ASCII path. Status: fixed in this
+increment; not an upstream Slug/library defect. Broader Unicode/encoded filenames
+are explicitly deferred, while Unicode heading fragments remain supported.
+
+**Slug struggle/diagnostic:** A test accessed related.next.url without narrowing
+its Summary|nil union. Slug correctly rejected operator [] on record|nil and str.
+Changed the test to match nil versus Summary before field access. Implementation
+APIs otherwise compiled on the first pass and the original 140 tests stayed
+green. No new compiler/runtime/library defect or environment issue was observed.
+
+**Suggestions/status:** A standards-aware public URL/component API remains a
+useful prior suggestion, especially before relaxing host/path limits. Existing
+string primitives are sufficient for this explicit first-release policy; no
+API was invented, no external library installed, and no runtime/clutch changes
+or upstream issues were made. Future broader filename support needs UTF-8
+encoding/one-pass decoding, reserved-separator, normalization, and portable
+collision policies rather than silently extending this ASCII contract.
+
+**Verification:** All 149 tests passed (nine new deployment/policy tests):
+
+```sh
+"$SLUG_HOME/target/release/slug" tests/all.slug
+```
+
+Coverage includes root/trailing/nested mounts, invalid site URLs/source errors,
+logical/deployed/output separation, canonical URLs, source-relative/root/asset
+links, suffixes, same-page/external links, navigation/menu active state and
+breadcrumbs/sequences, .html mode, logical routes resembling the mount prefix,
+custom templates and canonical-presence flags, non-writing plans, rebasing,
+failed-config/fragment preservation, and explicit-route source filename policy.
+
+All three default example check/build commands passed with unchanged output
+after check and deterministic repeated hashes. The documentation subpath config
+also passed check/build/rebuild. HTMLParser inspection verified every generated
+local link/resource resolves inside its mount, heading fragments exist, IDs are
+unique, and canonical links equal the configured mount plus logical route.
+Root/subpath builds have identical output path sets and non-HTML asset hashes;
+restoring the root configuration reproduces its prior snapshot.
+
+```sh
+"$SLUG_HOME/target/release/slug" src/main.slug check --project examples/documentation --config site-subpath.toml
+"$SLUG_HOME/target/release/slug" src/main.slug build --project examples/documentation --config site-subpath.toml
+```
+
+A temporary nested-config fixture from another working directory verified
+/nested/docs/ URLs, binary assets, menu fragments, non-writing check, source
+errors, and preservation of output after menu-fragment/configuration failures.
+All checks used the existing configured release runner. Milestone 4 is complete
+with the explicit first-release filename deferral; search/sitemap and production
+site work remain open milestone-5 items.

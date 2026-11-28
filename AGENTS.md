@@ -28,7 +28,8 @@ failures before changing the environment.
   data.slug loads nested JSON/TOML values, links.slug rewrites/validates parsed
   Markdown destinations, headings.slug prepares anchors/TOCs/fragment checks,
   inspection.slug extracts text/code, highlight.slug tokenizes/renders inert Slug
-  snippets, and resources.slug holds built-in HTML/styles.
+  snippets, urls.slug validates deployment mounts/joins public URLs, and
+  resources.slug holds built-in HTML/styles.
 - Run: "$SLUG_HOME/target/release/slug" src/main.slug build --project examples/minimal
 - Validate: "$SLUG_HOME/target/release/slug" src/main.slug check --project examples/minimal
 - Tests: "$SLUG_HOME/target/release/slug" tests/all.slug
@@ -52,6 +53,11 @@ failures before changing the environment.
   [markdown].heading_ids=false disables them. See docs/headings.md.
   [markdown].highlight=true opts into Slug highlighting; default false. page.text/
   code_blocks and plan.analysis expose inspection; see docs/highlighting.md.
+  site.url may include a deployment prefix; derived site.base_path has no trailing
+  slash. Routes/registry/outputs remain logical, page.url is deployed, and custom
+  layouts prepend site.base_path to static URLs. See docs/deployment.md.
+  Published source filenames remain ASCII even with explicit routes; Unicode/
+  encoded filename support is explicitly deferred for the first release.
   Global assets/ is optional; output defaults to dist/ and requires SSG ownership.
 - Scope and known gaps: README.md and docs/library-capabilities.md.
 

@@ -95,3 +95,12 @@ Synthetic pages must also have consistent route/output values.
 Invalid explicit routes use ssg.validation / SSG-ROUTE-001 with source/property.
 Registry collisions use SSG-ROUTE-002 with source/related_source. General unsafe
 output-plan paths may still use the existing unnumbered ssg.validation error.
+
+
+## Deployment prefix
+
+Routes, registry keys, aliases, and outputs remain logical. page.url and
+navigation/menus add site.base_path derived from site.url; canonical URLs join
+the public mount with the logical route. Mounting at /docs therefore changes
+/guide/ to /docs/guide/ while leaving guide/index.html unchanged. See
+[deployment](deployment.md) for portable authoring and validated URL rules.

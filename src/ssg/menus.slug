@@ -1,6 +1,7 @@
 val strings = import("slug.string")
 val paths = import("ssg.paths")
 val routes = import("ssg.routes")
+val urls = import("ssg.urls")
 val {each, contains} = import("slug.std")
 
 export type Declaration = {label:str, page:str|nil, url:str|nil, property:str}
@@ -144,7 +145,7 @@ export val parse = fn(raw:map, source:str, strict:bool = true):Parsed {
     {definitions: definitions, warnings: warnings}
 }
 
-export val resolve = fn(definitions:Definitions, bySource:map<str, routes.Route>, publicPaths:list<str>, source:str):Resolved {
+export val resolve = fn(definitions:Definitions, bySource:map<str, routes.Route>, publicPaths:list<str>, source:str, basePath:str = ""):Resolved {
     var result:Resolved = {}
     each(strings.sort(keys(definitions)), fn(menuName:str) {
         var entries:list<Entry> = []
@@ -153,7 +154,7 @@ export val resolve = fn(definitions:Definitions, bySource:map<str, routes.Route>
                 page:str => {
                     val route = bySource[page]
                     if (route == nil) { fail(source, declaration.property + ".page", "page is missing or excluded: $page", "SSG-MENU-002") }
-                    {label: declaration.label, url: route.route, source: page, path: route.route, external: false, active: false}
+                    {label: declaration.label, url: urls.deploy(route.route, basePath), source: page, path: urls.deploy(route.route, basePath), external: false, active: false}
                 }
                 nil => {
                     val target = declaration.url
@@ -162,7 +163,7 @@ export val resolve = fn(definitions:Definitions, bySource:map<str, routes.Route>
                     if (!parsed.external && !contains(publicPaths, parsed.path)) {
                         fail(source, declaration.property + ".url", "URL does not name a generated page or asset: ${parsed.path}", "SSG-MENU-002")
                     }
-                    {label: declaration.label, url: parsed.url, source: "", path: parsed.path, external: parsed.external, active: false}
+                    {label: declaration.label, url: if (parsed.external) { parsed.url } else { urls.deploy(parsed.url, basePath) }, source: "", path: if (parsed.external) { parsed.path } else { urls.deploy(parsed.path, basePath) }, external: parsed.external, active: false}
                 }
             }
             entries = entries :+ entry

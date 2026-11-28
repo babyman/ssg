@@ -5,6 +5,7 @@ val content = import("ssg.content")
 val fs = import("slug.io.fs")
 val io = import("ssg.io")
 val registry = import("ssg.registry")
+val urls = import("ssg.urls")
 val {each, contains} = import("slug.std")
 
 export type Target = {kind:str, path:str, suffix:str}
@@ -58,7 +59,7 @@ val relativeSource = fn(path:str, page:content.Page, url:str, span:markdown.Span
     strings.join(parts, "/")
 }
 
-val resolve = fn(url:str, span:markdown.Span|nil, page:content.Page, destinations:registry.Registry, image:bool):str {
+val resolve = fn(url:str, span:markdown.Span|nil, page:content.Page, destinations:registry.Registry, image:bool, basePath:str):str {
     val target = classify(url)
     if (target.kind == "same-page" || target.kind == "external" || target.kind == "uri") { return url }
     safePath(target.path, page, url, span)
@@ -67,27 +68,27 @@ val resolve = fn(url:str, span:markdown.Span|nil, page:content.Page, destination
         if (entry == nil || entry.kind == "alias") {
             fail(page, url, span, "SSG-LINK-002", "site path is not a published page or resource")
         }
-        return url
+        return urls.deploy(target.path, basePath) + target.suffix
     }
     if (target.kind == "document" && !image) {
         val source = relativeSource(target.path, page, url, span)
         val route = destinations.bySource[source]
         if (route == nil) { fail(page, url, span, "SSG-LINK-002", "document target is missing or excluded: $source") }
-        return route.route + target.suffix
+        return urls.deploy(route.route, basePath) + target.suffix
     }
     val source = relativeSource(target.path, page, url, span)
     val entry = destinations.byRoute["/" + source]
     if (entry == nil || entry.kind != "asset" || (target.kind == "document" && image)) {
         fail(page, url, span, "SSG-LINK-003", "local asset is not published: $source")
     }
-    "/" + source + target.suffix
+    urls.deploy("/" + source, basePath) + target.suffix
 }
 
-export val rewrite = fn(document:markdown.Document, page:content.Page, destinations:registry.Registry):markdown.Document {
+export val rewrite = fn(document:markdown.Document, page:content.Page, destinations:registry.Registry, basePath:str = ""):markdown.Document {
     markdown.transform(document, fn(node:markdown.Node):markdown.Node {
         match node {
-            link:markdown.Node.Link => link copy {url: resolve(link.url, link.span, page, destinations, false)}
-            image:markdown.Node.Image => image copy {url: resolve(image.url, image.span, page, destinations, true)}
+            link:markdown.Node.Link => link copy {url: resolve(link.url, link.span, page, destinations, false, basePath)}
+            image:markdown.Node.Image => image copy {url: resolve(image.url, image.span, page, destinations, true, basePath)}
             _ => node
         }
     })

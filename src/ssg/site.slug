@@ -69,6 +69,7 @@ val owned = fn(directory:str):nil {
 
 export val plan = fn(model:SiteModel):map {
     val config = model.config
+    val basePath:str = config.site.base_path
     var assets:list<registry.Asset> = []
     io.safe(config.assets)
     val assetDirectory = fs.stat(config.assets)
@@ -113,7 +114,7 @@ export val plan = fn(model:SiteModel):map {
     each(routeRegistry.entries, fn(entry:registry.Entry) {
         if (entry.route != "" && entry.kind != "alias") { publicPaths = publicPaths :+ entry.route }
     })
-    val menuSet = menus.resolve(config.menus, routeRegistry.bySource, publicPaths, config.source)
+    val menuSet = menus.resolve(config.menus, routeRegistry.bySource, publicPaths, config.source, basePath)
     if (config.headingIds) {
         each(strings.sort(keys(menuSet)), fn(name:str) {
             var index = 1
@@ -134,7 +135,7 @@ export val plan = fn(model:SiteModel):map {
     var documents:map<str, markdown.Document> = {}
     each(model.pages, fn(page:content.Page) {
         val document = parsed[page.source] ?? markdown.parse(page.markdown)
-        val rewritten = links.rewrite(document, page, routeRegistry)
+        val rewritten = links.rewrite(document, page, routeRegistry, basePath)
         if (config.headingIds) { headings.validate(rewritten, page, anchors) }
         val extracted = inspection.inspect(rewritten, page)
         analyses = analyses + {[page.source]: extracted}

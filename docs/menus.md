@@ -95,3 +95,10 @@ check never publishes files.
 
 Missing or invalid page-heading fragments use SSG-MENU-003 with the same
 configuration source and one-based URL property. Empty fragments are valid.
+
+
+For [subpath deployment](deployment.md), declarations remain logical. Resolved
+entry url/path values include the base prefix; path is the deployed target path
+without query/fragment. This keeps active matching aligned with page.url.
+menus.resolve accepts an optional final basePath for direct callers; site.plan
+supplies it. External URLs remain unchanged.

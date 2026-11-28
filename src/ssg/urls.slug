@@ -1,0 +1,47 @@
+val strings = import("slug.string")
+val paths = import("ssg.paths")
+val diagnostics = import("ssg.diagnostics")
+val {each} = import("slug.std")
+
+export type Deployment = {origin:str, base_path:str}
+
+// This deliberately retains the existing limited ASCII authority policy; it
+// does not implement a general URL parser, IDNA, credentials, or URL decoding.
+export val parse = fn(url:str, source:str):Deployment {
+    if (url == "") { return {origin: "", base_path: ""} }
+    val fail = fn(message:str) { diagnostics.config(source, "site.url", message) }
+    val parts = strings.split(url, "://")
+    if (len(parts) != 2 || (parts[0] != "https" && parts[0] != "http")) { fail("expected an absolute http(s) URL") }
+    val segments = strings.split(parts[1], "/")
+    if (segments[0] == "") { fail("missing host") }
+    each(strings.chars(segments[0]), fn(c:str) {
+        if (!((c >= "a" && c <= "z") || (c >= "A" && c <= "Z") ||
+            (c >= "0" && c <= "9") || c == "." || c == "-" || c == ":" || c == "[" || c == "]")) {
+            fail("unsupported host character")
+        }
+    })
+    val origin = parts[0] + "://" + segments[0]
+    val path = if (len(segments) == 1) { "" } else { "/" + strings.join(segments[1:], "/") }
+    if (path == "" || path == "/") { return {origin: origin, base_path: ""} }
+    val base = if (paths.ends(path, "/")) { path[0:len(path) - 1] } else { path }
+    defer onerror(error) {
+        match error {
+            {type: "ssg.validation", msg: message} => fail(message)
+            _ => throw error
+        }
+    }
+    paths.urlPath(base)
+    each(strings.split(base[1:], "/"), fn(segment:str) {
+        if (segment == "" || segment == "." || segment == "..") { fail("deployment paths must not contain empty or traversal segments") }
+    })
+    {origin: origin, base_path: base}
+}
+
+// Input is a validated logical site path, never an already deployed URL.
+export val deploy = fn(path:str, basePath:str = ""):str { basePath + path }
+
+export val canonical = fn(siteUrl:str, route:str):str {
+    if (siteUrl == "") { return "" }
+    val base = if (paths.ends(siteUrl, "/")) { siteUrl[0:len(siteUrl) - 1] } else { siteUrl }
+    base + route
+}

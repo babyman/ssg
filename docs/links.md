@@ -84,3 +84,11 @@ Unicode-scalar contract. The stored span itself is relative to the body.
 Markdown syntax/tree/limit errors retain the library's existing diagnostics.
 Links written directly in Mustache layouts or metadata are outside this
 Markdown transformation; named menu validation has its own contract.
+
+
+With a [deployment prefix](deployment.md), authored root-relative URLs stay
+logical and are validated against logical registry keys before prefixing.
+Source-relative pages/assets receive the same prefix. Already deployed URLs
+are not detected or stripped. Same-page/query-only fragments, absolute URLs,
+and network-path references retain their behavior. Fragment validation runs
+against the rewritten deployed page URLs.

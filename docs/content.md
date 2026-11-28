@@ -54,7 +54,7 @@ Recognized fields appear directly on the page model rather than being copied
 into page.metadata.
 
 Frontmatter cannot provide source, origin, markdown, bodyLine, html, route,
-output, canonical_url, metadata, section, or templateSource. Those names belong to the generator;
+output, canonical_url, has_canonical_url, text, code_blocks, metadata, section, or templateSource. Those names belong to the generator;
 attempts to use them fail instead of overriding generated values.
 
 Navigation follows source sections, with explicit section metadata or visible
@@ -111,12 +111,12 @@ standard validated model. navigation.build produces the hierarchical tree;
 navigation.visible retains the flat visible-page helper. render.context combines
 related navigation with site/page data for [custom templates](templates.md).
 
-For the currently supported root-hosted sites, page.route and page.url are
-the logical route and deployed path and have equal values. page.output is
-the separate relative filesystem destination. page.canonical_url combines
-site.url with the route, or is empty when site.url is unset. The built-in
-template does not emit a canonical link yet. Subpath deployments remain
-unsupported.
+page.route is the logical route; page.url adds the deployment base path.
+page.output remains the relative filesystem destination. page.canonical_url
+joins the configured site.url and logical route, or is empty when site.url is
+unset. The built-in layout emits it conditionally using page.has_canonical_url.
+See [deployment](deployment.md) for subpath behavior and the ASCII source-name
+policy, including explicit route overrides.
 
 site.plan exposes a complete typed registry before rendering and rejects all
 page/alias/asset output conflicts. See [routes and aliases](routes.md) for

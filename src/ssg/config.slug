@@ -6,6 +6,7 @@ val io = import("ssg.io")
 val diagnostic = import("ssg.diagnostics")
 val templates = import("ssg.templates")
 val menus = import("ssg.menus")
+val urls = import("ssg.urls")
 val {each, contains} = import("slug.std")
 
 export type SiteConfig = {
@@ -104,25 +105,8 @@ val siteMetadata = fn(raw:map, root:str, source:str):map {
     val url = text(raw, "url", "", source, "site.")
     if (strings.trim(title) == "") { diagnostic.config(source, "site.title", "must not be empty") }
     if (strings.trim(language) == "") { diagnostic.config(source, "site.language", "must not be empty") }
-    if (url != "") {
-        // Root-hosted sites only until full URL/base-path handling is implemented.
-        val parts = strings.split(url, "://")
-        if (len(parts) != 2 || (parts[0] != "https" && parts[0] != "http")) {
-            diagnostic.config(source, "site.url", "expected an absolute http(s) URL")
-        }
-        val segments = strings.split(parts[1], "/")
-        if (segments[0] == "") { diagnostic.config(source, "site.url", "missing host") }
-        each(strings.chars(segments[0]), fn(c:str) {
-            if (!((c >= "a" && c <= "z") || (c >= "A" && c <= "Z") ||
-                (c >= "0" && c <= "9") || c == "." || c == "-" || c == ":" || c == "[" || c == "]")) {
-                diagnostic.config(source, "site.url", "unsupported host character")
-            }
-        })
-        if (len(segments) > 2 || (len(segments) == 2 && segments[1] != "")) {
-            diagnostic.config(source, "site.url", "deployment base paths are not supported yet")
-        }
-    }
-    raw + {title: title, language: language, description: description, url: url, base_path: ""}
+    val deployment = urls.parse(url, source)
+    raw + {title: title, language: language, description: description, url: url, base_path: deployment.base_path}
 }
 
 export val load = fn(project:str = ".", overrides:map = {}):SiteConfig {

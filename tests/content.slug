@@ -144,7 +144,7 @@ export val derivedFieldsCannotBeOverridden = fn() {
     val root = temporaryProject()
     defer { fs.removeAll(root) }
     val config = site.load(root)
-    each(["source", "origin", "markdown", "bodyLine", "html", "text", "code_blocks", "route", "output", "canonical_url", "metadata", "section", "templateSource"], fn(key:str) {
+    each(["source", "origin", "markdown", "bodyLine", "html", "has_canonical_url", "text", "code_blocks", "route", "output", "canonical_url", "metadata", "section", "templateSource"], fn(key:str) {
         val failure = test.assertThrows(fn() {
             content.resolve(frontmatter.parse("page.md", "+++\n$key = 'injected'\n+++\n# Page", "content/page.md"), config)
         }, "ssg.content")

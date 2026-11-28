@@ -135,7 +135,7 @@ export val unavailableFeaturesAreExplicit = fn() {
     each([
         "[markdown]\nallow_html = true",
         "[features]\nsearch = true", "[features]\nsitemap = true",
-        "[site]\nbase_path = '/override'", "[site]\nurl = 'https://example.com/prefix/'",
+        "[site]\nbase_path = '/override'",
     ], fn(content:str) {
         io.write(root + "/site.toml", content)
         test.assertThrows(fn() { site.load(root, {strict: false}) }, "ssg.config")

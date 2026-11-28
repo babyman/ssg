@@ -249,3 +249,30 @@ CSS classes and normally escaped token text keep all code inert. Input and
 highlight output limits augment existing Markdown validation. No network,
 compiler invocation, source execution, or library installation is part of this
 feature. See [inspection/highlighting](highlighting.md) for scope and limits.
+
+
+## Deployment paths and first-release filename policy — 2026-11-27
+
+Existing string/path operations are sufficient for a bounded application-owned
+deployment URL contract. site.url now accepts an optional ASCII directory mount;
+site.base_path is derived without a trailing slash. The prior limited ASCII
+host-character policy remains, rather than claiming a full URL/authority parser.
+No library install, native API, runtime rebuild, or external request was needed.
+
+ssg.urls validates the mount, prefixes logical public paths, and joins canonical
+URLs. Page.route, registry lookups/aliases, and output paths remain logical;
+Page.url, navigation, resolved menus, rewritten Markdown, and heading catalogs
+use deployed URLs. TOC fragments remain local. Templates receive base_path and
+a boolean canonical-presence flag because empty strings are truthy in Mustache.
+Custom literal layout URLs and byte-copied asset dependencies are not rewritten.
+
+The first-release published filename policy is explicitly ASCII. Unicode and
+percent-encoded filenames remain deferred; Unicode heading fragment encoding
+is separately supported. Tests now enforce source-name restrictions even with
+an explicit route override, closing an application policy bypass. Physical
+project/config/input root paths remain filesystem paths, not URL components.
+
+Root and /docs configurations of the documentation example produce the same
+physical output paths and asset bytes. Full HTML URL/fragment/canonical checks
+and repeated hash snapshots pass for both mounts. See [deployment](deployment.md)
+for authoring semantics, API contracts, limitations, and reproducible commands.

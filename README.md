@@ -41,12 +41,14 @@ and Mustache clutches. No Rust build or runtime installation is needed.
 "$SLUG_HOME/target/release/slug" src/main.slug check --project examples/minimal
 "$SLUG_HOME/target/release/slug" src/main.slug build --project examples/minimal
 "$SLUG_HOME/target/release/slug" src/main.slug build --project examples/documentation
+"$SLUG_HOME/target/release/slug" src/main.slug check --project examples/documentation --config site-subpath.toml
 "$SLUG_HOME/target/release/slug" src/main.slug build --project examples/configured
 "$SLUG_HOME/target/release/slug" src/main.slug check --project examples/configured --drafts
 "$SLUG_HOME/target/release/slug" tests/all.slug
 ```
 
-Serve or deploy the resulting `dist/` with any static host at the domain root.
+Serve or deploy the resulting `dist/` contents with any static host at the
+configured root or subpath mount.
 The generated site needs no Slug runtime. Paths supplied to `--project` resolve
 from the working directory. Input paths and output paths use POSIX semantics.
 
@@ -56,7 +58,9 @@ Use `content/` if present, otherwise the project directory. Only lowercase
 `.md` files become pages. Hidden files/directories are excluded. In project-root
 fallback mode, reserved top-level directories (including docs, src, tests, templates, assets, data and output)
 are also excluded. Inferred and explicit URL paths currently use ASCII letters,
-digits, dots, hyphens, underscores, and slash separators. Symlinks and special
+digits, dots, hyphens, underscores, and slash separators. This policy also applies
+to Markdown source names with explicit routes; Unicode/encoded filenames are
+explicitly deferred. Symlinks and special
 files are rejected.
 
 `index.md` becomes `dist/index.html`; `about.md` becomes
@@ -75,8 +79,8 @@ Global `assets/` files are copied under `dist/assets/`, byte for byte.
 `assets/ssg.css` is reserved for built-in styling.
 Use source-relative `.md` links or generated URLs such as `/guide/`. Generated
 local targets are validated. Referenced local files are copied at their path
-relative to content; shared references produce one copy. The built-in presentation
-assumes root hosting.
+relative to content; shared references produce one copy. Root and [subpath deployments](docs/deployment.md) are supported through site.url;
+custom layouts use site.base_path for static resource URLs.
 
 Markdown is limited to 64 KiB per document; copied assets to 8 MiB each.
 The complete output plan is held in memory; aggregate memory is not bounded.

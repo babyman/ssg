@@ -1,0 +1,24 @@
+[site]
+url = "https://example.com/docs/"
+title = "Slug documentation"
+description = "Learn Slug with portable Markdown documentation"
+language = "en"
+
+[markdown]
+highlight = true
+
+[defaults]
+template = "home"
+
+[menus]
+main = [
+    { label = "Home", page = "index.md" },
+    { label = "Language guide", page = "guide/index.md" },
+    { label = "Library reference", page = "guide/api/library.md" },
+    { label = "GitHub", url = "https://github.com/sluglang/slug-rs" },
+]
+footer = [
+    { label = "Build flow", url = "/guide/#build-flow" },
+    { label = "Hello world", page = "guide/hello.md" },
+    { label = "Library reference", page = "guide/api/library.md" },
+]

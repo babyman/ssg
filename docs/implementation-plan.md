@@ -7,7 +7,8 @@ delivery against it; it does not make the entire brief part of the current
 implementation. Checked items have implementation or recorded verification.
 Unchecked items remain work, including acceptance checks.
 
-Current position: milestones 2 and 3 are complete, with 140 passing Slug tests.
+Current position: milestones 2–4 are complete, with 149 passing Slug tests.
+Deployment base-path support from milestone 5 is implemented and verified.
 Custom templates, hierarchical navigation, named menus, and nested JSON/TOML
 data are implemented and verified. Milestone 4’s public Markdown document API dependency is now verified, and
 page rendering uses the typed tree. Source-relative document links and generated
@@ -141,7 +142,7 @@ Any further upstream library changes require separate scope and the runtime rule
 - [x] Validate missing documents and generated global-asset URLs without network requests.
 - [x] Validate referenced content-local assets without network requests.
 - [x] Publish referenced local assets at content-relative paths and include them in collision checks.
-- [ ] Define and test URL component encoding and Unicode filename behavior before relaxing ASCII limits.
+- [x] Define/test the first-release ASCII filename policy; explicitly defer Unicode/encoded filenames while retaining Unicode fragments.
 - [x] Specify heading normalization, Unicode handling, and duplicate-ID disambiguation.
 - [x] Add deterministic heading anchors, fragment validation, and nested tables of contents.
 - [x] Extract plain text and fenced code blocks through verified public APIs.
@@ -161,7 +162,7 @@ Acceptance checks:
 
 - [ ] Establish the website's source content and presentation in the intended location.
 - [ ] Build the homepage, getting-started material, introductory tutorial, and language guide.
-- [ ] Complete deployment base-path handling across links, navigation, templates, and assets.
+- [x] Complete deployment base-path handling across links, navigation, templates, and assets.
 - [ ] Generate search JSON from extracted text and add browser-side search presentation.
 - [ ] Generate sitemap.xml using a validated canonical site URL.
 - [ ] Exclude drafts and redirect aliases from the appropriate generated indexes.
@@ -172,7 +173,7 @@ Acceptance checks:
 Acceptance checks:
 
 - [ ] Generate the website entirely through SSG without external Markdown/template processors.
-- [ ] Test both domain-root and subpath deployments, including canonical URLs and assets.
+- [x] Test both domain-root and subpath deployments, including canonical URLs and assets.
 - [ ] Verify search and sitemap contents, deterministic output, and absence of invented build timestamps.
 - [ ] Verify CI fails on invalid documentation.
 - [ ] Review a concrete deployment artifact before any requested publication.
@@ -236,7 +237,7 @@ Acceptance checks:
 
 ## Next implementation session
 
-Milestone 3 is complete. All 140 Slug tests and CLI/HTML fixtures pass. The
+Milestones 3 and 4 are complete. All 149 Slug tests and CLI/HTML fixtures pass. The
 four-page documentation example uses custom layouts, navigation, ordered main/
 footer menus, nested TOML release data, and a JSON platform list. Repeated builds
 produce identical hashes; checks do not write; validation failures preserve output.
@@ -253,12 +254,19 @@ code inspection and opt-in Slug highlighting now use public APIs and a bounded
 application-owned tokenizer/renderer adapter. All snippets remain inert and
 unknown languages retain escaped plain output.
 
-The remaining milestone-4 item is the explicit filename/URL encoding policy
-before relaxing ASCII paths. Keep that gate visible: Unicode heading fragments
-are supported, while Unicode/encoded filenames still fail. Resolve or explicitly
-defer that scope before moving to production-site deployment/search/sitemaps.
-Keep the current ASCII path policy until encoding rules are separately tested.
-Upstream runtime/library changes still require separate scope and confirmation.
+The first-release path policy is now explicit: publishable filenames remain
+ASCII, including Markdown sources with explicit route overrides. Unicode/encoded
+filenames are deferred; Unicode heading fragments remain supported.
+
+Deployment prefixes derived from site.url now apply to generated URLs, menus,
+navigation, assets, and canonical links. Logical routes/outputs remain unchanged.
+The documentation example has root and site-subpath.toml configurations.
+
+Continue milestone 5 with search JSON/browser presentation and sitemap.xml using
+validated deployed/canonical URLs. Define draft/hidden/alias index inclusion and
+resource limits before implementation. Production website content/location and
+CI/deployment documentation remain later checklist work. Do not publish without
+an explicit request and concrete artifact review.
 
 Keep registry-before-render validation, contained source loading, deterministic
 output, failure preservation, and non-writing check guarantees. Continue logging

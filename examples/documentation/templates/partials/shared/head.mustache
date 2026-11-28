@@ -3,5 +3,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{page.title}} | {{site.title}}</title>
     <meta name="description" content="{{page.description}}">
-    <link rel="stylesheet" href="/assets/ssg.css">
+    <link rel="stylesheet" href="{{site.base_path}}/assets/ssg.css">
+    {{#page.has_canonical_url}}<link rel="canonical" href="{{page.canonical_url}}">{{/page.has_canonical_url}}
 </head>

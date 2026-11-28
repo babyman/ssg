@@ -6,6 +6,7 @@ val diagnostic = import("ssg.diagnostics")
 val sections = import("ssg.sections")
 val templates = import("ssg.templates")
 val routes = import("ssg.routes")
+val urls = import("ssg.urls")
 val {each, contains} = import("slug.std")
 
 export type Page = {
@@ -64,7 +65,7 @@ val stringList = fn(raw:map, key:str, source:str):list<str> {
 export val resolve = fn(document:frontmatter.SourceDocument, config:configuration.SiteConfig, inherited:sections.Defaults|nil = nil):Page {
     val raw = document.frontmatter
     val source = document.origin
-    val reserved = ["source", "origin", "markdown", "bodyLine", "html", "text", "code_blocks", "route", "output", "canonical_url", "metadata", "templateSource", "section"]
+    val reserved = ["source", "origin", "markdown", "bodyLine", "html", "has_canonical_url", "text", "code_blocks", "route", "output", "canonical_url", "metadata", "templateSource", "section"]
     each(reserved, fn(key:str) {
         if (raw[key] != nil) { diagnostic.content(source, key, "reserved for the generator") }
     })
@@ -97,17 +98,19 @@ export val resolve = fn(document:frontmatter.SourceDocument, config:configuratio
     each(strings.sort(keys(raw)), fn(key:str) {
         if (!contains(recognized, key)) { metadata = metadata + {[key]: raw[key]} }
     })
+    // Explicit routes do not relax the publishable source filename policy.
+    paths.urlPath(document.source)
     val routing = if (raw.url == nil) { routes.infer(document.source, config.cleanUrls) }
         else { routes.parse(text(raw, "url", "", source), source) }
     val siteUrl:str = config.site.url
-    val canonicalBase = if (paths.ends(siteUrl, "/")) { siteUrl[0:len(siteUrl) - 1] } else { siteUrl }
+    val basePath:str = config.site.base_path
     {
         source: document.source, origin: source, markdown: document.markdown, bodyLine: document.bodyLine,
         title: pageTitle, description: description, template: template,
         templateSource: templateSource, section: sections.directory(document.source), order: order,
         draft: draft, hidden: hidden, tags: tags, aliases: aliases, metadata: metadata,
-        route: routing.route, url: routing.route,
-        canonical_url: if (siteUrl == "") { "" } else { canonicalBase + routing.route },
+        route: routing.route, url: urls.deploy(routing.route, basePath),
+        canonical_url: urls.canonical(siteUrl, routing.route),
         output: routing.output,
     }
 }

@@ -47,7 +47,7 @@ template = "default"
 | site.title | Project path's last component, or Website for . | Escaped in the built-in title and available in config.site. |
 | site.description | Empty | Escaped in the description meta tag. |
 | site.language | en | Escaped in the HTML language attribute. |
-| site.url | Empty | Optional root-hosted http(s) URL metadata; no canonical links or sitemap are generated yet. |
+| site.url | Empty | Optional http(s) public mount URL; derives base_path and canonical links. See [deployment](deployment.md). |
 | paths.content | content if present, otherwise project root | An explicitly configured content directory must exist. |
 | paths.assets | assets | Optional directory, copied to output/assets. |
 | paths.templates | templates | Selected Mustache layouts and referenced partials are loaded from this directory. |
@@ -63,9 +63,10 @@ template = "default"
 All known fields are type-checked even in non-strict mode. Arbitrary site
 metadata, including nested tables, is preserved in config.site and passed
 to the renderer. site.base_path is generator-owned and cannot be supplied.
-It is currently the empty string. Blank titles/languages are rejected.
-The URL implementation currently accepts a limited ASCII host syntax and
-root deployment only; full URL handling and subpath deployment are deferred.
+It is derived from the optional path in site.url and has no trailing slash.
+Blank titles/languages are rejected.
+The URL implementation accepts a limited ASCII host/path syntax and supports
+root/subpath deployment; broad URL/Unicode filename handling remains deferred.
 
 With clean_urls=false, about.md produces about.html at /about.html.
 index.md still produces index.html at /, and guide/index.md still produces
