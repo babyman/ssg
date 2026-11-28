@@ -34,7 +34,7 @@ failures before changing the environment.
 - Run: "$SLUG_HOME/target/release/slug" src/main.slug build --project website
 - Validate: "$SLUG_HOME/target/release/slug" src/main.slug check --project website
 - Tests: "$SLUG_HOME/target/release/slug" tests/all.slug
-  Browser client tests: node --test tests/search-client.test.js
+  Browser client tests: node --test tests/search-client.test.js tests/code-copy.test.js
   Live preview checks: python3 tests/check-preview.py (existing HTTP/TCP native
   support and Python without optimization; ephemeral loopback ports).
   Native watch checks: python3 tests/check-watch.py (macOS watch support required;
@@ -72,6 +72,8 @@ failures before changing the environment.
   not an input installed into user projects; Node is only needed for client tests.
   Global assets/ is optional; output defaults to dist/ and requires SSG ownership.
 - Own website: website/ is a normal SSG project documenting this generator.
+  Its shared head loads assets/code-copy.js to add progressive hover/focus/touch
+  copy controls to pre/code snippets; client regressions cover clipboard outcomes.
   See website/README.md and docs/website.md. site.toml targets the proposed
   https://ssg.sluglang.org/ canonical URL; site-preview.toml uses an example /ssg
   mount for verification. Hosting/DNS setup is documented in docs/github-pages.md.

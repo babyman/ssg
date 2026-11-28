@@ -18,6 +18,6 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '22'
-      - name: Test browser search interactions
-        run: node --test tests/search-client.test.js
+      - name: Test browser interactions
+        run: node --test tests/search-client.test.js tests/code-copy.test.js
 

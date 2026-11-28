@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add hover/focus copy icons to website code snippets, with touch visibility,
+  exact text copying, accessible feedback, and clipboard failure handling.
 - Automatically verify and deploy Pages when pushes or merges to master change
   website/; retain manual dispatch with verification-only runs by default.
 - Follow the repository transfer to sluglang/ssg: update the Pages project URL,

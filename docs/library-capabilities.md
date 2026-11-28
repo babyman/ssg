@@ -470,3 +470,15 @@ Hosted transfer verification (46170713437) and deployment (46170781090) pass in
 sluglang/ssg. All 22 public files at https://sluglang.github.io/ssg/ match the
 reviewed artifact. The existing release and URL contracts required configuration
 changes only; no library defect was observed.
+
+
+## Website copy controls — 2026-11-28
+
+The existing global-asset and shared-template contracts publish the website's
+code-copy.js without Slug/runtime changes. Browser enhancement reads code text,
+uses Clipboard.writeText on explicit button activation, and preserves normal
+selection when unsupported. Six new clipboard/DOM regressions bring browser
+coverage to 16 tests; artifact checks verify the deferred script at root/subpath
+mounts. Native browser/clipboard interaction remains unverified due to unavailable
+browser access and missing computer-use permissions. No Slug library defect or
+new server-side capability was needed.

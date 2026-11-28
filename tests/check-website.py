@@ -18,6 +18,7 @@ class Page(HTMLParser):
         self.lang = ""
         self.has_title = False
         self.search_indexes = []
+        self.copy_scripts = []
         self.feed(text)
 
     def handle_starttag(self, tag, attributes):
@@ -37,6 +38,9 @@ class Page(HTMLParser):
             return
         if "data-ssg-search" in attrs:
             self.search_indexes.append(attrs.get("data-index"))
+        if tag == "script" and attrs.get("src", "").endswith("/assets/code-copy.js"):
+            assert "defer" in attrs, "code-copy script must defer until the code markup is parsed"
+            self.copy_scripts.append(attrs["src"])
         for key in ("href", "src"):
             if key in attrs:
                 assert attrs[key], f"empty {key}"
@@ -57,6 +61,7 @@ def verify(directory, base_path, canonical):
         expected = [canonical.rstrip("/") + logical] if canonical else []
         assert page.canonicals == expected, f"{url}: unexpected canonical URL"
         assert page.search_indexes == [base_path + "/search.json"], f"{url}: search form missing"
+        assert page.copy_scripts == [base_path + "/assets/code-copy.js"], f"{url}: copy script missing or duplicated"
         pages[url] = page
     assert pages, "no HTML pages"
     for url, page in pages.items():

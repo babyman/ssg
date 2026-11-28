@@ -12,6 +12,14 @@ frontmatter, sections, named menus, custom Mustache layouts/partials, JSON/TOML
 data, highlighted inert code, source-relative links, heading anchors/TOCs, static
 search, and a content-local starter configuration download.
 
+The shared head partial loads website/assets/code-copy.js for homepage and
+documentation code blocks. The progressive enhancement wraps pre/code blocks
+with a hover/focus copy icon, visible touch controls, and accessible success/error
+feedback. It copies code.textContent without altering highlighted spans or
+whitespace, and keeps normal selection when clipboard support is unavailable.
+The client requires browser Clipboard API support and a permitted secure context;
+see the [Clipboard API contract](https://developer.mozilla.org/en-US/docs/Web/API/Clipboard/writeText).
+
 No generator implementation changes were required to build it. Three ordinary
 Slug regression tests now plan the real authored site, ensuring that future
 source/config/template/reference changes continue to pass the public stages.

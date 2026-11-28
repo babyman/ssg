@@ -7,7 +7,7 @@ delivery against it; it does not make the entire brief part of the current
 implementation. Checked items have implementation or recorded verification.
 Unchecked items remain work, including acceptance checks.
 
-Current position: milestones 2–4 are complete, with 169 passing Slug tests and 10 passing browser-client tests.
+Current position: milestones 2–4 are complete, with 169 passing Slug tests and 16 passing browser-client tests.
 The user resumed GitHub Pages publishing as a POC and selected the complete
 Slug v0.5.0 release. Verification and deployment passed; the POC is live at
 https://sluglang.github.io/ssg/ with HTTPS enforced.
@@ -168,6 +168,7 @@ Acceptance checks:
 - [x] Complete deployment base-path handling across links, navigation, templates, and assets.
 - [x] Generate search JSON from extracted text and add browser-side search presentation.
 - [x] Keep search result links visible during pointer activation and cover focus/keyboard dismissal with client regressions.
+- [x] Add hover/focus copy icons to website code blocks, touch controls, exact text copying, and client failure/retry regressions.
 - [x] Generate sitemap.xml using a validated canonical site URL.
 - [x] Exclude drafts and redirect aliases from the appropriate generated indexes.
 - [ ] Decide whether to implement alias redirect pages; alias collision protection is required regardless.
@@ -250,7 +251,7 @@ Acceptance checks:
 
 ## Next implementation session
 
-Milestones 3 and 4 are complete. All 169 Slug tests, 10 client tests, and CLI/HTML
+Milestones 3 and 4 are complete. All 169 Slug tests, 16 client tests, and CLI/HTML
 fixtures pass. The four-page documentation example uses custom layouts, navigation, ordered main/
 footer menus, nested TOML release data, and a JSON platform list. Repeated builds
 produce identical hashes; checks do not write; validation failures preserve output.
@@ -321,7 +322,7 @@ Run focused tests for changed behavior, followed by the application suite:
 
 ```sh
 "$SLUG_HOME/target/release/slug" tests/all.slug
-node --test tests/search-client.test.js
+node --test tests/search-client.test.js tests/code-copy.test.js
 python3 tests/check-preview.py
 python3 tests/check-watch.py
 "$SLUG_HOME/target/release/slug" src/main.slug check --project examples/minimal

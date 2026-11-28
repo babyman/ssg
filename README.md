@@ -71,7 +71,7 @@ and Mustache clutches. No Rust build or runtime installation is needed.
 "$SLUG_HOME/target/release/slug" src/main.slug build --project examples/configured
 "$SLUG_HOME/target/release/slug" src/main.slug check --project examples/configured --drafts
 "$SLUG_HOME/target/release/slug" tests/all.slug
-node --test tests/search-client.test.js
+node --test tests/search-client.test.js tests/code-copy.test.js
 python3 tests/check-preview.py
 python3 tests/check-watch.py
 ```

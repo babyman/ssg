@@ -43,4 +43,6 @@ Slugs of accented headings can be linked with literal Unicode or UTF-8 percent e
 
 Enable `markdown.highlight = true` to color Slug code blocks. Unknown languages stay escaped. Raw HTML remains escaped, and code in documents is never executed by a normal build.
 
+On this website, hover over a code block to reveal its copy icon. Keyboard focus reveals the same button; touch devices keep it visible. Copying preserves the snippet's indentation and line breaks, with a short confirmation when it succeeds. If clipboard access is unavailable, select and copy the text normally.
+
 Read [configuration](../reference/configuration.md) for the switches and limits.

@@ -1771,3 +1771,40 @@ Pages deployment (9s). Downloaded its artifact and verified 15 HTML/search/sitem
 entries, then fetched all 22 public files over HTTPS; every SHA-256 matches.
 No manual dispatch was used. This verifies the master/website push path used by
 merges; no artificial pull request was created solely to test a merge.
+
+
+## Hover copy controls for website code snippets — 2026-11-28
+
+Added website/assets/code-copy.js, loaded once with defer by the shared head
+partial for homepage/docs layouts. Progressive enhancement wraps nonempty
+pre/code snippets and adds a copy SVG button outside code, with no renderer or
+Markdown-tree changes. Exact code.textContent preserves highlighted text,
+indentation, Unicode, entities, and trailing newlines. Controls appear on hover
+or keyboard focus, remain visible on touch/coarse-pointer devices, and are hidden
+when printing. The wrapper keeps controls outside the horizontal scroll area.
+
+Clipboard writes start synchronously within the click gesture. Success changes
+the icon to a check and announces Copied; denied/synchronous failures announce
+manual-copy guidance and allow retry. Pending writes ignore duplicate presses;
+feedback resets after 2.5 seconds. Unsupported clipboard APIs and empty blocks
+retain original markup. Code DOM is never replaced or inserted via innerHTML,
+and no deprecated clipboard fallback or automatic clipboard read/write is used.
+
+Six new Node DOM/clipboard tests pass, alongside the ten search tests. Client CI
+and the complete verifier run both suites. Artifact validation now requires the
+correct deferred copy-script URL exactly once on every page, covering both root
+and subpath configurations. The full gate passes 169 Slug tests, 16 client tests,
+six Python checks, deterministic builds, non-writing checks, and link-failure cases.
+
+No new Slug syntax/API struggle or library defect occurred; this is a website
+presentation enhancement using the existing asset/template contracts. Browser
+inventory still reports the access host unavailable, and Safari access reports
+Computer Use permissions are not granted. Actual hover/touch/system-clipboard
+interaction is therefore unverified; tests use clipboard doubles, not the user's
+clipboard. The browser source contract was checked against the Clipboard API
+writeText documentation (secure context and permission failures). No runtime or
+native library was changed. The automatic website deployment will be checked
+after pushing the verified change.
+
+Commands: node --test tests/search-client.test.js tests/code-copy.test.js;
+python3 scripts/verify-website.py; git diff --check. All passed locally.
