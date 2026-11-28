@@ -1672,3 +1672,11 @@ GitHub CLI authentication is now available, and existing SSH access can push
 workflow files without expanding the CLI OAuth token's scopes. Hosted release
 verification and Pages activation are the next checks; results will be recorded
 once the workflow executes.
+
+
+GitHub validation caught a workflow-context error before dispatch: runner.temp
+is not allowed in jobs.build.env (HTTP 422, line 29). Local YAML parsing does
+not validate expression context availability. Moved release path construction
+into the install step using RUNNER_TEMP and exported SLUG_HOME through GITHUB_ENV.
+This is a GitHub Actions configuration error, not a Slug/release defect. The first
+invalid-workflow check was run 46164933883; no runtime or deployment executed.

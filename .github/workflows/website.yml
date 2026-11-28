@@ -26,7 +26,6 @@ jobs:
       contents: read
       pages: read
     env:
-      SLUG_HOME: ${{ runner.temp }}/slug-0.5.0-linux-x86_64
       PYTHONOPTIMIZE: '0'
     outputs:
       canonical: ${{ steps.target.outputs.canonical }}
@@ -41,10 +40,12 @@ jobs:
       - name: Install the pinned complete Slug release
         run: |
           release_archive="$RUNNER_TEMP/slug-0.5.0-linux-x86_64.tar.gz"
+          release_home="$RUNNER_TEMP/slug-0.5.0-linux-x86_64"
           curl --fail --location --retry 3 --output "$release_archive" https://github.com/sluglang/slug-rs/releases/download/v0.5.0/slug-0.5.0-linux-x86_64.tar.gz
           printf '%s  %s\n' '2feef61d9e72282ce0bf37b67b2ca6d6c05e582b5dd8c1f8a8426aa17938b476' "$release_archive" | sha256sum --check --strict
           tar -xzf "$release_archive" -C "$RUNNER_TEMP"
-          test -x "$SLUG_HOME/bin/slug"
+          test -x "$release_home/bin/slug"
+          printf 'SLUG_HOME=%s\n' "$release_home" >> "$GITHUB_ENV"
       - name: Verify the generator and authored website
         run: python3 scripts/verify-website.py --runtime-layout release
       - name: Read configured Pages settings
