@@ -1808,3 +1808,12 @@ after pushing the verified change.
 
 Commands: node --test tests/search-client.test.js tests/code-copy.test.js;
 python3 scripts/verify-website.py; git diff --check. All passed locally.
+
+
+The copy-controls feature was committed as 0fef03e and automatically published
+by push-triggered run 46174463766. Build verification, packaging, and deployment
+all passed. Downloaded its artifact and validated all 15 pages, search/sitemap
+entries, and exactly one correctly mounted deferred copy script per page. All
+23 public files match live HTTPS bytes, including assets/code-copy.js and its
+hover/focus/touch stylesheet. This verifies publication, not actual browser
+clipboard permission/hover interaction; the UI limitation above remains open.

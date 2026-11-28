@@ -482,3 +482,9 @@ coverage to 16 tests; artifact checks verify the deferred script at root/subpath
 mounts. Native browser/clipboard interaction remains unverified due to unavailable
 browser access and missing computer-use permissions. No Slug library defect or
 new server-side capability was needed.
+
+
+Push run 46174463766 publishes the website copy controls successfully using the
+existing v0.5.0 release. Artifact checks pass and all 23 public HTTPS files match.
+Native browser hover/clipboard verification remains unavailable; no runtime or
+library change was needed.
