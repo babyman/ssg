@@ -1729,3 +1729,17 @@ artifact also passes the 15-page HTML/search/sitemap checker with /ssg and the
 new canonical host. No new Slug syntax/API struggle or library defect occurred;
 this is an application ownership/URL configuration change. Hosted execution and
 live checks will confirm the transferred workflow after pushing the update.
+
+
+Transfer verification run 46170713437 passed in sluglang/ssg. Downloaded its
+verified-website artifact and checked all 15 HTML/search/sitemap entries and
+23 files, with no symbolic/hard links. Deployment run 46170781090 then passed:
+build 24s, packaging 7s, deployment 10s. Fetched all 22 public files from
+https://sluglang.github.io/ssg/ over HTTPS and compared SHA-256 values with the
+reviewed artifact; every file matches. The canonical/sitemap host is corrected.
+The workflow's existing upstream Node deprecation annotations remain nonblocking.
+The source/config transfer commit is 5c7c3bb. Local origin and active docs now
+use sluglang/ssg; former-owner strings remain only in historical evidence and the
+explicit rejection test. No runtime/library changes, DNS writes, Pages setting
+changes, or new Slug defects were involved. Browser interaction/visual review
+remains unavailable as previously recorded.

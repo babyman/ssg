@@ -464,3 +464,9 @@ Pages selection rejects the former owner's host. Local Slug/client/Python tests
 and the organization-project artifact checks pass. This is an application URL
 configuration update, not a library defect; historical release evidence above
 remains attributable to the earlier repository name.
+
+
+Hosted transfer verification (46170713437) and deployment (46170781090) pass in
+sluglang/ssg. All 22 public files at https://sluglang.github.io/ssg/ match the
+reviewed artifact. The existing release and URL contracts required configuration
+changes only; no library defect was observed.

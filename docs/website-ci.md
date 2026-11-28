@@ -117,3 +117,14 @@ Configure ssg.sluglang.org and its certificate/DNS using [hosting setup](github-
 then rerun deploy=true. Metadata selects the root config without rewriting source.
 For future Slug upgrades, update the versioned archive URL, installation directory,
 and pinned SHA-256 together, then run deploy=false before publishing.
+
+
+## Organization repository transfer
+
+The repository is now sluglang/ssg and origin uses that URL. After the transfer,
+[verification run 46170713437](https://github.com/sluglang/ssg/actions/runs/46170713437)
+and [deployment run 46170781090](https://github.com/sluglang/ssg/actions/runs/46170781090)
+both passed. The new live project URL is https://sluglang.github.io/ssg/.
+All 22 public files match the reviewed organization artifact byte-for-byte,
+including the updated canonical URLs and sitemap. Existing HTTPS/Pages settings
+were retained; no DNS or custom-domain changes were needed.

@@ -293,8 +293,8 @@ workflow now installs its checksum-pinned complete Linux archive without compili
 Rust or staging native libraries. The workflow targets the default
 sluglang.github.io/ssg/ mount or the configured
 custom root using Pages metadata. Local checks and hosted release verification
-pass. Run 46165042024 verified the source/artifact; its uploaded artifact was
-reviewed before successful deployment run 46165147091. All 22 public files match
+pass. Run 46170713437 verified the source/artifact; its uploaded artifact was
+reviewed before successful deployment run 46170781090. All 22 public files match
 the artifact over HTTPS at sluglang.github.io/ssg/. The custom-domain/DNS switch
 and browser visual/interaction review remain open. Alias redirect generation remains a
 separate decision. Do not publish without an explicit request and concrete
