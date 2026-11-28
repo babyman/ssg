@@ -12,7 +12,7 @@ SSG is a static site generator written in Slug. This website uses the same sourc
 
 Markdown discovery, TOML frontmatter and sections, custom Mustache layouts/partials, hierarchical navigation, named menus, JSON/TOML data, source-relative links and local assets, heading anchors/TOCs, Slug highlighting, search, sitemaps, and root/subpath deployment URLs are implemented.
 
-The project includes Slug contract/regression tests and browser-client interaction tests. This website is a real authored project used to exercise the public build pipeline.
+The project includes Slug contract/regression tests, browser-client interaction tests, and a loopback preview command for a fixed generated snapshot. This website is a real authored project used to exercise the public build pipeline.
 
 ## Current boundaries
 
@@ -20,7 +20,7 @@ The project includes Slug contract/regression tests and browser-client interacti
 - Publishable filenames and URL path segments remain ASCII. Unicode heading text/fragments follow a separate policy.
 - Alias paths are reserved for collision safety, but redirect pages are not generated.
 - Raw Markdown HTML is escaped. Slug highlighting is a tolerant display tokenizer, not a compiler or semantic validator.
-- There is no native preview/watch, incremental cache, init, or clean command yet.
+- Preview builds once; stop and restart after edits. There is no watch, incremental cache, init, or clean command yet.
 - Normal builds never execute documentation code. Executable examples and stronger extension contracts are future work.
 - Final output and aggregate memory are not bounded by per-input limits.
 - Publication assumes a single writer and a stable source tree. Concurrent hostile filesystem changes and crash-safe directory exchange are outside the guarantee.

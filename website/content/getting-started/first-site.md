@@ -68,12 +68,12 @@ The output includes `index.html`, `guide/index.html`, built-in styling, `search.
 
 ## View it locally
 
-Use any static HTTP server. For example, if Python is available:
+Build and preview the site with the existing Slug HTTP/TCP installation:
 
 ```sh
-python3 -m http.server 8000 --bind 127.0.0.1 --directory my-site/dist
+"$SLUG_HOME/target/release/slug" src/main.slug serve --project my-site --port 8000
 ```
 
-Open `http://127.0.0.1:8000/`. Search uses a same-origin HTTP request; opening HTML directly through `file://` is not its supported transport. This manual server is separate from SSG; native preview/watch commands are not implemented yet.
+Open the printed `http://127.0.0.1:8000/` URL. Search uses a same-origin HTTP request; opening HTML directly through `file://` is not its supported transport. Ctrl-C stops preview. Stop and restart after edits: this command serves a fixed generated snapshot and does not watch files yet. Use `--port 0` to choose a free port automatically.
 
 Next, [write richer content](../guides/content.md), [customize the layout](../guides/presentation.md), or [prepare for deployment](../guides/publishing.md).

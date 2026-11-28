@@ -31,3 +31,8 @@ account, remote registration, Git commit, source synchronization, or external
 publication is part of it. [CI definitions and a complete local gate](website-ci.md) are prepared. Remaining
 work includes activating an approved runner, GitHub Pages/DNS setup, and visual
 review when a browser surface is available.
+
+Deployment activation is parked at the user's request while developer experience
+is improved. Native build-once [preview](preview.md) now serves the generated
+website on loopback, including its example-host subpath configuration. Restart
+preview after edits; watch support remains future work.

@@ -1,27 +1,31 @@
 val paths = import("ssg.paths")
 val {contains} = import("slug.std")
+val strings = import("slug.string")
 
 export val help:str = 'Slug Site Generator
-Usage: slug src/main.slug <build|check> [options]
+Usage: slug src/main.slug <build|check|serve> [options]
   --project <directory>   Project directory (default: .)
   --config <file>         Project-relative TOML file (default: site.toml)
   --output <directory>    Project-relative output override (default: dist)
   --drafts                Include draft pages in this build
   --strict                Reject unknown configuration properties (default)
   --no-strict             Warn about unknown properties
+  --port <number>         Preview port (serve only; default: 8000, 0: automatic)
   --help                  Show this help
+Serve builds once, binds to 127.0.0.1, and stops on Ctrl-C. Watch is not yet supported.
 '
 
 export val parse = fn(args:list<str>):map {
     if (len(args) == 0 || args == ["--help"] || args == ["help"]) {
-        return {help: true, command: "", project: ".", overrides: {}}
+        return {help: true, command: "", project: ".", overrides: {}, port: 8000}
     }
     val command = args[0]
-    if (command != "build" && command != "check") { paths.fail("unknown command: $command (use --help)") }
+    if (command != "build" && command != "check" && command != "serve") { paths.fail("unknown command: $command (use --help)") }
     var project = "."
     var overrides:map = {}
     var seen:list<str> = []
     var helpRequested = false
+    var port:num = 8000
     val consume = fn(i:num):nil {
         if (i == len(args)) { return nil }
         val option = args[i]
@@ -35,17 +39,29 @@ export val parse = fn(args:list<str>):map {
         } else if (option == "--strict" || option == "--no-strict") {
             overrides = overrides + {strict: option == "--strict"}
             recur(i + 1)
-        } else if (option == "--project" || option == "--config" || option == "--output") {
+        } else if (option == "--project" || option == "--config" || option == "--output" || option == "--port") {
             if (i + 1 == len(args) || paths.starts(args[i + 1], "--") || args[i + 1] == "") {
                 paths.fail("expected a value after $option")
             }
             val value = args[i + 1]
-            if (option == "--project") { project = value }
+            if (option == "--port") {
+                if (command != "serve") { paths.fail("--port is only supported by serve") }
+                val digits = fn(n:num):bool {
+                    if (n == len(value)) { true }
+                    else if (value[n] >= "0" && value[n] <= "9") { recur(n + 1) }
+                    else { false }
+                }
+                val parsed = strings.toInt(value)
+                if (len(value) > 5 || !digits(0) || parsed == nil) { paths.fail("--port expects an integer from 0 to 65535") }
+                if (parsed < 0 || parsed > 65535) { paths.fail("--port expects an integer from 0 to 65535") }
+                port = parsed
+            }
+            else if (option == "--project") { project = value }
             else if (option == "--config") { overrides = overrides + {config: value} }
             else { overrides = overrides + {output: value} }
             recur(i + 2)
         } else { paths.fail("unknown option: $option (use --help)") }
     }
     consume(1)
-    {help: helpRequested, command: command, project: project, overrides: overrides}
+    {help: helpRequested, command: command, project: project, overrides: overrides, port: port}
 }

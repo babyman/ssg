@@ -9,12 +9,14 @@ order = 20
 Run the entrypoint from the SSG checkout with the configured release executable:
 
 ```sh
-"$SLUG_HOME/target/release/slug" src/main.slug <build|check> [options]
+"$SLUG_HOME/target/release/slug" src/main.slug <build|check|serve> [options]
 ```
 
 ## Commands
 
 `check` loads and plans the complete project without publishing output. `build` performs the same validation, stages files, and replaces an owned output directory. `--help` prints usage.
+
+`serve` builds and publishes, then previews that generated snapshot on `127.0.0.1`. Open the printed URL, which includes any configured deployment prefix. Ctrl-C stops the server. Stop and restart after edits; a separate build does not update the active snapshot. Preview requires the installed HTTP/TCP clutches and matching native TCP library.
 
 ## Options
 
@@ -26,6 +28,7 @@ Run the entrypoint from the SSG checkout with the configured release executable:
 | --drafts | Include draft HTML for this build |
 | --strict | Reject unknown generator properties |
 | --no-strict | Warn about unknown properties |
+| --port number | Preview port for serve only; defaults to 8000; 0 chooses a free port |
 | --help | Show usage |
 
 Values use separate arguments, not `--name=value`. Duplicate options and conflicting strict flags fail. Invalid input produces a nonzero runner exit with source diagnostics where available.
@@ -38,4 +41,4 @@ Values use separate arguments, not `--name=value`. Duplicate options and conflic
 "$SLUG_HOME/target/release/slug" src/main.slug build --project my-site --drafts
 ```
 
-Draft inclusion does not add drafts to search or sitemap indexes. There is no native serve, watch, init, or clean command yet. Use a separate static server for local viewing, as shown in the [tutorial](../getting-started/first-site.md#view-it-locally).
+Draft inclusion does not add drafts to search or sitemap indexes. Preview serves only generated files; source files, ownership markers, directory listings, and files subsequently added to output remain unavailable. There is no watch, init, or clean command yet. Try preview in the [tutorial](../getting-started/first-site.md#view-it-locally).

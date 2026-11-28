@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Add build-once `serve` with loopback binding, `--port` selection, deployment
+  prefixes, GET/HEAD, binary assets, and clean SIGINT/SIGTERM shutdown.
+- Serve only the successful generated snapshot; reject traversal/private paths
+  and keep source files, ownership markers, and out-of-manifest disk files private.
+- Add preview handler/CLI tests and real HTTP/signal/failure-preservation checks;
+  document restart-after-edit behavior and the pending filesystem-watch capability.
+
 - Add a complete existing-runtime website verification gate, deterministic
   root/subpath checks, and expected-failure checks before preparing the artifact.
 - Prepare SHA-pinned hosted client CI and a manual existing-runtime website/Pages

@@ -357,3 +357,27 @@ workflow uses a trusted runner's existing full installation without installing o
 building Slug. This packaging availability gap is not a compiler/library defect.
 Hosted workflow execution, runner activation, and Pages publication remain open;
 see [website CI](website-ci.md). No new library suggestion or defect was observed.
+
+## Local preview HTTP/watch audit — 2026-11-27
+
+The configured release runner and existing native TCP library successfully support
+slug.net.tcp listen/localPort/close on 127.0.0.1 with port 0. Installed
+slug.net.http serve/mediaType, typed Request, str/bytes responses, automatic HEAD
+body suppression, connection/header deadlines, and maximum connections work in
+real preview sessions. Core slug.os.signal notify(["int", "term"]) and structured
+spawn/select/nursery support close the listener and finish normally on either
+signal, including a partially sent request bounded by the header deadline.
+
+Preview serves only the immutable generated manifest, so request handling needs
+no additional filesystem containment API. Root/subpath URLs, clean/.html routes,
+binary bytes, no-store headers, encoded-path rejection, and source/ownership-marker
+privacy pass handler and live HTTP tests. It is a build-once snapshot; memory use
+is not given a new aggregate bound. See [preview](preview.md).
+
+The installed slug.io.fs exports no filesystem watch/event subscription API.
+stat supplies kind/size/modifiedMs but does not itself provide reliable event
+notifications. Native events versus explicit polling remains an implementation
+choice before --watch. This is an observed capability gap/library suggestion,
+not a runtime defect. No new native library or runtime was installed. Nilable
+map lookup and a mistaken test assumption about the build summary were resolved
+in application/tests without changing library signatures; see the development log.

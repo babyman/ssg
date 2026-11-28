@@ -35,6 +35,8 @@ failures before changing the environment.
 - Validate: "$SLUG_HOME/target/release/slug" src/main.slug check --project website
 - Tests: "$SLUG_HOME/target/release/slug" tests/all.slug
   Browser client tests: node --test tests/search-client.test.js
+  Live preview checks: python3 tests/check-preview.py (existing HTTP/TCP native
+  support and Python without optimization; ephemeral loopback ports).
   Complete website verification: python3 scripts/verify-website.py (existing
   absolute SLUG_HOME required; no installs/fallback; see docs/website-ci.md).
 - Configuration: optional site.toml; see docs/configuration.md and examples/configured.
@@ -80,6 +82,13 @@ failures before changing the environment.
   activation are pending. Do not register runners, install Slug, or publish as an
   implicit part of verification; see docs/website-ci.md.
 - Scope and known gaps: README.md and docs/library-capabilities.md.
+- Preview: serve builds/publishes once, then serves an immutable generated
+  snapshot on 127.0.0.1, including site.base_path. --port defaults to 8000;
+  0 selects an ephemeral port. SIGINT/SIGTERM shut down; restart after edits.
+  Optional slug.net.http/slug.net.tcp and matching native TCP support are required;
+  no watch API is installed. See docs/preview.md and src/ssg/preview.slug.
+- Current priority: developer experience. Deployment/runner activation is parked
+  at the user's request; do not resume it implicitly.
 
 ## Working rules
 

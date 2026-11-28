@@ -7,7 +7,8 @@ delivery against it; it does not make the entire brief part of the current
 implementation. Checked items have implementation or recorded verification.
 Unchecked items remain work, including acceptance checks.
 
-Current position: milestones 2–4 are complete, with 160 passing Slug tests and 8 passing browser-client tests.
+Current position: milestones 2–4 are complete, with 165 passing Slug tests and 8 passing browser-client tests.
+Deployment activation is parked at the user's request; milestone 6 is the current focus.
 Deployment base-path support from milestone 5 is implemented and verified.
 Custom templates, hierarchical navigation, named menus, and nested JSON/TOML
 data are implemented and verified. Milestone 4’s public Markdown document API dependency is now verified, and
@@ -182,9 +183,10 @@ Acceptance checks:
 
 ## Milestone 6 — Developer experience
 
-- [ ] Audit installed HTTP and filesystem-watch capabilities before choosing implementations.
-- [ ] Add local preview serving generated output, bound to loopback by default.
-- [ ] Prevent preview access outside generated output.
+- [x] Audit installed HTTP and filesystem-watch capabilities before choosing implementations.
+- [x] Add local preview serving a published generated snapshot, bound to loopback.
+- [x] Prevent preview access outside generated output; requests use the generated manifest without filesystem reads.
+- [x] Verify build-once preview remains available after failed external builds and shuts down on SIGINT/SIGTERM.
 - [ ] Add watch support with output exclusions, debounce, and serialized rebuilds.
 - [ ] Keep the last successful site after rebuild errors and shut down cleanly.
 - [ ] Add consistent structured diagnostics with codes, source locations, related sources, and suggestions.
@@ -197,7 +199,8 @@ Acceptance checks:
 
 - [ ] Exercise edit/rebuild/failure/recovery and shutdown in a real preview session.
 - [ ] Test burst events, generated-file events, cancellation, and prevention of overlapping builds.
-- [ ] Verify clean refuses unowned output and preview cannot expose the project root.
+- [x] Verify preview cannot expose the project root, ownership markers, traversal paths, or out-of-manifest disk files.
+- [ ] Verify clean refuses unowned output.
 - [ ] Validate CLI exit statuses and machine-readable diagnostics for representative failures.
 
 ## Milestone 7 — Programmable documentation
@@ -239,7 +242,7 @@ Acceptance checks:
 
 ## Next implementation session
 
-Milestones 3 and 4 are complete. All 160 Slug tests, 8 client tests, and CLI/HTML
+Milestones 3 and 4 are complete. All 165 Slug tests, 8 client tests, and CLI/HTML
 fixtures pass. The four-page documentation example uses custom layouts, navigation, ordered main/
 footer menus, nested TOML release data, and a JSON platform list. Repeated builds
 produce identical hashes; checks do not write; validation failures preserve output.
@@ -277,12 +280,21 @@ enables sitemap generation for it. GitHub Pages/DNS remain to be configured,
 with private-repository plan eligibility checked first. Browser-host and
 native Safari access are unavailable, so live visual QA remains unverified.
 
-CI definitions and a reusable verifier are now prepared and locally checked.
-Choose/activate the approved build runner, execute a deploy=false GitHub run,
-and inspect the artifact before the separate explicit Pages deployment.
+CI definitions and a reusable verifier are prepared and locally checked.
+Deployment and runner activation are parked at the user's request in favor of
+developer experience. A future approved runner/deploy=false run and artifact
+review still precede explicit Pages publication.
 GitHub Pages/DNS setup and visual review remain open. Alias redirect generation remains a
 separate decision. Do not publish without an explicit request and concrete
 artifact review. See docs/website.md and website/README.md.
+
+Milestone 6 now has build-once `serve`, port selection, prefix-aware generated
+snapshot handlers, and clean signal shutdown. Real root/subpath sessions verify
+HTTP/HEAD, binary files, private/malformed paths, failed builds, and cancellation.
+The filesystem module has no watch API. Next choose explicit polling versus an
+upstream event API, then add debounced serialized rebuilds with snapshot replacement
+only after successful publication; do not claim watch or automatic recovery yet.
+`init`, ownership-checked `clean`, and diagnostic formatting remain separate tasks.
 
 Keep registry-before-render validation, contained source loading, deterministic
 output, failure preservation, and non-writing check guarantees. Continue logging
@@ -295,6 +307,7 @@ Run focused tests for changed behavior, followed by the application suite:
 ```sh
 "$SLUG_HOME/target/release/slug" tests/all.slug
 node --test tests/search-client.test.js
+python3 tests/check-preview.py
 "$SLUG_HOME/target/release/slug" src/main.slug check --project examples/minimal
 "$SLUG_HOME/target/release/slug" src/main.slug check --project examples/documentation
 "$SLUG_HOME/target/release/slug" src/main.slug check --project examples/configured

@@ -1402,3 +1402,70 @@ not installed, and GitHub workflow execution remains unverified. No new Slug
 syntax/API struggle or library defect occurred: application modules were unchanged.
 No commit, push, runner registration, repository settings/DNS change, or deployment
 was performed. See [CI activation guide](website-ci.md) for the remaining steps.
+
+## Developer experience: build-once preview — 2026-11-27
+
+Deployment/runner activation is parked at the user's request. Started milestone
+6 by auditing the installed HTTP/TCP, filesystem, signals, and concurrency sources
+and the installed language support matrix. The existing release runtime imported
+HTTP successfully and opened/closed an ephemeral loopback TCP listener. The
+matching macos-aarch64 TCP native library is already installed. No runtime build,
+installation, download, or native staging was required or performed.
+
+Added ssg.preview and `serve`, using the ordinary load/discover/plan/write stages
+before opening preview. Requests resolve only against a fixed manifest of generated
+strings/bytes, excluding hidden paths and the ownership marker; no request opens
+a filesystem path. Deployment prefixes, GET/HEAD, binary files, media types,
+no-store headers, safely encoded directory redirects, port selection, and
+SIGINT/SIGTERM shutdown are verified. Edits require a stop/restart. External failed
+builds leave the current snapshot available. This does not claim watch mode or
+automatic snapshot replacement.
+
+### Slug implementation struggles and resolutions
+
+- The first redirect implementation passed `query[key]` directly to a str
+  parameter. Compilation reported `expected str, got str|nil` in preview.slug.
+  Even iterating keys does not narrow map lookup results. Added `?? ""` for the
+  lookup while retaining the HTTP request's map<str, str> contract. This is an
+  ordinary nilability rule, not a defect.
+- A test incorrectly treated site.build's `{pages, output}` summary as an output
+  plan, producing an annotation_mismatch for nil entries. Read the public stage
+  implementation and changed the test to plan/discover/load followed by write.
+  No application contract change was needed.
+- Initial fixture expectations assumed a charset suffix on application/json and
+  placed search/sitemap under [build]. Installed HTTP mediaType returns
+  application/json; SSG declares these toggles under [features]. Corrected the
+  fixtures to those existing contracts. No library/runtime defect was observed.
+
+### Library suggestion: filesystem event subscriptions
+
+Component: installed slug.io.fs. Evidence: inspected all exported declarations
+in clutch/slug.io.fs.clutch/modules/fs.slug; there is stat (kind, size, modifiedMs)
+and directory/file I/O, but no watcher/subscription API. Desired capability: a
+channel-backed watch subscription with close/cancellation, explicit recursive and
+overflow/error semantics, and documented rename behavior. Actual behavior: no
+such public callable exists. Workaround: defer `--watch`; explicit polling with
+coalescing is a possible future application alternative. Status: observed
+capability gap/library suggestion, not a defect or a promise that native events
+are already supported. No upstream change or issue filing was performed.
+
+Verification passed:
+
+```sh
+"$SLUG_HOME/target/release/slug" src/main.slug --help
+"$SLUG_HOME/target/release/slug" tests/all.slug
+python3 tests/check-preview.py
+python3 scripts/verify-website.py
+git diff --check
+```
+
+All 165 Slug tests and eight client tests pass. Live CLI sessions on temporary
+root and /ssg/ projects cover clean and .html routes, draft/output/port options,
+HTTP/HEAD and binary bytes, malformed/encoded/private paths, directory query
+redirects, occupied-port nonzero failure, initial invalid-build failure, output
+preservation after a failed external rebuild, stable snapshots after disk edits,
+and both signals with a partial HTTP request open. The complete verifier also
+passes root/subpath artifact checks, deterministic rebuilds, non-writing checks,
+and broken-link failures; website/dist is rebuilt with the updated user guides.
+Live browser visual review remains unavailable/unverified. No remote workflow,
+deployment, DNS/settings change, installation, commit, or push was performed.

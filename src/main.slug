@@ -9,8 +9,18 @@ val main = fn(args:list):num {
     val model = site.discover(config)
     each(model.warnings, fn(warning:str) { println("Warning: $warning") })
     val outputPlan = site.plan(model)
-    if (options.command == "build") { site.write(outputPlan) }
-    val verb = if (options.command == "build") { "Built" } else { "Checked" }
+    if (options.command != "check") { site.write(outputPlan) }
+    val verb = if (options.command != "check") { "Built" } else { "Checked" }
     println("$verb ${outputPlan.pages} page(s): ${outputPlan.config.output}")
+    if (options.command == "serve") {
+        val preview = import("ssg.preview")
+        val signal = import("slug.os.signal")
+        val stop = signal.notify(["int", "term"])
+        defer { close(stop) }
+        preview.serve(outputPlan.entries, config.site.base_path, options.port, stop, fn(url:str) {
+            println("Preview: $url (Ctrl-C to stop; rebuild/restart to see edits)")
+        })
+        println("Preview stopped")
+    }
     0
 }
