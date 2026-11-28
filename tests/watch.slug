@@ -1,0 +1,64 @@
+val test = import("slug.test")
+val watch = import("ssg.watch")
+val site = import("ssg.site")
+val fs = import("slug.io.fs")
+val io = import("ssg.io")
+val cli = import("ssg.cli")
+val {temporaryProject} = import("support")
+
+@test
+export val watchOptionsAndExclusions = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/index.md", "# Home")
+    val settings = site.load(root, {output: "public/site"})
+    test.assertEqual(watch.exclusions(settings), [".git", "public/site", "public/site.ssg-stage", "public/site.ssg-backup"])
+    test.assertTrue(cli.parse(["serve", "--watch"]).watch)
+    test.assertFalse(cli.parse(["serve"]).watch)
+    test.assertEqual(cli.parse(["serve", "--watch", "--drafts"]).overrides, {drafts: true})
+}
+
+@test
+export val watchReconcilesInputsWithoutOutputFeedback = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/index.md", "# Home")
+    io.write(root + "/assets/style.css", "first")
+    val settings = site.load(root)
+    val before = watch.inputs(settings)
+    site.build(root)
+    test.assertEqual(watch.inputs(settings), before)
+    io.write(root + "/dist/extra.txt", "ignore generated files")
+    io.write(root + "/dist.ssg-stage/extra.txt", "ignore staging")
+    io.write(root + "/dist.ssg-backup/extra.txt", "ignore backups")
+    io.write(root + "/.git/config", "ignore metadata")
+    test.assertEqual(watch.inputs(settings), before)
+    io.write(root + "/assets/style.css", "other")
+    test.assertTrue(watch.inputs(settings) != before)
+    io.write(root + "/assets/style.css", "first")
+    test.assertEqual(watch.inputs(settings), before)
+    io.write(root + "/section.toml", 'title = "Renamed"')
+    test.assertTrue(watch.inputs(settings) != before)
+}
+
+@test
+export val watchTracksOptionalInputsAndByteChanges = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/content/index.md", "# Home")
+    val settings = site.load(root)
+    val before = watch.inputs(settings)
+    io.write(root + "/content/index.md", "# Edit")
+    test.assertTrue(watch.inputs(settings) != before)
+    io.write(root + "/content/index.md", "# Home")
+    test.assertEqual(watch.inputs(settings), before)
+    io.write(root + "/data/info.json", '{}')
+    test.assertTrue(watch.inputs(settings) != before)
+    fs.removeAll(root + "/data")
+    test.assertEqual(watch.inputs(settings), before)
+    io.write(root + "/templates/default.mustache", "{{{page.html}}}")
+    test.assertTrue(watch.inputs(settings) != before)
+    fs.removeAll(root + "/templates")
+    io.write(root + "/site.toml", '[site]\ntitle = "Changed"')
+    test.assertTrue(watch.inputs(settings) != before)
+}
