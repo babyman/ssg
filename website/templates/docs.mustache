@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="{{site.language}}">
+{{> head}}
+<body class="docs-page">
+{{> header}}
+<div class="docs-layout shell">
+    <aside class="docs-sidebar">
+        <p class="sidebar-label">Documentation</p>
+        <nav aria-label="Documentation">{{{navigation_html}}}</nav>
+        <p class="sidebar-status">{{data.project.stage}}<br>Built in {{data.project.runtime}}</p>
+    </aside>
+    <main id="main" class="doc-body">
+        <details class="mobile-nav"><summary>Browse documentation</summary><nav aria-label="Documentation">{{{navigation_html}}}</nav></details>
+        {{> breadcrumbs}}
+        {{#has_toc}}<details class="mobile-toc"><summary>On this page</summary>{{{toc_html}}}</details>{{/has_toc}}
+        <article class="prose">{{{page.html}}}</article>
+        {{> sequence}}
+        <p class="doc-colophon">Written in Markdown. Built with Slug Site Generator.</p>
+    </main>
+    <aside class="doc-toc" aria-label="On this page">
+        {{#has_toc}}<p class="sidebar-label">On this page</p>{{{toc_html}}}{{/has_toc}}
+    </aside>
+</div>
+{{> footer}}
+</body>
+</html>

@@ -1,0 +1,5 @@
+stage = "In development"
+content = "Markdown"
+presentation = "Mustache"
+configuration = "TOML"
+runtime = "Slug"

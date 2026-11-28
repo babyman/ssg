@@ -1,0 +1,12 @@
+[site]
+title = "My documentation"
+description = "Useful things, written down"
+language = "en"
+
+[markdown]
+heading_ids = true
+highlight = true
+
+[features]
+search = true
+sitemap = false

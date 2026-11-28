@@ -1,0 +1,78 @@
+# The Slug Site Generator website
+
+This is SSG's own authored website. It is a normal SSG project, built by the
+same source and runtime as the examples. No separate Markdown processor,
+JavaScript bundler, or website framework is involved.
+
+## Build from the repository root
+
+```sh
+"$SLUG_HOME/target/release/slug" src/main.slug check --project website
+"$SLUG_HOME/target/release/slug" src/main.slug build --project website
+python3 tests/check-website.py website/dist --canonical https://ssg.sluglang.org/
+```
+
+Output is website/dist, ignored by Git. Keep authored files outside it. Use
+one build process at a time and retain the normal SSG ownership/staging rules.
+
+## Local preview
+
+Use a static HTTP server; this is not an SSG preview command:
+
+```sh
+python3 -m http.server 8000 --bind 127.0.0.1 --directory website/dist
+```
+
+Visit http://127.0.0.1:8000/. Search requires JavaScript and an HTTP(S) origin.
+The content/navigation remain usable without JavaScript. No website is published
+by these commands.
+
+## Subpath and sitemap verification
+
+The default site.toml targets the proposed canonical URL https://ssg.sluglang.org/
+with search and sitemap generation enabled. This configures generated URLs; it
+does not create DNS records or publish the site. site-preview.toml retains the
+example host https://example.com/ssg/ for independent subpath verification.
+
+```sh
+"$SLUG_HOME/target/release/slug" src/main.slug check --project website --config site-preview.toml
+"$SLUG_HOME/target/release/slug" src/main.slug build --project website --config site-preview.toml
+python3 tests/check-website.py website/dist --base-path /ssg --canonical https://example.com/ssg/
+```
+
+Both configurations use the same output directory. Build with site.toml again
+to restore the ssg.sluglang.org canonical URLs. Review the artifact before
+publishing. Upload only the dist contents to the selected static host; see
+[GitHub Pages setup](../docs/github-pages.md) for the hosting steps.
+
+## Authoring
+
+- content/ contains the homepage, tutorial, authoring guides, and reference.
+- templates/ contains the home/docs layouts and shared partials.
+- assets/ contains the authored stylesheet and SVG favicon; built-in search JS
+  is supplied by the generator.
+- data/ supplies inert homepage/project values.
+- content/reference/starter-site.toml is a referenced content-local download.
+
+Use source-relative .md links in Markdown and logical paths in menus. Layout
+resource URLs use site.base_path. Normal variables escape data; unescaped
+page.html/navigation_html/toc_html insert only generator-owned markup. The layout
+uses fixed IDs main, site-query, and search-results; artifact validation checks
+that authored headings do not collide with them.
+
+When generator behavior changes, update the corresponding website guide and
+technical docs together. The website is user-facing material, not a copy of the
+internal brief, implementation checklist, or development log.
+
+## Verification
+
+```sh
+"$SLUG_HOME/target/release/slug" tests/all.slug
+node --test tests/search-client.test.js
+```
+
+The Slug suite plans this actual site under both configurations without writing
+output. The optional Python-standard-library artifact checker verifies HTML
+landmarks/IDs, every local link/resource/fragment, search URLs, and sitemap/
+canonical agreement. Node/Python are development checks or local serving tools,
+not dependencies of the SSG generation pipeline.

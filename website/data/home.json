@@ -1,0 +1,34 @@
+{
+  "example": "[site]\ntitle = \"My documentation\"\n\n[markdown]\nhighlight = true\n\n[features]\nsearch = true",
+  "stages": [
+    {
+      "title": "Discover",
+      "text": "Read the content and resolve metadata, sections, and routes.",
+      "code": "site.discover(config)"
+    },
+    {
+      "title": "Plan",
+      "text": "Prepare links, assets, templates, and indexes before writing output.",
+      "code": "site.plan(model)"
+    },
+    {
+      "title": "Publish",
+      "text": "Stage the result, then replace an owned output directory.",
+      "code": "site.write(plan)"
+    }
+  ],
+  "principles": [
+    {
+      "title": "Keep content portable",
+      "text": "Write ordinary Markdown with source-relative links. The generator resolves published URLs and checks page fragments."
+    },
+    {
+      "title": "Own the presentation",
+      "text": "Use Mustache layouts and partials. Bring JSON or TOML data into the same template context."
+    },
+    {
+      "title": "Inspect the build",
+      "text": "Call load, discover, plan, and write from Slug. Use check to validate the complete plan without publishing files."
+    }
+  ]
+}

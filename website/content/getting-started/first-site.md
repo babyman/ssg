@@ -1,0 +1,79 @@
++++
+title = "Your first site"
+description = "Create a two-page project, link it, and publish a local build."
+order = 10
++++
+
+# Your first site
+
+This walkthrough uses the existing Slug installation and the SSG checkout. It does not run code from your Markdown.
+
+## Create the content
+
+Create `my-site/content/index.md` with:
+
+```markdown
+# Field notes
+
+A small home for useful documentation.
+
+[Read the guide](guide.md#first-steps)
+```
+
+Create `my-site/content/guide.md` with:
+
+```markdown
+# Guide
+
+## First steps
+
+Write something useful. Then link back [home](index.md).
+```
+
+## Add configuration
+
+Create `my-site/site.toml`:
+
+```toml
+[site]
+title = "Field notes"
+description = "Useful things, written down"
+
+[markdown]
+highlight = true
+
+[features]
+search = true
+```
+
+A canonical site URL is optional. Leave it unset until you know the public location. Sitemap generation will require one.
+
+## Validate the project
+
+From the SSG checkout, run:
+
+```sh
+"$SLUG_HOME/target/release/slug" src/main.slug check --project my-site
+```
+
+The source link `guide.md#first-steps` resolves to `/guide/#first-steps`. A misspelled document or heading makes the check fail with a source location.
+
+## Build the output
+
+```sh
+"$SLUG_HOME/target/release/slug" src/main.slug build --project my-site
+```
+
+The output includes `index.html`, `guide/index.html`, built-in styling, `search.json`, and the browser search script. Treat `dist/` as generated output: successful rebuilds replace it and remove stale files.
+
+## View it locally
+
+Use any static HTTP server. For example, if Python is available:
+
+```sh
+python3 -m http.server 8000 --bind 127.0.0.1 --directory my-site/dist
+```
+
+Open `http://127.0.0.1:8000/`. Search uses a same-origin HTTP request; opening HTML directly through `file://` is not its supported transport. This manual server is separate from SSG; native preview/watch commands are not implemented yet.
+
+Next, [write richer content](../guides/content.md), [customize the layout](../guides/presentation.md), or [prepare for deployment](../guides/publishing.md).

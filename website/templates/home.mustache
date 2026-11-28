@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="{{site.language}}">
+{{> head}}
+<body class="home-page">
+{{> header}}
+<main id="main">
+    <section class="home-hero shell" aria-label="Introducing Slug Site Generator">
+        <div class="hero-copy">
+            <p class="eyebrow">A static site generator, written in Slug</p>
+            <div class="hero-prose">{{{page.html}}}</div>
+            <p class="hero-note">Authored files. Static output. No Slug runtime on the host.</p>
+        </div>
+        <div class="source-window">
+            <div class="window-bar"><span class="file-tab">site.toml</span><span class="file-kind">Your project, configured</span></div>
+            <pre><code>{{data.home.example}}</code></pre>
+            <div class="window-output"><span class="output-caption">Selected output</span><code>dist/index.html<br>dist/search.json<br>dist/assets/</code><span class="output-badge">Static files</span></div>
+        </div>
+    </section>
+    <section class="format-strip" aria-label="The building blocks">
+        <div class="shell format-inner"><span>Small, familiar building blocks</span><strong>{{data.project.content}}</strong><i aria-hidden="true">+</i><strong>{{data.project.presentation}}</strong><i aria-hidden="true">+</i><strong>{{data.project.configuration}}</strong></div>
+    </section>
+    <section class="home-section shell">
+        <div class="section-intro"><p class="eyebrow">Built around the source</p><h2>Write useful things.<br>Keep control of the rest.</h2></div>
+        <div class="principles">{{#data.home.principles}}<div class="principle"><h3>{{title}}</h3><p>{{text}}</p></div>{{/data.home.principles}}</div>
+    </section>
+    <section class="pipeline-section shell">
+        <div class="section-intro"><p class="eyebrow">A library, with a CLI</p><h2>Three stages.<br>One inspectable build.</h2><p>Validation happens before publication. Use the CLI, or call the same stages from Slug.</p></div>
+        <div class="pipeline">{{#data.home.stages}}<div><code>{{code}}</code><h3>{{title}}</h3><p>{{text}}</p></div>{{/data.home.stages}}</div>
+    </section>
+    <section class="start-section shell">
+        <div><p class="eyebrow">Try it on your own content</p><h2>Start small. Build something real.</h2><p>This documentation is a working SSG project, with custom layouts, source links, data, search, and code examples.</p></div>
+        <nav class="explore-links" aria-label="Explore SSG">{{#menus.explore}}<a href="{{url}}">{{label}}</a>{{/menus.explore}}</nav>
+    </section>
+</main>
+{{> footer}}
+</body>
+</html>
