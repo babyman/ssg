@@ -10,6 +10,7 @@ class Element {
   get textContent() { return this.text + this.children.map(child => child.textContent).join(""); }
   set innerHTML(_) { throw new Error("Search must never insert HTML"); }
   append(...children) { this.children.push(...children); }
+  contains(target) { return target === this || this.children.some(child => child.contains(target)); }
   replaceChildren(...children) { this.text = ""; this.children = children; }
   addEventListener(event, handler) { this.events[event] = handler; }
 }
@@ -21,13 +22,16 @@ function setup(fetcher, path = "/docs/search.json") {
   const input = new Element("input");
   const status = new Element("p");
   const results = new Element("ol");
+  form.append(input, status, results);
   form.dataset.index = path;
   const selectors = {"input[name=q]": input, "[data-search-status]": status, "[data-search-results]": results};
   form.querySelector = selector => selectors[selector];
   let calls = 0;
   const timers = new Map(); let counter = 0;
+  const document = {querySelectorAll: () => [form], createElement: tag => new Element(tag),
+    events: {}, addEventListener(event, handler) { this.events[event] = handler; }};
   const context = vm.createContext({
-    document: {querySelectorAll: () => [form], createElement: tag => new Element(tag)},
+    document,
     window: {location: {href: "https://example.test/docs/guide/", origin: "https://example.test"}},
     fetch: (...args) => { calls++; return fetcher(...args); },
     URL, AbortController, TextEncoder,
@@ -36,6 +40,12 @@ function setup(fetcher, path = "/docs/search.json") {
   });
   vm.runInContext(source, context);
   return {input, status, results, calls: () => calls,
+    isOpen: () => form.dataset.searchOpen === "true",
+    focus: target => document.events.focusin({target}),
+    pointerDown: target => document.events.pointerdown({target}),
+    click: () => document.events.click(),
+    blur: () => form.events.focusout?.({relatedTarget: null}),
+    key: key => form.events.keydown({key}),
     submit: async query => { input.value = query; let prevented = false; form.events.submit({preventDefault: () => { prevented = true; }}); assert.ok(prevented); await flush(); },
     type: query => { input.value = query; input.events.input(); },
     debounce: async () => { for (const [id, timer] of [...timers]) if (timer.delay === 150) { timers.delete(id); timer.callback(); } await flush(); },
@@ -131,4 +141,43 @@ test("Unicode case matching and HTML-like titles remain literal", async () => {
   await app.submit("café");
   assert.equal(app.results.children[0].children[0].textContent, "CAFÉ <script>alert(1)</script>");
   assert.equal(app.status.textContent, "1 result.");
+});
+
+test("result links remain visible through pointer activation when the input blurs", async () => {
+  const app = setup(async () => response([page("/docs/guide/", "Guide")]));
+  app.focus(app.input);
+  await app.submit("guide");
+  const link = app.results.children[0].children[0];
+  app.pointerDown(link);
+  app.blur(); // Some browsers do not focus links on mouse/touch activation.
+  app.focus(new Element("body"));
+  assert.ok(app.isOpen(), "blur must not hide the pressed link before native activation");
+  assert.equal(link.href, "/docs/guide/");
+  assert.equal(link.events.click, undefined, "ordinary and modified clicks retain native navigation");
+  assert.equal(link.events.pointerdown, undefined, "activation must not be cancelled to retain focus");
+  app.click();
+  assert.ok(app.isOpen(), "click listeners must leave the link present for default navigation");
+  app.pointerDown(new Element("main"));
+  assert.equal(app.isOpen(), false, "outside pointer interaction dismisses results");
+});
+
+test("keyboard focus, Escape, and outside focus dismiss search without stale requests reopening it", async () => {
+  let resolve;
+  const app = setup(() => new Promise(done => { resolve = done; }));
+  app.focus(app.input);
+  assert.ok(app.isOpen());
+  await app.submit("guide");
+  app.focus(new Element("a"));
+  assert.equal(app.isOpen(), false);
+  resolve(response([page("/docs/guide/", "Guide")]));
+  await flush();
+  assert.equal(app.isOpen(), false, "a pending search does not reopen dismissed results");
+  app.focus(app.input);
+  const link = app.results.children[0].children[0];
+  app.focus(link);
+  assert.ok(app.isOpen(), "tabbing from the input to a result keeps results visible");
+  app.key("Escape");
+  assert.equal(app.isOpen(), false);
+  app.type("another query");
+  assert.ok(app.isOpen(), "typing reopens search after Escape");
 });

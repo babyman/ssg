@@ -36,6 +36,25 @@
     const input = form.querySelector("input[name=q]");
     const status = form.querySelector("[data-search-status]");
     const results = form.querySelector("[data-search-results]");
+    const open = value => { form.dataset.searchOpen = String(value); };
+    let pointerInside = false;
+    open(false);
+    // Clicking a link may blur the input without focusing the link. Keep the
+    // panel mounted through the native click, including modified/new-tab clicks.
+    document.addEventListener("pointerdown", event => {
+      pointerInside = form.contains(event.target);
+      open(pointerInside);
+    });
+    document.addEventListener("focusin", event => {
+      if (form.contains(event.target)) open(true);
+      else if (!pointerInside) open(false);
+    });
+    document.addEventListener("click", () => { pointerInside = false; });
+    document.addEventListener("pointercancel", () => { pointerInside = false; });
+    form.addEventListener("keydown", event => {
+      pointerInside = false;
+      if (event.key === "Escape") open(false);
+    });
     let revision = 0;
     let timer;
     async function run() {
@@ -72,7 +91,7 @@
         if (current === revision) status.textContent = "Search unavailable. Please try again.";
       }
     }
-    form.addEventListener("submit", event => { event.preventDefault(); clearTimeout(timer); void run(); });
-    input.addEventListener("input", () => { ++revision; clearTimeout(timer); results.replaceChildren(); timer = setTimeout(run, 150); });
+    form.addEventListener("submit", event => { event.preventDefault(); open(true); clearTimeout(timer); void run(); });
+    input.addEventListener("input", () => { open(true); ++revision; clearTimeout(timer); results.replaceChildren(); timer = setTimeout(run, 150); });
   }
 })();

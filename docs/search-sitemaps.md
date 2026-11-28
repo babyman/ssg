@@ -58,6 +58,12 @@ search_script_url for custom presentations. The form uses data-ssg-search and
 a data-index URL, a labelled search input, a submit button, an aria-live status,
 and a results list. The documentation example includes it in the shared header.
 
+The client exposes `data-search-open="true"` on the form while its panel should
+be shown. Dropdown layouts should use this state rather than only `:focus-within`:
+pointer activation can move focus out of the input before the link's native click
+finishes. Outside pointer/focus interaction and Escape dismiss the panel. Result
+links retain normal browser navigation, including modified clicks.
+
 The browser client fetches the same-origin index lazily on the first nonempty
 query and shares successful loads during the page session. Failed loads can be
 retried. It handles loading, no matches, unavailable/invalid indexes, debounced
