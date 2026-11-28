@@ -1,0 +1,112 @@
+val test = import("slug.test")
+val preview = import("ssg.preview")
+val site = import("ssg.site")
+val cli = import("ssg.cli")
+val fs = import("slug.io.fs")
+val io = import("ssg.io")
+val {each} = import("slug.std")
+val {temporaryProject, find} = import("support")
+
+val request = fn(path:str, method:str = "GET", query:map<str, str> = {}):map {
+    {method: method, path: path, query: query, headers: {}, params: {}}
+}
+
+val entries:list<map> = [
+    {path: "index.html", content: "<h1>Home</h1>"},
+    {path: "guide/index.html", content: "<h1>Guide</h1>"},
+    {path: "about.html", content: "<h1>About</h1>"},
+    {path: "assets/logo.bin", content: 0x"00FF80"},
+    {path: "assets/site.css", content: "body {}"},
+    {path: "assets/empty.txt", content: ""},
+    {path: "search.json", content: "[]"},
+    {path: "sitemap.xml", content: "<urlset/>"},
+    {path: ".ssg-output", content: "slug-site-generator v1\n"},
+]
+
+@test
+export val previewPublishedFiles = fn() {
+    val handle = preview.handler(entries)
+    test.assertEqual(handle(request("/")).body, "<h1>Home</h1>")
+    test.assertEqual(handle(request("/guide/")).body, "<h1>Guide</h1>")
+    test.assertEqual(handle(request("/about.html")).body, "<h1>About</h1>")
+    test.assertEqual(handle(request("/assets/logo.bin")).body, 0x"00FF80")
+    test.assertEqual(handle(request("/assets/empty.txt")).status, 200)
+    test.assertEqual(handle(request("/search.json")).headers["Content-Type"], "application/json")
+    test.assertEqual(handle(request("/assets/site.css")).headers["Content-Type"], "text/css; charset=utf-8")
+    test.assertEqual(handle(request("/sitemap.xml")).status, 200)
+    test.assertEqual(handle(request("/")).headers["Cache-Control"], "no-store")
+    test.assertEqual(handle(request("/")).headers["X-Content-Type-Options"], "nosniff")
+    test.assertEqual(handle(request("/")).headers["Connection"], "close")
+    test.assertEqual(handle(request("/", "HEAD")).body, handle(request("/")).body)
+    test.assertEqual(handle(request("/", "POST")).status, 405)
+    test.assertEqual(handle(request("/", "POST")).headers["Allow"], "GET, HEAD")
+}
+
+@test
+export val previewSubpathAndRedirects = fn() {
+    val handle = preview.handler(entries, "/ssg")
+    test.assertEqual(handle(request("/ssg/")).status, 200)
+    test.assertEqual(handle(request("/ssg/guide/")).body, "<h1>Guide</h1>")
+    test.assertEqual(handle(request("/ssg/about.html")).status, 200)
+    test.assertEqual(handle(request("/ssg/assets/logo.bin")).body, 0x"00FF80")
+    test.assertEqual(handle(request("/ssg/guide", "GET", {q: "a & café", "x\r\n": "1"})).headers["Location"],
+        "/ssg/guide/?q=a%20%26%20caf%C3%A9&x%0D%0A=1")
+    test.assertEqual(handle(request("/ssg")).headers["Location"], "/ssg/")
+    test.assertEqual(handle(request("/ssg/guide")).status, 302)
+    each(["/", "/guide/", "/ssg-other/", "/ssg/missing/", "/ssg/assets/"], fn(path:str) {
+        test.assertEqual(handle(request(path)).status, 404)
+    })
+}
+
+@test
+export val previewRejectsNonPublicPaths = fn() {
+    val handle = preview.handler(entries)
+    each(["", "index.html", "//", "/../site.toml", "/guide/../index.html", "/./index.html",
+        "/.ssg-output", "/.git/config", "/site.toml", "/content/index.md", "/src/main.slug",
+        "/assets/", "/assets//site.css", "/assets/../../secret", "/%2e%2e/secret",
+        "/assets\\site.css", "/assets/logo.bin\0", "/assets/site.css?x=1", "/café/"], fn(path:str) {
+        test.assertEqual(handle(request(path)).status, 404, path)
+    })
+    test.assertThrows(fn() { preview.handler([{path: "../secret", content: "secret"}]) }, "ssg.validation")
+}
+
+@test
+export val previewUsesSuccessfulGeneratedSnapshot = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/content/index.md", "# Successful")
+    val outputPlan = site.plan(site.discover(site.load(root)))
+    site.write(outputPlan)
+    val handle = preview.handler(outputPlan.entries)
+    val original = handle(request("/")).body
+    test.assertTrue(find("$original", "Successful") != nil)
+    io.write(root + "/dist/secret.txt", "outside the manifest")
+    io.write(root + "/dist/index.html", "edited on disk")
+    io.write(root + "/content/index.md", "# Broken\n\n[Missing](missing.md)")
+    test.assertThrows(fn() { site.build(root) }, "ssg.link")
+    test.assertEqual(handle(request("/")).body, original)
+    test.assertEqual(handle(request("/secret.txt")).status, 404)
+    fs.removeAll(root + "/dist")
+    test.assertEqual(handle(request("/")).body, original)
+}
+
+@test
+export val previewCliAndPortValidation = fn() {
+    test.assertEqual(cli.parse(["serve"]).port, 8000)
+    val options = cli.parse(["serve", "--project", "example", "--port", "0", "--drafts", "--output", "preview"])
+    test.assertEqual(options.port, 0)
+    test.assertEqual(options.overrides, {drafts: true, output: "preview"})
+    test.assertEqual(cli.parse(["serve", "--port", "65535"]).port, 65535)
+    each([["serve", "--port"], ["serve", "--port", "-1"], ["serve", "--port", "65536"],
+        ["serve", "--port", "1.5"], ["serve", "--port", "+80"], ["serve", "--port", "1e3"],
+        ["serve", "--port", "a"], ["serve", "--port", "80", "--port", "81"],
+        ["check", "--port", "80"], ["build", "--port", "80"], ["serve", "--watch"],
+        ["serve", "--host", "0.0.0.0"]], fn(args:list<str>) {
+        test.assertThrows(fn() { cli.parse(args) }, "ssg.validation")
+    })
+    val stop:chan<str> = chan(1)
+    defer { close(stop) }
+    each([-1, 1.5, 65536], fn(port:num) {
+        test.assertThrows(fn() { preview.serve(entries, "", port, stop, fn(url:str) { nil }) }, "ssg.validation")
+    })
+}
