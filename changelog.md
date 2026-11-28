@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Automatically verify and deploy Pages when pushes or merges to master change
+  website/; retain manual dispatch with verification-only runs by default.
 - Follow the repository transfer to sluglang/ssg: update the Pages project URL,
   workflow target guard, tests, repository links, and DNS setup guidance.
 - Use the complete Slug v0.5.0 Linux release with a pinned SHA-256 for Pages;

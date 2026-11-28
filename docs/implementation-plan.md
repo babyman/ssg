@@ -177,6 +177,7 @@ Acceptance checks:
 - [x] Add and validate the default GitHub project-URL config and metadata-based project/custom-domain mount selection.
 - [x] Execute the hosted release verification and full workflow on GitHub after source push.
 - [x] Enable Pages Actions publishing and complete the live proof-of-concept deployment.
+- [x] Trigger verification/deployment on master pushes affecting website/, including merges; retain manual verification-only dispatch.
 - [x] Document local build/serve, supported runtime requirements, deployment preparation, and reproducible verification.
 
 Acceptance checks:

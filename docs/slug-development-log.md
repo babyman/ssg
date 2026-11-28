@@ -1743,3 +1743,22 @@ use sluglang/ssg; former-owner strings remain only in historical evidence and th
 explicit rejection test. No runtime/library changes, DNS writes, Pages setting
 changes, or new Slug defects were involved. Browser interaction/visual review
 remains unavailable as previously recorded.
+
+
+## Automatic publication for website changes — 2026-11-28
+
+The user requested deployment whenever website files change in a push or merge
+to master. Added a master-only push trigger with website/** path filtering. A PR
+merge produces that push, so no separate pull_request/closed trigger is needed
+and the same merge is not scheduled twice. Manual dispatch stays available with
+deploy=false by default. Pages metadata lookup, mount selection, packaging, and
+deployment now allow a matching push or manual deploy=true; all master guards,
+verification gates, permissions, and serialized deployment behavior remain.
+
+Local YAML guards verify branch/path filters, absence of duplicate PR triggers,
+manual default, and consistent push/manual deployment gates. The complete local
+verifier passes 169 Slug tests, ten client tests, and six Python checks. The
+updated 15-page GitHub-mounted website passes artifact validation. No new Slug
+syntax/API struggle or library defect occurred; this is workflow configuration.
+The publishing guide change under website/ provides a meaningful first automatic
+push test; its remote execution will be recorded after pushing.

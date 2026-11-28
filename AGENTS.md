@@ -78,8 +78,10 @@ failures before changing the environment.
   tests/all.slug plans both configs. After build, run
   python3 tests/check-website.py website/dist --canonical https://ssg.sluglang.org/
   (use --base-path /ssg --canonical https://example.com/ssg/ for preview output).
-- CI: client.yml runs hosted client checks on push/PR. website.yml is manual,
-  master-only, deploy=false by default, and uses ubuntu-24.04. The user selected
+- CI: client.yml runs hosted client checks on push/PR. website.yml automatically
+  verifies/deploys pushes to master that change website/**, including PR merges.
+  Manual dispatch on master remains available with deploy=false by default.
+  It uses ubuntu-24.04. The user selected
   the complete Slug v0.5.0 Linux release for this disposable runner. Verify archive
   SHA-256 2feef61d9e72282ce0bf37b67b2ca6d6c05e582b5dd8c1f8a8426aa17938b476
   before unpacking; use bin/slug and --runtime-layout release in CI. No source

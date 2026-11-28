@@ -28,8 +28,11 @@ python3 tests/check-website.py website/dist --base-path /ssg --canonical https:/
 
 ## Hosted workflow
 
-client.yml runs browser tests on pushes and PRs. website.yml is manual,
-master-only, and defaults deploy to false. It no longer requires a self-hosted
+client.yml runs browser tests on pushes and PRs. website.yml deploys automatically
+when a push to master changes website/**. Merging a PR with website changes
+produces that push and runs the same pipeline once. Other branches and changes
+outside website/ do not trigger this workflow. Manual dispatch remains available
+on master and defaults deploy to false. It no longer requires a self-hosted
 runner or repository SLUG_HOME variable.
 
 The build job uses ubuntu-24.04 and Node 22. It downloads
@@ -60,7 +63,7 @@ verified-website contains only that artifact, including its ownership marker.
 A Slug regression guards the GitHub config against drifting from production
 except its mount.
 
-With deploy=true, a separate Linux job downloads this run's verified artifact
+On a matching push or manual deploy=true, a separate Linux job downloads this run's verified artifact
 with digest mismatch set to error, rechecks links/canonicals for the selected
 mount, and packages it for Pages. Only the final deploy job receives Pages-write
 and OIDC permissions. It uses the github-pages environment and depends on
@@ -80,7 +83,9 @@ in its terminal rather than pasting tokens into chat:
 gh auth login --scopes workflow
 ```
 
-1. Commit/push reviewed changes to master. The search navigation fix is included
+1. Commit/push reviewed changes to master. Changes under website/ automatically
+   verify and deploy; for staged publication, use a branch and merge when ready.
+   The search navigation fix is included
    in the published POC. Generated dist stays ignored.
 2. Run verification, wait for completion, and inspect the uploaded artifact:
 
@@ -93,7 +98,7 @@ gh auth login --scopes workflow
 
 3. Pages is already configured for GitHub Actions at the default project URL.
    Review github-pages environment rules if publication policy changes.
-4. Publish the reviewed source:
+4. To publish manually without another website change:
 
    ```sh
    gh workflow run website.yml --repo sluglang/ssg --ref master -f deploy=true

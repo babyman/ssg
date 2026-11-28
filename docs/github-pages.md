@@ -19,7 +19,7 @@ python3 tests/check-website.py website/dist --canonical https://ssg.sluglang.org
 ```
 
 The deployment artifact is website/dist, with index.html at its root. It contains
-static files and requires no Slug runtime on GitHub Pages. The manual workflow now
+static files and requires no Slug runtime on GitHub Pages. The hosted workflow now
 uses the checksum-pinned Slug v0.5.0 release on a disposable GitHub-hosted runner;
 see [CI setup](website-ci.md). Keep generated output out of source commits.
 
@@ -40,7 +40,8 @@ For an Actions deployment, configure Pages to use GitHub Actions. The build job
 uploads website/dist as a Pages artifact; a deployment job uses the github-pages
 environment and Pages/OIDC write permissions. The hosted release-package workflow
 passed verification and deployment; see [execution evidence](website-ci.md).
-deploy defaults off. See [the official publishing
+Website changes pushed or merged to master deploy automatically. Manual dispatch
+defaults to verification only. See [the official publishing
 workflow](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site).
 
 ## Custom domain and DNS

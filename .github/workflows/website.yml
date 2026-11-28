@@ -2,6 +2,9 @@ name: Verify website and optionally deploy Pages
 
 # Complete Slug release, pinned by version and archive SHA-256.
 'on':
+  push:
+    branches: [master]
+    paths: ['website/**']
   workflow_dispatch:
     inputs:
       deploy:
@@ -49,14 +52,14 @@ jobs:
       - name: Verify the generator and authored website
         run: python3 scripts/verify-website.py --runtime-layout release
       - name: Read configured Pages settings
-        if: inputs.deploy
+        if: github.event_name == 'push' || inputs.deploy
         id: pages
         uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
       - name: Select the Pages mount
         id: target
         env:
           PAGES_BASE_URL: ${{ steps.pages.outputs.base_url }}
-          SSG_DEPLOY: ${{ inputs.deploy }}
+          SSG_DEPLOY: ${{ github.event_name == 'push' || inputs.deploy }}
         run: |
           if [ "$SSG_DEPLOY" = "true" ]; then
             python3 scripts/pages-target.py "$PAGES_BASE_URL"
@@ -82,7 +85,7 @@ jobs:
           retention-days: 7
 
   package-pages:
-    if: ${{ inputs.deploy && github.ref == 'refs/heads/master' }}
+    if: ${{ github.ref == 'refs/heads/master' && (github.event_name == 'push' || inputs.deploy) }}
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -109,7 +112,7 @@ jobs:
           path: website/dist
 
   deploy:
-    if: ${{ inputs.deploy && github.ref == 'refs/heads/master' }}
+    if: ${{ github.ref == 'refs/heads/master' && (github.event_name == 'push' || inputs.deploy) }}
     needs: package-pages
     runs-on: ubuntu-latest
     timeout-minutes: 10

@@ -80,9 +80,11 @@ python3 scripts/verify-website.py
 
 It includes source/client tests, root/subpath artifact checks, deterministic
 rebuilds, and negative link checks, then prepares website/dist for review.
-[Workflow setup](../docs/website-ci.md) documents the manual release-package
+[Workflow setup](../docs/website-ci.md) documents the release-package
 workflow and successful POC runs. The disposable runner
 uses the complete v0.5.0 archive; local verification uses the existing installation.
+Website changes pushed or merged to master verify and deploy automatically;
+manual verification-only and deployment runs remain available.
 
 Individual tests remain available:
 
