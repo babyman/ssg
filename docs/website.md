@@ -26,16 +26,15 @@ The website README documents check/build/serve/artifact verification commands,
 current dependencies, and the proposed canonical URL. See [GitHub Pages setup](github-pages.md)
 for the separate hosting steps.
 
-This work creates local source and a reviewable build artifact. No hosting
-account, remote registration, Git commit, source synchronization, or external
-publication is part of it. [CI definitions and a complete local gate](website-ci.md) are prepared. Remaining
-work includes executing the approved hosted build, GitHub Pages/DNS setup, and visual
-review when a browser surface is available.
+The source and reviewable artifact now pass the
+[local and hosted verification gates](website-ci.md). The Pages POC is live at
+https://babyman.github.io/ssg/. Custom-domain/DNS setup and visual review remain
+separate work.
 
 The user resumed deployment as a POC and selected the complete Slug v0.5.0 release for a
 disposable GitHub-hosted runner. site-github.toml targets the default project URL;
-the workflow also handles the custom-domain root. Source push,
-hosted execution, and Pages activation remain pending. Native [preview](preview.md) serves the generated website on loopback,
+the workflow also handles the custom-domain root. Pages is enabled with HTTPS,
+and hosted verification/deployment succeeded. Native [preview](preview.md) serves the generated website on loopback,
 including its example-host subpath configuration. On macOS, `--watch` adds
 debounced serialized rebuilds with last-successful-snapshot preservation; browser
 refresh remains manual.

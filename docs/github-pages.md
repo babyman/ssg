@@ -26,8 +26,9 @@ see [CI setup](website-ci.md). Keep generated output out of source commits.
 ## Repository eligibility and setup
 
 Checked on 2026-11-28: origin points to babyman/ssg; the repository is now public,
-its default branch is master, and has_pages=false. No visibility change was made
-by this task. The first proof of concept targets https://babyman.github.io/ssg/
+its default branch is master. Pages was initially disabled and is now configured
+for Actions with HTTPS enforced. No visibility change was made by this task.
+The proof of concept is live at https://babyman.github.io/ssg/
 using website/site-github.toml; site.toml retains the custom-domain root for later.
 
 GitHub Pages is available for public repositories on Free, and private repositories
@@ -38,7 +39,7 @@ and workflows](https://docs.github.com/en/pages/getting-started-with-github-page
 For an Actions deployment, configure Pages to use GitHub Actions. The build job
 uploads website/dist as a Pages artifact; a deployment job uses the github-pages
 environment and Pages/OIDC write permissions. The hosted release-package workflow
-is prepared; source push and execution remain pending.
+passed verification and deployment; see [execution evidence](website-ci.md).
 deploy defaults off. See [the official publishing
 workflow](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site).
 
@@ -59,8 +60,10 @@ availability, enable Enforce HTTPS. With an Actions deployment, a repository
 CNAME file is ignored; the custom domain is configured in Pages settings. See
 [GitHub's custom-domain instructions](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site).
 
-No DNS/Pages settings or repository visibility were changed during preparation.
-No artifact was uploaded or deployed. Review the generated site before publishing.
+Pages Actions publishing was enabled and the reviewed artifact deployed for the
+POC. DNS, custom-domain settings, and repository visibility were not changed.
+The custom-domain switch remains a separate step. Review each artifact before
+publishing another version.
 
 The complete local verification gate is `python3 scripts/verify-website.py`.
 See [workflow activation](website-ci.md) before enabling automated hosting.

@@ -447,3 +447,10 @@ from that installation rather than compiling/staging Slug. The verifier explicit
 selects the release layout; local commands retain the existing checkout runner.
 This resolves the earlier release-distribution gap for the published platforms;
 the differing executable layout is a documented packaging contract, not a defect.
+
+
+The complete v0.5.0 Linux package now passes real hosted execution: verification
+run 46165042024 and publication run 46165147091 succeeded. All 169 Slug tests,
+ten client tests, and six Python tests passed; all 22 public HTTPS files match
+the reviewed artifact. The release-layout integration requires no Rust build or
+native staging. See [CI execution evidence](website-ci.md).

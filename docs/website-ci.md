@@ -67,11 +67,12 @@ and OIDC permissions. It uses the github-pages environment and depends on
 successful packaging. Website runs are serialized; direct actions are SHA-pinned.
 See [GitHub's Pages workflow contract](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
 
-## Activation
+## Publishing again
 
-Read-only metadata on 2026-11-28 reports babyman/ssg public, default branch master,
-and has_pages=false. This task made no visibility change. The connected GitHub
-app does not expose Pages setup/dispatch. GitHub CLI authentication is now
+The POC is live at https://babyman.github.io/ssg/. Pages uses GitHub Actions with
+HTTPS enforced, and the repository remains public with default branch master.
+No visibility or DNS change was made. The connected GitHub app does not expose
+Pages setup/dispatch. GitHub CLI authentication is now
 available; if setting this up on another machine, authenticate interactively
 in its terminal rather than pasting tokens into chat:
 
@@ -79,8 +80,8 @@ in its terminal rather than pasting tokens into chat:
 gh auth login --scopes workflow
 ```
 
-1. Commit/push the reviewed source and workflow to master, including the pending
-   search navigation fix. Generated dist stays ignored.
+1. Commit/push reviewed changes to master. The search navigation fix is included
+   in the published POC. Generated dist stays ignored.
 2. Run verification, wait for completion, and inspect the uploaded artifact:
 
    ```sh
@@ -90,8 +91,8 @@ gh auth login --scopes workflow
    gh run download RUN_ID --repo babyman/ssg -n verified-website --dir /path/to/review
    ```
 
-3. Set Settings → Pages → Build and deployment → Source to GitHub Actions.
-   Keep the default project URL for this POC. Review github-pages environment rules.
+3. Pages is already configured for GitHub Actions at the default project URL.
+   Review github-pages environment rules if publication policy changes.
 4. Publish the reviewed source:
 
    ```sh
@@ -102,9 +103,13 @@ gh auth login --scopes workflow
    resources, and sitemap. A passing local build does not prove a hosted run.
 
 Commands follow the official [workflow dispatch CLI](https://cli.github.com/manual/gh_workflow_run).
-Local checks pass. The first Linux release verification, GitHub workflow, Pages
-activation, and live publication remain to be executed. actionlint is not installed;
-YAML and workflow guards were checked without installing it.
+The first [release verification](https://github.com/babyman/ssg/actions/runs/46165042024)
+passed, including 169 Slug tests, ten client tests, and six Python checks. Its build
+job took 20 seconds. The [deployment](https://github.com/babyman/ssg/actions/runs/46165147091)
+also passed. The downloaded 15-page artifact passed link/index validation; all
+22 public files subsequently matched live HTTPS responses byte-for-byte.
+Direct browser interaction remains unverified because computer-use access is
+unavailable. actionlint is not installed; GitHub validation and execution passed.
 
 ## Later domain and release upgrades
 

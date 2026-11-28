@@ -1680,3 +1680,30 @@ not validate expression context availability. Moved release path construction
 into the install step using RUNNER_TEMP and exported SLUG_HOME through GITHUB_ENV.
 This is a GitHub Actions configuration error, not a Slug/release defect. The first
 invalid-workflow check was run 46164933883; no runtime or deployment executed.
+
+
+### Hosted release verification and publication completed
+
+Pushed the search fix (d0a1cd5), release-based Pages implementation (8e143bd),
+and workflow context correction (f72476b) to master. Existing SSH access avoided
+requesting any additional OAuth scopes. Verification-only run 46165042024 passed:
+its build job took 20 seconds and logs confirm 169 Slug tests, ten client tests,
+and two three-test Python suites. Downloaded verified-website into temporary
+review storage and ran the artifact checker: 15 HTML/search/sitemap entries,
+23 files, no symbolic/hard links, correct /ssg links/canonicals.
+
+Enabled Pages with build_type=workflow. GitHub reports HTTPS enforced and no
+custom domain. Deployment run 46165147091 passed build (22s), artifact download/
+revalidation/packaging (10s), and deploy (9s). The POC is live at
+https://babyman.github.io/ssg/. Fetched all 22 public files over HTTPS and compared
+SHA-256 values with the reviewed verification artifact: every HTML page, script,
+stylesheet, search JSON, sitemap XML, favicon, and local download matches exactly.
+The ownership marker was retained for artifact checks but excluded from public
+HTTP comparisons. No DNS/custom-domain/visibility changes were made.
+
+GitHub emitted nonblocking Node 20 deprecation annotations for the currently
+pinned official Pages actions and the uploader's nested action; it ran them on
+Node 24 successfully. This is upstream action maintenance, not a Slug defect.
+Direct browser click/visual verification remains unavailable because browser-host
+access/computer-use permissions are unavailable. HTTP/artifact verification does
+not substitute for those UI interactions. The custom-domain switch remains open.

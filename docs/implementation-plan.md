@@ -9,7 +9,8 @@ Unchecked items remain work, including acceptance checks.
 
 Current position: milestones 2–4 are complete, with 169 passing Slug tests and 10 passing browser-client tests.
 The user resumed GitHub Pages publishing as a POC and selected the complete
-Slug v0.5.0 release; GitHub CLI authentication is available for remote execution.
+Slug v0.5.0 release. Verification and deployment passed; the POC is live at
+https://babyman.github.io/ssg/ with HTTPS enforced.
 Deployment base-path support from milestone 5 is implemented and verified.
 Custom templates, hierarchical navigation, named menus, and nested JSON/TOML
 data are implemented and verified. Milestone 4’s public Markdown document API dependency is now verified, and
@@ -174,8 +175,8 @@ Acceptance checks:
 - [x] Replace the self-hosted requirement with a user-approved pinned Slug source build on a disposable hosted runner.
 - [x] Simplify the hosted setup to the complete v0.5.0 release with archive checksum verification and explicit release layout.
 - [x] Add and validate the default GitHub project-URL config and metadata-based project/custom-domain mount selection.
-- [ ] Execute the hosted release verification and full workflow on GitHub after source push.
-- [ ] Enable Pages Actions publishing and complete the live proof-of-concept deployment.
+- [x] Execute the hosted release verification and full workflow on GitHub after source push.
+- [x] Enable Pages Actions publishing and complete the live proof-of-concept deployment.
 - [x] Document local build/serve, supported runtime requirements, deployment preparation, and reproducible verification.
 
 Acceptance checks:
@@ -184,8 +185,8 @@ Acceptance checks:
 - [x] Test both domain-root and subpath deployments, including canonical URLs and assets.
 - [x] Verify search and sitemap contents, deterministic output, and absence of invented build timestamps.
 - [x] Verify the local CI entrypoint rejects invalid authored documentation and rendered artifact links.
-- [ ] Confirm hosted workflow execution after runner activation.
-- [ ] Review a concrete deployment artifact before any requested publication.
+- [x] Confirm hosted workflow execution using the v0.5.0 Linux release.
+- [x] Review the uploaded deployment artifact before publication and compare live public files against it.
 
 ## Milestone 6 — Developer experience
 
@@ -282,19 +283,20 @@ The user redirected the website milestone to Slug Site Generator itself. The
 data, highlighted code, and a local configuration download. Normal and example-
 host /ssg builds are verified by real-site Slug tests and an artifact checker.
 The proposed canonical hostname is https://ssg.sluglang.org/; the default build
-enables sitemap generation for it. GitHub Pages/DNS remain to be configured.
-The repository is now public; read-only metadata still reports Pages disabled.
+enables sitemap generation for it. The custom domain/DNS remains to be configured.
+The repository is now public; Pages Actions publishing is enabled with HTTPS.
 Browser-host and native Safari access are unavailable, so live visual QA remains unverified.
 
 CI definitions and a reusable verifier are prepared and locally checked.
 The user resumed deployment as a proof of concept and supplied Slug v0.5.0. The
 workflow now installs its checksum-pinned complete Linux archive without compiling
-Rust or staging native libraries. The
-workflow now targets the default babyman.github.io/ssg/ mount or the configured
-custom root using Pages metadata. Local checks pass, and gh is authenticated.
-Next push reviewed source, run deploy=false, inspect the uploaded
-artifact, enable Pages Actions publishing, and dispatch deploy=true.
-GitHub Pages/DNS setup and visual review remain open. Alias redirect generation remains a
+Rust or staging native libraries. The workflow targets the default
+babyman.github.io/ssg/ mount or the configured
+custom root using Pages metadata. Local checks and hosted release verification
+pass. Run 46165042024 verified the source/artifact; its uploaded artifact was
+reviewed before successful deployment run 46165147091. All 22 public files match
+the artifact over HTTPS at babyman.github.io/ssg/. The custom-domain/DNS switch
+and browser visual/interaction review remain open. Alias redirect generation remains a
 separate decision. Do not publish without an explicit request and concrete
 artifact review. See docs/website.md and website/README.md.
 
