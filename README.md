@@ -34,6 +34,11 @@ use deployed/canonical URLs and exclude hidden/draft pages. The loopback
 Alias paths are reserved but redirect pages are
 not generated yet. Requested unavailable features fail explicitly.
 
+The next DevX work includes versioned theme packages and theme-aware project
+initialization, followed by safe cleanup and richer diagnostics. Themes will
+bundle presentation/assets with project overrides; packaging and initialization
+remain planned features tracked in the implementation checklist.
+
 ## Our own website
 
 SSG builds [its own website](website/README.md): a homepage, first-site tutorial,
@@ -41,6 +46,7 @@ authoring guides, and configuration/CLI/library references. The source is in
 website/; the generated artifact is website/dist. Build it from this checkout:
 
 ```sh
+python3 scripts/prepare-reference-theme.py
 "$SLUG_HOME/target/release/slug" src/main.slug check --project website
 "$SLUG_HOME/target/release/slug" src/main.slug build --project website
 ```
@@ -54,6 +60,13 @@ See [the website guide](docs/website.md) for scope and verification. The complet
 local gate is `python3 scripts/verify-website.py`; [CI setup](docs/website-ci.md)
 describes hosted checks, automatic deployment for website/ changes pushed to
 master, and optional manual verification/deployment.
+
+The reusable documentation theme lives in [themes/slug-docs](themes/slug-docs/README.md).
+Website-specific homepage layouts, product data, and branding stay in website/.
+Preparation packages and installs an ignored local theme copy; re-run it after
+changing the theme source. The [Field Notes example](examples/themed/README.md)
+uses the same theme without website-specific data. This theme integration is
+still a draft pending the installed Markdown compilation fix and full checks.
 
 ## Run
 

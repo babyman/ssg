@@ -7,6 +7,7 @@ JavaScript bundler, or website framework is involved.
 ## Build from the repository root
 
 ```sh
+python3 scripts/prepare-reference-theme.py
 "$SLUG_HOME/target/release/slug" src/main.slug check --project website
 "$SLUG_HOME/target/release/slug" src/main.slug build --project website
 python3 tests/check-website.py website/dist --canonical https://ssg.sluglang.org/
@@ -54,10 +55,13 @@ publishing. Upload only the dist contents to the selected static host; see
 ## Authoring
 
 - content/ contains the homepage, tutorial, authoring guides, and reference.
-- templates/ contains the home/docs layouts and shared partials.
-- assets/ contains the authored stylesheet and SVG favicon; built-in search JS
-  is supplied by the generator.
+- templates/ contains the product-specific home layout.
+- assets/ contains the homepage stylesheet and Slug SVG favicon.
 - data/ supplies inert homepage/project values.
+- ../themes/slug-docs/ owns the reusable docs layout, shared partials/styles,
+  generic defaults, and code-copy enhancement. Preparation packages/unpacks it
+  into the ignored themes/slug-docs/ local installation. Re-run preparation after
+  editing the source theme; keep website overrides in templates/assets/data.
 - content/reference/starter-site.toml is a referenced content-local download.
 
 Use source-relative .md links in Markdown and logical paths in menus. Layout
@@ -85,6 +89,10 @@ workflow and successful POC runs. The disposable runner
 uses the complete v0.5.0 archive; local verification uses the existing installation.
 Website changes pushed or merged to master verify and deploy automatically;
 manual verification-only and deployment runs remain available.
+
+The new theme installation workflow remains a draft while the configured
+Markdown module fails compilation. Python/client checks can run independently;
+full theme/site checks and publication have not been verified for this draft.
 
 Individual tests remain available:
 

@@ -5,6 +5,26 @@ val {each} = import("slug.std")
 val main = fn(args:list):num {
     val options = cli.parse(args)
     if (options.help) { println(cli.help); return 0 }
+    if (options.command == "init") {
+        val initialize = import("ssg.initialize")
+        val result = initialize.create(options.project, options.theme)
+        println("Initialized ${result.project}")
+        return 0
+    }
+    if (options.command == "theme-check" || options.command == "theme-pack" || options.command == "theme-unpack") {
+        val themes = import("ssg.themes")
+        if (options.command == "theme-check") {
+            val package = themes.load(options.project)
+            println("Checked theme ${package.name} ${package.version}: ${len(package.files)} file(s)")
+        } else if (options.command == "theme-pack") {
+            themes.pack(options.project, options.destination)
+            println("Packed theme: ${options.destination}")
+        } else {
+            val package = themes.unpack(options.project, options.destination)
+            println("Unpacked theme ${package.name} ${package.version}: ${package.root}")
+        }
+        return 0
+    }
     if (options.watch) {
         val watch = import("ssg.watch")
         val signal = import("slug.os.signal")

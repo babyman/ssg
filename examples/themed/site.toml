@@ -1,0 +1,10 @@
+[site]
+title = "Field Notes"
+description = "A small handbook for observing the outdoors."
+language = "en"
+
+[theme]
+path = "themes/slug-docs"
+
+[menus]
+main = [{ label = "Handbook", page = "index.md" }]

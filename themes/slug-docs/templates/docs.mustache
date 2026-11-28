@@ -7,7 +7,7 @@
     <aside class="docs-sidebar">
         <p class="sidebar-label">Documentation</p>
         <nav aria-label="Documentation">{{{navigation_html}}}</nav>
-        <p class="sidebar-status">{{data.project.stage}}<br>Built in {{data.project.runtime}}</p>
+        {{#data.theme.sidebar_notes}}<p class="sidebar-status">{{.}}</p>{{/data.theme.sidebar_notes}}
     </aside>
     <main id="main" class="doc-body">
         <details class="mobile-nav"><summary>Browse documentation</summary><nav aria-label="Documentation">{{{navigation_html}}}</nav></details>
@@ -15,7 +15,7 @@
         {{#has_toc}}<details class="mobile-toc"><summary>On this page</summary>{{{toc_html}}}</details>{{/has_toc}}
         <article class="prose">{{{page.html}}}</article>
         {{> sequence}}
-        <p class="doc-colophon">Written in Markdown. Built with Slug Site Generator.</p>
+        {{#data.theme.colophons}}<p class="doc-colophon">{{.}}</p>{{/data.theme.colophons}}
     </main>
     <aside class="doc-toc" aria-label="On this page">
         {{#has_toc}}<p class="sidebar-label">On this page</p>{{{toc_html}}}{{/has_toc}}

@@ -6,3 +6,8 @@ dist/
 
 # Temporary website verification output (also ignored if a run is interrupted).
 website/.ssg-ci-*/
+
+# Generated local installations of the repository's reusable reference theme.
+website/themes/
+examples/themed/themes/
+examples/themed/.ssg-ci-*/

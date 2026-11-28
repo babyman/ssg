@@ -18,7 +18,7 @@ val registry = import("ssg.registry")
 val templates = import("ssg.templates")
 val menus = import("ssg.menus")
 val data = import("ssg.data")
-val {each} = import("slug.std")
+val {each, filter} = import("slug.std")
 
 val marker = ".ssg-output"
 val signature = "slug-site-generator v1\n"
@@ -73,12 +73,19 @@ export val plan = fn(model:SiteModel):map {
     val config = model.config
     val basePath:str = config.site.base_path
     var assets:list<registry.Asset> = []
+    val themeRoot = if (config.theme != nil) { config.theme.root } else { "" }
+    if (themeRoot != "" && fs.stat(themeRoot + "/assets") != nil) {
+        each(io.walk(themeRoot + "/assets"), fn(source:str) {
+            assets = assets :+ {source: themeRoot + "/assets/" + source, output: "assets/" + source}
+        })
+    }
     io.safe(config.assets)
     val assetDirectory = fs.stat(config.assets)
     if (assetDirectory != nil) {
         if (assetDirectory.kind != "directory") { paths.fail("assets must be a directory") }
         each(io.walk(config.assets), fn(source:str) {
             paths.urlPath(source)
+            assets = filter(assets, fn(previous:registry.Asset):bool { previous.output != "assets/" + source })
             assets = assets :+ {source: fs.join([config.assets, source]), output: "assets/" + source}
         })
     }
@@ -86,12 +93,13 @@ export val plan = fn(model:SiteModel):map {
     // Validate known page/global destinations before parsing; local assets join below.
     registry.build(model.pages, assets, generated)
     owned(config.output)
-    val dataValues = data.load(config.data)
+    val themeData:data.Values = if (themeRoot != "") { data.load(themeRoot + "/data") } else { {} }
+    val dataValues:data.Values = themeData + data.load(config.data)
     var selections:list<map> = []
     each(model.pages, fn(page:content.Page) {
         selections = selections :+ {name: page.template, source: page.templateSource}
     })
-    val catalog = templates.prepare(config.templates, selections)
+    val catalog = templates.prepare(config.templates, selections, if (themeRoot != "") { themeRoot + "/templates" } else { "" })
     val navigationTree = navigation.build(model.pages, model.sections)
     var parsed:map<str, markdown.Document> = {}
     var outlines:map<str, headings.Prepared> = {}

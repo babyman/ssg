@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
-const source = fs.readFileSync(new URL("../website/assets/code-copy.js", `file://${__filename}`), "utf8");
+const source = fs.readFileSync(new URL("../themes/slug-docs/assets/code-copy.js", `file://${__filename}`), "utf8");
 
 class Element {
   constructor(tag) {

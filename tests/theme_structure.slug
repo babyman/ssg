@@ -1,0 +1,75 @@
+val test = import("slug.test")
+val fs = import("slug.io.fs")
+val themes = import("ssg.themes")
+val templates = import("ssg.templates")
+val data = import("ssg.data")
+val io = import("ssg.io")
+val {each, contains} = import("slug.std")
+val {temporaryProject, find} = import("support")
+
+@test
+export val referenceThemeHasNoProductInputs = fn() {
+    val package = themes.load("themes/slug-docs")
+    test.assertEqual(package.name, "slug-docs")
+    test.assertTrue(!contains(package.files, "templates/home.mustache"))
+    test.assertTrue(!contains(package.files, "data/home.json"))
+    test.assertTrue(!contains(package.files, "data/project.toml"))
+    val values = data.load("themes/slug-docs/data")
+    test.assertEqual(keys(values), ["theme"])
+    val settings = match values.theme {
+        value:map => value
+        _ => throw Error {type: "test.failure", msg: "theme settings must be a table"}
+    }
+    test.assertEqual(settings.sidebar_notes, [])
+    test.assertEqual(settings.status_labels, [])
+}
+
+@test
+export val genericDocumentationRendersWithoutProductData = fn() {
+    val catalog = templates.prepare("themes/slug-docs/templates", [{name: "docs", source: "theme-test"}])
+    val defaults = data.load("themes/slug-docs/data")
+    each(["", "/handbook"], fn(prefix:str) {
+        val html = templates.render(catalog, "docs", {
+            site: {title: "Field & Notes", language: "en", base_path: prefix},
+            page: {title: "Packing", description: "A notebook", html: "<h1>Packing</h1>"},
+            data: defaults, navigation_html: "", search_enabled: false, has_toc: false,
+        })
+        test.assertTrue(find(html, "Packing | Field &amp; Notes") != nil)
+        test.assertTrue(find(html, 'href="' + prefix + '/assets/site.css"') != nil)
+        each(["Slug Site Generator", "In development", "sidebar-status", "stage-label", "doc-colophon", "data-ssg-search", "assets/home.css"], fn(text:str) {
+            test.assertEqual(find(html, text), nil)
+        })
+    })
+}
+
+@test
+export val referenceThemePackagesDeterministicallyAndIndependently = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    val original = themes.load("themes/slug-docs")
+    each(original.files, fn(file:str) { io.write(root + "/source/" + file, io.read("themes/slug-docs/" + file, 8388608)) })
+    themes.pack(root + "/source", root + "/first.ssg-theme")
+    themes.pack(root + "/source", root + "/second.ssg-theme")
+    test.assertEqual(io.read(root + "/first.ssg-theme", 34603008), io.read(root + "/second.ssg-theme", 34603008))
+    val installed = themes.unpack(root + "/first.ssg-theme", root + "/consumer/themes/slug-docs")
+    test.assertEqual(installed.files, original.files)
+    fs.removeAll(root + "/source")
+    val catalog = templates.prepare(root + "/consumer/templates", [{name: "docs", source: "consumer"}], installed.root + "/templates")
+    test.assertTrue(catalog.layouts.docs != nil)
+    test.assertThrows(fn() { themes.unpack(root + "/first.ssg-theme", installed.root) }, "ssg.theme")
+}
+
+@test
+export val websiteHomeLayoutUsesSharedThemePartials = fn() {
+    val catalog = templates.prepare("website/templates", [{name: "home", source: "website"}, {name: "docs", source: "website"}], "themes/slug-docs/templates")
+    val values = data.load("themes/slug-docs/data") + data.load("website/data")
+    val html = templates.render(catalog, "home", {
+        site: {title: "Slug Site Generator", language: "en", base_path: "/ssg"},
+        page: {title: "Slug Site Generator", html: "<h1>Home</h1>", metadata: {home: true}},
+        data: values, search_enabled: false,
+    })
+    test.assertTrue(find(html, 'href="/ssg/assets/home.css"') != nil)
+    test.assertTrue(find(html, 'src="/ssg/assets/code-copy.js"') != nil)
+    test.assertTrue(find(html, "This site is built with the tool it documents.") != nil)
+    test.assertEqual(find(html, "Slug Site Generator | Slug Site Generator"), nil)
+}

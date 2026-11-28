@@ -63,10 +63,37 @@ def main(runtime_layout="checkout"):
     environment = dict(os.environ, PYTHONOPTIMIZE="0", PYTHONDONTWRITEBYTECODE="1")
     cli = [runner, REPO / "src/main.slug"]
     checker = [sys.executable, "-B", REPO / "tests/check-website.py"]
+    run([sys.executable, "-B", REPO / "tests/theme-install.test.py"], environment)
+    run([runner, REPO / "tests/themes-only.slug"], environment)
+    run([sys.executable, "-B", REPO / "scripts/prepare-reference-theme.py", "--runtime-layout", runtime_layout], environment)
+    run([sys.executable, "-B", REPO / "scripts/prepare-reference-theme.py", "--runtime-layout", runtime_layout,
+         "--project", REPO / "examples/themed"], environment)
     run([runner, REPO / "tests/all.slug"], environment)
     run([node, "--test", REPO / "tests/search-client.test.js", REPO / "tests/code-copy.test.js"], environment)
     run([sys.executable, "-B", REPO / "tests/pages-target.test.py"], environment)
     run([sys.executable, "-B", REPO / "tests/runtime-layout.test.py"], environment)
+
+    # An unrelated consumer must build from the same installed package without
+    # the website's homepage, product data, or presentation overrides.
+    consumer = REPO / "examples/themed"
+    with tempfile.TemporaryDirectory(prefix=".ssg-ci-", dir=consumer) as temporary:
+        for config, prefix in [("site.toml", ""), ("site-subpath.toml", "/handbook")]:
+            output = Path(temporary) / ("root" if not prefix else "subpath")
+            args = ["--project", consumer, "--config", config,
+                    "--output", output.relative_to(consumer).as_posix()]
+            run(cli + ["check"] + args, environment)
+            if output.exists():
+                raise VerificationError("Themed consumer check created output")
+            run(cli + ["build"] + args, environment)
+            for page in [output / "index.html", output / "packing/index.html"]:
+                html = page.read_text()
+                if "Field Notes" not in html or "Slug Site Generator" in html or "In development" in html:
+                    raise VerificationError(f"Theme leaked product identity or lost consumer identity: {page}")
+                if f'href="{prefix}/assets/site.css"' not in html or f'src="{prefix}/assets/code-copy.js"' not in html:
+                    raise VerificationError(f"Themed consumer has incorrect mounted asset URLs: {page}")
+            for asset in ["assets/site.css", "assets/mark.svg", "assets/code-copy.js"]:
+                if not (output / asset).is_file():
+                    raise VerificationError(f"Themed consumer is missing {asset}")
 
     with tempfile.TemporaryDirectory(prefix=".ssg-ci-", dir=REPO / "website") as temporary:
         scratch = Path(temporary).resolve()

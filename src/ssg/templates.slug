@@ -72,8 +72,9 @@ val references = fn(parsed:map, source:str):list<map> {
 
 // Validate all referenced dependencies before any page is rendered. Cycles are
 // rejected even if a particular data context would avoid the cyclic include.
-export val prepare = fn(root:str, selections:list<map>):Catalog {
+export val prepare = fn(root:str, selections:list<map>, fallbackRoot:str = ""):Catalog {
     io.safe(root)
+    if (fallbackRoot != "") { io.safe(fallbackRoot) }
     var bundles:map<str, map> = {}
     var layouts:map<str, map> = {}
     var partials:map<str, str> = {}
@@ -83,10 +84,16 @@ export val prepare = fn(root:str, selections:list<map>):Catalog {
         val id = kind + ":" + value
         val cached = bundles[id]
         if (cached != nil) { return cached }
-        val path = if (kind == "layout") { fs.join([root, value + ".mustache"]) }
+        var path = if (kind == "layout") { fs.join([root, value + ".mustache"]) }
             else { fs.join([root, "partials", value + ".mustache"]) }
         io.safe(path)
-        val info = fs.stat(path)
+        var info = fs.stat(path)
+        if (info == nil && fallbackRoot != "") {
+            path = if (kind == "layout") { fs.join([fallbackRoot, value + ".mustache"]) }
+                else { fs.join([fallbackRoot, "partials", value + ".mustache"]) }
+            io.safe(path)
+            info = fs.stat(path)
+        }
         val builtIn = info == nil && kind == "layout" && value == "default"
         if (!builtIn && (info == nil || info.kind != "file")) {
             val code = if (kind == "layout") { "SSG-TEMPLATE-002" } else { "SSG-TEMPLATE-004" }

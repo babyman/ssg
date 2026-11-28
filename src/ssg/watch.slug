@@ -21,12 +21,13 @@ export val inputs = fn(settings:config.SiteConfig):map {
     val record = fn(file:str) {
         io.safe(file)
         val info = fs.stat(file)
-        state = state + {[file]: if (info != nil && info.kind == "file" && info.size <= 1048576) {
-            io.read(file, 1048576)
+        state = state + {[file]: if (info != nil && info.kind == "file" && info.size <= 8388608) {
+            io.read(file, 8388608)
         } else { info }}
     }
     record(settings.source)
-    each([settings.content, settings.assets, settings.templates, settings.data], fn(root:str) {
+    val themeRoots:list<str> = if (settings.theme != nil) { [settings.theme.root] } else { [] }
+    each([settings.content, settings.assets, settings.templates, settings.data] + themeRoots, fn(root:str) {
         io.safe(root)
         val info = fs.stat(root)
         if (info == nil) { state = state + {[root]: nil} }

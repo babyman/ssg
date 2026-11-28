@@ -1817,3 +1817,120 @@ entries, and exactly one correctly mounted deferred copy script per page. All
 23 public files match live HTTPS bytes, including assets/code-copy.js and its
 hover/focus/touch stylesheet. This verifies publication, not actual browser
 clipboard permission/hover interaction; the UI limitation above remains open.
+
+
+## Theme packaging added to the DevX scope — 2026-11-28
+
+The user requested theme packaging alongside initialization, cleanup, and
+diagnostics. Reviewed the existing template catalog, path/configuration rules,
+asset publication, and implementation plan. Added planned work for a versioned
+manifest, local/vendored theme resolution, project overrides, deterministic
+packaging/validation, watch integration, and package-aware initialization. The
+website presentation will be the reference theme, exercising search and copy
+controls as ordinary theme assets under root/subpath mounts.
+
+This is a roadmap update, not an implemented theme/CLI/config contract. Audit
+archive/checksum capabilities before choosing a distribution format; no archive
+API, compatibility parser, or package-manager behavior was assumed. Themes will
+remain reproducible local inputs and will not execute build-time code. No new
+Slug syntax/API struggle or observed library defect occurred because no Slug
+implementation changed. Application tests were not rerun for this documentation-
+only update; git diff --check passes. Theme-specific acceptance checks remain
+unchecked until implementation and verification.
+
+## Theme implementation draft and installed Markdown blocker — 2026-11-28
+
+Drafted `ssg.themes`, theme-aware configuration/template/data/asset resolution,
+theme check/pack/unpack commands, and fresh-directory initialization. Extracted
+the website presentation into `website/themes/slug-docs`; project data overrides
+retain the website's identity. These changes remain unverified and unpublished.
+
+Library suggestion: the installed library exposes JSON, byte hex encoding, and
+SHA-256, but no archive API was found. The explicit alternative is a versioned,
+deterministically sorted JSON bundle with hex file contents and per-file SHA-256.
+This provides integrity checking, not publisher authentication. A bounded archive
+reader/writer would reduce distribution size. Status: application format drafted;
+no library change requested or installed.
+
+Observed installation incompatibility (classification unresolved): the configured
+release runner rejects the installed Markdown module's `transform` implementation.
+The smallest reproduction, independent of SSG imports, is:
+
+```sh
+"$SLUG_HOME/target/release/slug" "$SLUG_HOME/clutch/slug.text.markdown.clutch/modules/markdown.slug"
+```
+
+Exit status 1, diagnostic `type_mismatch`, at line 792:34:
+`operator + does not accept Node.Emphasis and {children: list<Node>}`.
+Expected: the installed module compiles with its matching runtime. Actual: the
+tagged-node update in the installed source is rejected before SSG can run. This
+may be a runtime/library version mismatch or an upstream typing regression;
+the evidence does not yet distinguish them. The failing source is outside this
+project, under `/Users/evan/projects/rust/slug/clutch/slug.text.markdown.clutch/`.
+
+The normal `"$SLUG_HOME/target/release/slug" tests/all.slug` check exits 1 with
+three tests passing and 19 module-discovery errors caused by this same failure.
+The theme-check CLI also exits 1 at import time. No application workaround or
+runtime/clutch modification was applied; project instructions require explicit
+confirmation before changing the installation. Status: blocked pending a matching
+working installation or permission to repair it.
+
+Independent verification: `node --test tests/search-client.test.js
+tests/code-copy.test.js` passes all 16 tests after relocating the copy script.
+The source draft also corrects the watch fingerprint byte limit from 1 MiB to
+the asset reader's 8 MiB; its regression check remains pending. Inline match
+cases initially needed explicit semicolon separators, corrected using the
+documented syntax; this is an authoring issue, not a compiler defect.
+
+## Separate reusable theme sources from their consumers — 2026-11-28
+
+Following the user's design agreement, moved the reference theme source to
+themes/slug-docs. The website retains its product homepage layout and data,
+homepage-specific stylesheet, product metadata, and Slug favicon. The shared
+theme supplies a generic documentation favicon and branding defaults and uses
+site/page/menu/navigation context. Optional notes/status/extra stylesheets use
+empty lists so their markup disappears without product data. A small title
+partial permits the website's homepage title convention without putting its
+custom frontmatter convention into the theme. Added examples/themed (Field Notes)
+as an unrelated consumer with no custom data or presentation overrides.
+
+Added scripts/prepare-reference-theme.py as repository tooling: it invokes the
+Slug pack/unpack commands and installs a generated, ignored project-local copy.
+The helper refuses unowned or edited installations, records installed hashes,
+stages extraction before replacing files, and restores the old tree if receipt
+publication fails. No package/resolution logic was duplicated in Python. The
+website verifier prepares the theme before planning the real site, and workflow
+path filters now include themes/** and the preparation helper. This prevents a
+theme-only source change from missing the website publication gate. No remote
+workflow was dispatched and nothing was published.
+
+Four focused Slug tests pass using the existing runner without importing
+Markdown: generic defaults contain no product inputs; the docs layout renders
+without product data at root/subpath mounts; repeated packages match byte for
+byte and an unpacked theme resolves templates after deleting its source copy;
+the website's home layout resolves theme partials and its own title/style data.
+These tests validate templates and packaging, not full Markdown site builds.
+Six Python tests pass for fresh installation, refresh, local-edit/unowned-path
+protection, extraction failure, symlink refusal, and publication rollback. All
+16 browser-client tests and the existing six Python checks pass.
+
+Authoring struggles: hyphens are not valid in imported Slug module names;
+renamed the new test module to theme_structure. The data loader exposes a JSON
+union, so tests must narrow the theme settings value to map before field access.
+Both issues were corrected using existing language/API contracts, without
+changing the environment or treating them as library defects.
+
+Commands: "$SLUG_HOME/target/release/slug" tests/themes-only.slug;
+node --test tests/search-client.test.js tests/code-copy.test.js;
+python3 -B tests/theme-install.test.py; python3 -B tests/pages-target.test.py;
+python3 -B tests/runtime-layout.test.py; git diff --check.
+Full preparation via python3 -B scripts/prepare-reference-theme.py still exits 1
+because src/main.slug imports the installed Markdown module, which fails at
+markdown.slug:792 as recorded above. The website and Field Notes end-to-end
+check/build/serve gates remain pending; the installation was not changed.
+The complete website verifier now also prepares the unrelated consumer and
+includes its root and /handbook check/build checks, with product-identity and
+mounted-asset assertions. Those steps have been added but cannot yet run past
+the preparation blocker. A stylesheet comparison against HEAD confirms every
+original rule/declaration and media condition was preserved across the split;
+one scoped padding rule keeps homepage copy controls clear of snippet text.

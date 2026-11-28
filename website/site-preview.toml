@@ -32,3 +32,6 @@ explore = [
     { label = "Understand the build", page = "guides/build-model.md" },
     { label = "Make it your own", page = "guides/presentation.md" },
 ]
+
+[theme]
+path = "themes/slug-docs"

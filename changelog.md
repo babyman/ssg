@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Separate the reusable docs theme source into themes/slug-docs; keep the product
+  homepage, data, stylesheet, and logo in website/. Add an unrelated Field Notes
+  example and a guarded package/install preparation step. Theme integration
+  remains a draft pending full Slug verification.
+- Add versioned theme packaging, a reusable website theme, and theme-aware init
+  to the DevX implementation plan; these remain planned features.
 - Add hover/focus copy icons to website code snippets, with touch visibility,
   exact text copying, accessible feedback, and clipboard failure handling.
 - Automatically verify and deploy Pages when pushes or merges to master change

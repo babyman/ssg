@@ -1,0 +1,55 @@
+val fs = import("slug.io.fs")
+val io = import("ssg.io")
+val paths = import("ssg.paths")
+val themes = import("ssg.themes")
+val site = import("ssg.site")
+val {each} = import("slug.std")
+
+// Validate and assemble a fresh project in an unused sibling directory, then
+// rename it into place. An existing project is never merged or overwritten.
+export val create = fn(project:str, themeSource:str = ""):map {
+    val root = paths.normalize(project)
+    io.safe(root)
+    val info = fs.stat(root)
+    if (root == "/" || root == "." || (info != nil && (info.kind != "directory" || len(fs.list(root)) != 0))) {
+        paths.fail("init requires a new or empty project directory: $root")
+    }
+    val stage = root + ".ssg-init-stage"
+    io.safe(stage)
+    if (fs.stat(stage) != nil) { paths.fail("init staging directory already exists: $stage") }
+    val source = if (themeSource == "") { "" } else { paths.normalize(themeSource) }
+    if (source != "") {
+        io.safe(source)
+        if (paths.starts(source, "/") != paths.starts(root, "/")) { paths.fail("use both absolute or both relative paths for theme and project") }
+        if (source == "." || root == source || paths.starts(root, source + "/")) { paths.fail("init project must be outside the source theme") }
+    }
+    val sourceInfo = if (source == "") { nil } else { fs.stat(source) }
+    if (source != "" && sourceInfo == nil) { paths.fail("theme source not found: $source") }
+    val directoryTheme:themes.Package|nil = if (sourceInfo != nil && sourceInfo.kind == "directory") { themes.load(source) } else { nil }
+    fs.makeDirectory(paths.parent(stage), true)
+    fs.makeDirectory(stage)
+    var published = false
+    defer { if (!published) { fs.removeAll(stage) } }
+    var settings = "[site]\ntitle = \"My site\"\n"
+    var themeName = ""
+    if (source != "") {
+        val installed = if (directoryTheme != nil) {
+            val target = stage + "/themes/" + directoryTheme.name
+            each(directoryTheme.files, fn(file:str) { io.write(target + "/" + file, io.read(source + "/" + file, 8388608)) })
+            themes.load(target)
+        } else {
+            val temporary = stage + "/themes/selected"
+            val package = themes.unpack(source, temporary)
+            if (package.name != "selected") { fs.rename(temporary, stage + "/themes/" + package.name) }
+            package
+        }
+        themeName = installed.name
+        settings = settings + "\n[theme]\npath = \"themes/$themeName\"\n"
+    }
+    io.write(stage + "/site.toml", settings)
+    io.write(stage + "/content/index.md", "# Welcome\n\nYour new site is ready. Edit `content/index.md` and rebuild.\n")
+    site.plan(site.discover(site.load(stage)))
+    fs.rename(stage, root)
+    published = true
+    {project: root, theme: themeName}
+}

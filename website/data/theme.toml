@@ -1,0 +1,9 @@
+split_brand = true
+brand_mark = "S"
+brand_primary = "Slug"
+brand_secondary = "Site Generator"
+footer_notes = ["This site is built with the tool it documents."]
+sidebar_notes = ["In development · Built in Slug"]
+colophons = ["Written in Markdown. Built with Slug Site Generator."]
+status_labels = ["In development"]
+stylesheets = ["assets/home.css"]

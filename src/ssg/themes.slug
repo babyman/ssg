@@ -1,0 +1,225 @@
+val fs = import("slug.io.fs")
+val strings = import("slug.string")
+val bytes = import("slug.bytes")
+val json = import("slug.fmt.json")
+val toml = import("slug.fmt.toml")
+val hash = import("slug.crypto.hash")
+val mustache = import("slug.text.mustache")
+val io = import("ssg.io")
+val paths = import("ssg.paths")
+val templates = import("ssg.templates")
+val data = import("ssg.data")
+val {each, contains} = import("slug.std")
+
+export type Package = {root:str, name:str, version:str, manifest:map, files:list<str>}
+
+val fail = fn(source:str, message:str) {
+    throw Error {type: "ssg.theme", code: "SSG-THEME-001", msg: "$source: $message", data: {source: source}}
+}
+
+val known = fn(value:map, allowed:list<str>, source:str):nil {
+    each(strings.sort(keys(value)), fn(key:str) {
+        if (!contains(allowed, key)) { fail(source, "unknown theme property: $key") }
+    })
+}
+
+val identifier = fn(value:str):bool {
+    val go = fn(i:num):bool {
+        if (i == len(value)) { return true }
+        val c = value[i]
+        if (!((c >= "a" && c <= "z") || (c >= "0" && c <= "9") || (i > 0 && c == "-"))) { return false }
+        recur(i + 1)
+    }
+    value != "" && len(value) <= 64 && go(0)
+}
+
+val versioned = fn(value:str):bool {
+    val parts = strings.split(value, ".")
+    if (len(parts) != 3) { return false }
+    val go = fn(i:num):bool {
+        if (i == 3) { return true }
+        val part = parts[i]
+        if (part == "" || len(part) > 8 || (len(part) > 1 && part[0] == "0")) { return false }
+        val digits = fn(j:num):bool {
+            if (j == len(part)) { true }
+            else if (part[j] >= "0" && part[j] <= "9") { recur(j + 1) }
+            else { false }
+        }
+        if (!digits(0)) { return false }
+        recur(i + 1)
+    }
+    go(0)
+}
+
+val manifest = fn(source:str, text:str):map {
+    defer onerror(error) {
+        match error {
+            {type: "ssg.theme"} => throw error
+            _ => throw Error {type: "ssg.theme", code: "SSG-THEME-002", msg: "$source: invalid theme manifest", data: {source: source}, cause: error}
+        }
+    }
+    val value = toml.parse(text)
+    known(value, ["format", "context", "name", "version", "description", "license", "defaults", "markdown", "features"], source)
+    if (value.format != 1 || value.context != 1) { fail(source, "supported theme format and template context are both 1") }
+    match value.name { name:str => { if (!identifier(name)) { fail(source, "name requires lowercase letters, digits and hyphens") } }; _ => fail(source, "name must be a string") }
+    match value.version { version:str => { if (!versioned(version)) { fail(source, "version requires major.minor.patch numbers") } }; _ => fail(source, "version must be a string") }
+    each(["description", "license"], fn(key:str) {
+        match value[key] { nil => nil; text:str => nil; _ => fail(source, "$key must be a string") }
+    })
+    each(["defaults", "markdown", "features"], fn(key:str) {
+        val table = match value[key] { nil => {}; table:map => table; _ => fail(source, "$key must be a table") }
+        known(table, if (key == "defaults") { ["template"] } else if (key == "markdown") { ["highlight", "heading_ids"] } else { ["search"] }, source)
+        each(strings.sort(keys(table)), fn(property:str) {
+            if (key == "defaults") {
+                match table[property] { name:str => templates.name(name, source); _ => fail(source, "defaults.template must be a string") }
+            } else {
+                match table[property] { flag:bool => nil; _ => fail(source, "$key.$property must be a boolean") }
+            }
+        })
+    })
+    value
+}
+
+// Package paths are a stricter subset of output paths; no hidden or executable
+// build hooks are discovered. JavaScript/CSS under assets are inert input bytes.
+val checkPaths = fn(files:list<str>, source:str):nil {
+    if (len(files) > 256 || !contains(files, "theme.toml")) { fail(source, "theme requires theme.toml and at most 256 files") }
+    var seen:list<str> = []
+    each(files, fn(file:str) {
+        if (file == "" || len(file) > 240 || paths.normalize(file) != file || paths.starts(file, "/") || file == ".") { fail(source, "unsafe theme file: $file") }
+        paths.urlPath(file)
+        each(strings.split(file, "/"), fn(part:str) { if (paths.starts(part, ".")) { fail(source, "hidden theme paths are not supported: $file") } })
+        if (!(contains(["theme.toml", "README.md", "LICENSE"], file) || paths.starts(file, "assets/") || paths.starts(file, "data/") ||
+            (paths.starts(file, "templates/") && paths.ends(file, ".mustache")))) { fail(source, "unsupported theme file: $file") }
+        val key = strings.lower(file)
+        each(seen, fn(previous:str) {
+            if (key == previous || paths.starts(key, previous + "/") || paths.starts(previous, key + "/")) { fail(source, "conflicting theme files: $file and $previous") }
+        })
+        seen = seen :+ key
+    })
+}
+
+val scan = fn(root:str):list<str> {
+    var files:list<str> = []
+    var directories = 0
+    val visit = fn(relative:str):nil {
+        val folder = fs.join([root, relative])
+        io.safe(folder)
+        each(fs.list(folder), fn(name:str) {
+            if (paths.starts(name, ".")) { fail(folder, "hidden theme entries are not supported: $name") }
+            val next = if (relative == "") { name } else { relative + "/" + name }
+            if (len(next) > 240) { fail(root, "theme path exceeds 240 characters") }
+            val path = fs.join([root, next])
+            io.safe(path)
+            val info = fs.stat(path)
+            if (info == nil) { fail(path, "theme entry disappeared") }
+            if (info.kind == "directory") {
+                directories = directories + 1
+                if (directories > 512) { fail(root, "theme exceeds 512 directories") }
+                if (!contains(["templates", "assets", "data"], strings.split(next, "/")[0])) { fail(path, "unsupported theme directory") }
+                visit(next)
+            } else if (info.kind == "file") {
+                files = files :+ next
+                if (len(files) > 256) { fail(root, "theme exceeds 256 files") }
+            } else { fail(path, "theme entries must be regular files or directories") }
+        })
+        nil
+    }
+    visit("")
+    strings.sort(files)
+}
+
+export val load = fn(directory:str):Package {
+    val root = paths.normalize(directory)
+    io.safe(root)
+    val info = fs.stat(root)
+    if (info == nil || info.kind != "directory") { fail(root, "theme directory not found") }
+    val files = scan(root)
+    checkPaths(files, root)
+    val value = manifest(root + "/theme.toml", io.text(root + "/theme.toml"))
+    var total = 0
+    var selections:list<map> = []
+    each(files, fn(file:str) {
+        val path = fs.join([root, file])
+        total = total + len(io.read(path, 8388608))
+        if (total > 16777216) { fail(root, "theme exceeds 16 MiB of file content") }
+        if (paths.starts(file, "templates/")) {
+            mustache.parse(io.text(path))
+            val name = file[10:len(file) - 9]
+            if (!paths.starts(name, "partials/")) {
+                templates.name(name, path)
+                selections = selections :+ {name: name, source: path}
+            } else {
+                each(strings.split(name[9:], "/"), fn(part:str) { templates.name(part, path) })
+            }
+        }
+    })
+    val defaults:map = value.defaults ?? {}
+    val selected:str = defaults.template ?? "default"
+    if (!contains(files, "templates/" + selected + ".mustache")) { fail(root, "missing default theme layout: $selected") }
+    templates.prepare(root + "/templates", selections)
+    data.load(root + "/data")
+    {root: root, name: value.name, version: value.version, manifest: value, files: files}
+}
+
+export val pack = fn(directory:str, destination:str):nil {
+    val package = load(directory)
+    val output = paths.normalize(destination)
+    if (paths.starts(output, "/") != paths.starts(package.root, "/")) { fail(output, "use both absolute or both relative paths when packing") }
+    if (output == package.root || paths.starts(output, package.root + "/") || package.root == ".") { fail(output, "write bundles outside their source directory") }
+    io.safe(output)
+    io.safe(output + ".ssg-stage")
+    if (fs.stat(output) != nil || fs.stat(output + ".ssg-stage") != nil) { fail(output, "bundle or staging file already exists") }
+    var files:list<map> = []
+    each(package.files, fn(file:str) {
+        val content = io.read(fs.join([package.root, file]), 8388608)
+        files = files :+ {path: file, sha256: hash.hex(hash.sha256Of(content)), hex: bytes.toHex(content)}
+    })
+    val serialized = json.stringify({format: "ssg-theme", version: 1, files: files}) + "\n"
+    defer { if (fs.stat(output + ".ssg-stage") != nil) { fs.remove(output + ".ssg-stage") } }
+    io.write(output + ".ssg-stage", serialized)
+    fs.rename(output + ".ssg-stage", output)
+    nil
+}
+
+export val unpack = fn(bundle:str, destination:str):Package {
+    val source = paths.normalize(bundle)
+    val output = paths.normalize(destination)
+    io.safe(output)
+    io.safe(output + ".ssg-theme-stage")
+    if (fs.stat(output) != nil || fs.stat(output + ".ssg-theme-stage") != nil) { fail(output, "theme destination or staging directory already exists") }
+    val document = match json.parseStrict(strings.fromBytes(io.read(source, 34603008)), {maxDepth: 8}) {
+        value:map => value
+        _ => fail(source, "expected a theme bundle object")
+    }
+    known(document, ["format", "version", "files"], source)
+    if (document.format != "ssg-theme" || document.version != 1) { fail(source, "unsupported theme bundle format/version") }
+    val entries = match document.files { values:list => values; _ => fail(source, "bundle files must be a list") }
+    if (len(entries) > 256) { fail(source, "bundle exceeds 256 files") }
+    var decoded:list<map> = []
+    var names:list<str> = []
+    var total = 0
+    each(entries, fn(item:any|nil) {
+        val entry = match item { value:map => value; _ => fail(source, "invalid bundle file record") }
+        known(entry, ["path", "sha256", "hex"], source)
+        val path = match entry.path { value:str => value; _ => fail(source, "bundle path must be a string") }
+        val hex = match entry.hex { value:str => value; _ => fail(source, "bundle content must be hexadecimal") }
+        if (len(hex) > 16777216) { fail(source, "bundle file exceeds 8 MiB") }
+        val content = bytes.fromHex(hex)
+        total = total + len(content)
+        if (total > 16777216 || hash.hex(hash.sha256Of(content)) != entry.sha256) { fail(source, "bundle content limit or SHA-256 mismatch: $path") }
+        names = names :+ path
+        decoded = decoded :+ {path: path, content: content}
+    })
+    checkPaths(names, source)
+    val stage = output + ".ssg-theme-stage"
+    fs.makeDirectory(paths.parent(stage), true)
+    fs.makeDirectory(stage)
+    var published = false
+    defer { if (!published) { fs.removeAll(stage) } }
+    each(decoded, fn(entry:map) { io.write(fs.join([stage, entry.path]), entry.content) })
+    val package = load(stage)
+    fs.rename(stage, output)
+    published = true
+    package copy {root: output}
+}
