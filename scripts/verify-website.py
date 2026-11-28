@@ -44,15 +44,19 @@ def require_failure(command, expected, environment):
     print(f"Verified failure propagation: {expected}", flush=True)
 
 
-def main():
-    if not __debug__:
-        raise VerificationError("Run without -O or PYTHONOPTIMIZE; artifact checks require assertions")
-    installation = os.environ.get("SLUG_HOME", "")
+def resolve_runner(installation, layout):
     if not installation or not Path(installation).is_absolute():
         raise VerificationError("SLUG_HOME must be an absolute path to an existing approved full installation")
-    runner = Path(installation) / "target/release/slug"
+    runner = Path(installation) / {"checkout": "target/release/slug", "release": "bin/slug"}[layout]
     if not runner.is_file() or not os.access(runner, os.X_OK):
         raise VerificationError(f"Configured Slug executable is unavailable: {runner}")
+    return runner
+
+
+def main(runtime_layout="checkout"):
+    if not __debug__:
+        raise VerificationError("Run without -O or PYTHONOPTIMIZE; artifact checks require assertions")
+    runner = resolve_runner(os.environ.get("SLUG_HOME", ""), runtime_layout)
     node = shutil.which("node")
     if node is None:
         raise VerificationError("The existing Node installation is required for client tests")
@@ -61,6 +65,8 @@ def main():
     checker = [sys.executable, "-B", REPO / "tests/check-website.py"]
     run([runner, REPO / "tests/all.slug"], environment)
     run([node, "--test", REPO / "tests/search-client.test.js"], environment)
+    run([sys.executable, "-B", REPO / "tests/pages-target.test.py"], environment)
+    run([sys.executable, "-B", REPO / "tests/runtime-layout.test.py"], environment)
 
     with tempfile.TemporaryDirectory(prefix=".ssg-ci-", dir=REPO / "website") as temporary:
         scratch = Path(temporary).resolve()
@@ -110,9 +116,12 @@ def main():
 
 
 if __name__ == "__main__":
-    argparse.ArgumentParser(description=__doc__).parse_args()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--runtime-layout", choices=["checkout", "release"], default="checkout",
+                        help="Explicit installation layout; never falls back to another executable")
+    options = parser.parse_args()
     try:
-        main()
+        main(options.runtime_layout)
     except (VerificationError, subprocess.CalledProcessError) as error:
         print(f"Website verification failed: {error}", file=sys.stderr)
         sys.exit(1)

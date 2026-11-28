@@ -19,25 +19,27 @@ python3 tests/check-website.py website/dist --canonical https://ssg.sluglang.org
 ```
 
 The deployment artifact is website/dist, with index.html at its root. It contains
-static files and requires no Slug runtime on GitHub Pages. The prepared manual workflow uses an existing installation on a trusted runner;
-see [CI setup](website-ci.md). No Slug runtime is installed on a GitHub-hosted
-runner by this project. Keep generated output out of the source checkout's commits.
+static files and requires no Slug runtime on GitHub Pages. The manual workflow now
+uses the checksum-pinned Slug v0.5.0 release on a disposable GitHub-hosted runner;
+see [CI setup](website-ci.md). Keep generated output out of source commits.
 
 ## Repository eligibility and setup
 
-Checked on 2026-11-27: origin points to babyman/ssg; the repository is private,
-its default branch is master, and Pages is not enabled. Account billing/plan
-eligibility was not inspected.
+Checked on 2026-11-28: origin points to babyman/ssg; the repository is now public,
+its default branch is master, and has_pages=false. No visibility change was made
+by this task. The first proof of concept targets https://babyman.github.io/ssg/
+using website/site-github.toml; site.toml retains the custom-domain root for later.
 
 GitHub Pages is available for public repositories on Free, and private repositories
-on applicable paid plans. Retaining this private repository therefore needs an
-eligible plan or a separate public publishing repository. See [GitHub eligibility
+on applicable paid plans. The current public repository can use the public-repo
+Pages path. See [GitHub eligibility
 and workflows](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
 
 For an Actions deployment, configure Pages to use GitHub Actions. The build job
 uploads website/dist as a Pages artifact; a deployment job uses the github-pages
-environment and Pages/OIDC write permissions. The workflow definitions are prepared, but the approved build runner still
-needs activation; deploy defaults off. See [the official publishing
+environment and Pages/OIDC write permissions. The hosted release-package workflow
+is prepared; source push and execution remain pending.
+deploy defaults off. See [the official publishing
 workflow](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site).
 
 ## Custom domain and DNS

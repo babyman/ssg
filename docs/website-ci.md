@@ -1,89 +1,114 @@
-# Website verification and Pages workflow
+# Website verification and Pages proof of concept
 
-The repository now has one reusable local verification command and two workflow
-definitions. No GitHub runner, Pages setting, DNS record, or deployment has been
-created or changed by adding them. The hosted workflows have not yet been run.
+The hosted workflow uses the complete [Slug v0.5.0 release](https://github.com/sluglang/slug-rs/releases/tag/v0.5.0).
+It downloads the Linux archive, verifies its pinned SHA-256, and unpacks the runner,
+modules, and native libraries together. No Rust build or native staging is needed.
+The existing local installation remains unchanged.
 
-## Run the complete gate locally
+## Local verification
 
 ```sh
 python3 scripts/verify-website.py
 ```
 
-Prerequisites are the existing full Slug installation, SLUG_HOME set to its
-absolute path, Node for the client tests, and Python 3. The script only invokes
-$SLUG_HOME/target/release/slug. It does not fall back to PATH, download, build,
-install, or stage any Slug/runtime/native component.
+This requires the existing full Slug installation, absolute SLUG_HOME, Node, and
+Python 3 without optimization. It invokes only $SLUG_HOME/target/release/slug;
+there are no local downloads, runtime builds, staging, or PATH fallbacks.
+The gate runs Slug/client/Pages-target tests, checks deterministic root/subpath
+artifacts and expected link failures, then rebuilds website/dist for the proposed
+ssg.sluglang.org canonical root. Run one verifier/build writer at a time.
 
-The gate runs all Slug and browser-client tests, checks/builds production and
-example-host subpath sites in owned temporary output, verifies every rendered
-artifact, and compares repeated hashes. It proves check is non-writing, rejects
-symlink/hard-link artifacts, and exercises expected failures for a broken source
-link and a broken rendered link. Temporary projects are removed by the script.
-It then builds and rechecks website/dist, requiring its bytes to match the verified
-production artifact. The final artifact is produced only after those gates pass.
-Run one verifier/build writer at a time.
+To review the project-URL proof of concept afterward:
 
-Run without -O or PYTHONOPTIMIZE: artifact checks use Python assertions. The
-entrypoint rejects optimized Python rather than reporting skipped checks as
-success, and explicitly enables child-process assertions. Errors stop the gate
-and propagate a nonzero exit. The current canonical target is ssg.sluglang.org;
-preview checks use the separate example.com/ssg config.
+```sh
+"$SLUG_HOME/target/release/slug" src/main.slug check --project website --config site-github.toml
+"$SLUG_HOME/target/release/slug" src/main.slug build --project website --config site-github.toml
+python3 tests/check-website.py website/dist --base-path /ssg --canonical https://babyman.github.io/ssg/
+```
 
-## Browser-client CI
+## Hosted workflow
 
-.github/workflows/client.yml runs the eight client DOM/event tests on pushes and
-pull requests using a disposable GitHub-hosted runner. It uses Node 22 and does
-not have or install Slug. It is a client check, not a substitute for the full
-Slug/site gate. Tokens have contents-read access and checkout credentials are
-not persisted.
+client.yml runs browser tests on pushes and PRs. website.yml is manual,
+master-only, and defaults deploy to false. It no longer requires a self-hosted
+runner or repository SLUG_HOME variable.
 
-## Full website workflow
+The build job uses ubuntu-24.04 and Node 22. It downloads
+slug-0.5.0-linux-x86_64.tar.gz from the versioned official release URL and verifies
+SHA-256 2feef61d9e72282ce0bf37b67b2ca6d6c05e582b5dd8c1f8a8426aa17938b476
+before extraction. This value matches both release asset metadata and SHA256SUMS.
+The full archive includes the core/filesystem/TCP native libraries and the
+Markdown/Mustache modules. Its layout is bin/slug, lib/, and clutch/.
 
-.github/workflows/website.yml is manual (workflow_dispatch) and restricted to
-master. Its deploy boolean defaults to false. The prepared path uses an existing
-approved installation on a trusted POSIX self-hosted runner with the slug-full
-label. It requires a current Actions runner compatible with Node 24-based actions,
-plus existing Python and Node commands on the runner's PATH.
+The verifier explicitly selects --runtime-layout release for this installation.
+Without that flag, local verification still requires target/release/slug. Neither
+mode falls back to PATH or the other layout; archive files are never copied into
+a fake checkout layout. Publishing does not require a native watch session;
+native watch remains macOS-only.
 
-An operator must first choose/provision that runner and set the repository variable
-SLUG_HOME to its approved installation's absolute path. The workflow does not
-register a runner, change its service environment, or install software. No pull
-request code is scheduled on that self-hosted runner. The runtime choice is
-still pending user selection; this is the ready existing-installation path.
+For deploy=false, the final review artifact targets https://babyman.github.io/ssg/
+without accessing Pages settings. For deploy=true, configure-pages reads the
+existing settings and scripts/pages-target.py selects a known mount:
 
-The build job runs the full verifier and saves verified-website as an inspectable
-artifact for seven days. Only website/dist is uploaded, including its .ssg-output
-ownership marker; no installation, checkout credentials, or source tree is included.
-No Pages access is needed for a deploy=false verification run.
+| Pages metadata | Authored config | Public prefix |
+| --- | --- | --- |
+| babyman.github.io/ssg/ | site-github.toml | /ssg |
+| ssg.sluglang.org/ | site.toml | root |
 
-If deploy=true is explicitly selected, a separate GitHub-hosted Linux job downloads
-the current run's verified artifact with digest mismatch set to error, rechecks its
-contents, reads configured Pages metadata, requires its hostname/root path to
-match ssg.sluglang.org, and packages the Pages artifact. This
-keeps GNU-tar packaging off the self-hosted macOS/Linux build machine. The deploy
-job depends on successful packaging, uses the github-pages environment, and alone
-receives Pages-write/OIDC permissions. Configure environment review/branch rules
-before enabling production publication. Concurrent website runs are serialized.
+Canonical URLs use HTTPS. Unexpected hosts, prefixes, credentials, queries, or
+fragments fail before upload. The selected config builds/checks website/dist;
+verified-website contains only that artifact, including its ownership marker.
+A Slug regression guards the GitHub config against drifting from production
+except its mount.
 
-All directly used actions are pinned to full commit SHAs resolved from the official
-action repositories. See [GitHub's Pages workflow contract](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)
-and [workflow security guidance](https://docs.github.com/en/actions/reference/security/secure-use).
+With deploy=true, a separate Linux job downloads this run's verified artifact
+with digest mismatch set to error, rechecks links/canonicals for the selected
+mount, and packages it for Pages. Only the final deploy job receives Pages-write
+and OIDC permissions. It uses the github-pages environment and depends on
+successful packaging. Website runs are serialized; direct actions are SHA-pinned.
+See [GitHub's Pages workflow contract](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
 
-## Activation still required
+## Activation
 
-- Choose the CI runtime approach. No upstream Slug releases were returned by the
-  release API during preparation, so no binary URL/version was assumed. A hosted
-  runtime setup needs an explicitly approved pinned distribution or source build.
-- For the prepared existing-runtime route, register a trusted runner with slug-full
-  and configure the non-secret SLUG_HOME repository variable.
-- Commit/push the reviewed workflow/source changes when requested, then run manual
-  verification from master with deploy=false and inspect its uploaded artifact.
-- Resolve private-repository Pages eligibility and configure Pages, the custom
-  domain, DNS, and deployment environment as described in [hosting setup](github-pages.md).
-- Only then explicitly dispatch deploy=true for a reviewed artifact.
+Read-only metadata on 2026-11-28 reports babyman/ssg public, default branch master,
+and has_pages=false. This task made no visibility change. The connected GitHub
+app does not expose Pages setup/dispatch. GitHub CLI authentication is now
+available; if setting this up on another machine, authenticate interactively
+in its terminal rather than pasting tokens into chat:
 
-The normal source-only browser check and the complete local verifier are available
-now. YAML parsing, dependency/permission/trigger/pin checks, and local positive/
-negative verification passed. GitHub execution, actionlint (not installed locally),
-runner activation, and hosting deployment remain unverified/unperformed.
+```sh
+gh auth login --scopes workflow
+```
+
+1. Commit/push the reviewed source and workflow to master, including the pending
+   search navigation fix. Generated dist stays ignored.
+2. Run verification, wait for completion, and inspect the uploaded artifact:
+
+   ```sh
+   gh workflow run website.yml --repo babyman/ssg --ref master -f deploy=false
+   gh run list --repo babyman/ssg --workflow website.yml
+   gh run view RUN_ID --repo babyman/ssg
+   gh run download RUN_ID --repo babyman/ssg -n verified-website --dir /path/to/review
+   ```
+
+3. Set Settings → Pages → Build and deployment → Source to GitHub Actions.
+   Keep the default project URL for this POC. Review github-pages environment rules.
+4. Publish the reviewed source:
+
+   ```sh
+   gh workflow run website.yml --repo babyman/ssg --ref master -f deploy=true
+   ```
+
+5. Wait for deployment success and check its live URL, navigation, search,
+   resources, and sitemap. A passing local build does not prove a hosted run.
+
+Commands follow the official [workflow dispatch CLI](https://cli.github.com/manual/gh_workflow_run).
+Local checks pass. The first Linux release verification, GitHub workflow, Pages
+activation, and live publication remain to be executed. actionlint is not installed;
+YAML and workflow guards were checked without installing it.
+
+## Later domain and release upgrades
+
+Configure ssg.sluglang.org and its certificate/DNS using [hosting setup](github-pages.md),
+then rerun deploy=true. Metadata selects the root config without rewriting source.
+For future Slug upgrades, update the versioned archive URL, installation directory,
+and pinned SHA-256 together, then run deploy=false before publishing.

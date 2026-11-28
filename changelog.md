@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Use the complete Slug v0.5.0 Linux release with a pinned SHA-256 for Pages;
+  remove CI Rust compilation/native staging and support its explicit bin/slug layout.
+- Prepare the Pages POC on a GitHub-hosted Linux runner, replacing the
+  self-hosted-runner requirement.
+- Add the default GitHub project-URL config, guarded Pages metadata mount
+  selection, and config/output regressions for project and custom-domain hosting.
+
+- Keep search results visible through link activation when clicking blurs the
+  input; preserve native navigation and dismiss with outside interaction or Escape.
+- Add regression coverage for pointer/focus ordering and keyboard dismissal.
+
 - Add `serve --watch` using native macOS filesystem events, debounced serial full
   rebuilds, input reconciliation, and last-successful-preview recovery on errors.
 - Exclude generated/staging/backup output, handle config output/mount changes,

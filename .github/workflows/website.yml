@@ -1,7 +1,6 @@
 name: Verify website and optionally deploy Pages
 
-# The existing-runtime route requires an operator-provisioned trusted runner.
-# No Slug download, installation, build, or native clutch staging occurs here.
+# Complete Slug release, pinned by version and archive SHA-256.
 'on':
   workflow_dispatch:
     inputs:
@@ -21,17 +20,57 @@ concurrency:
 jobs:
   build:
     if: github.ref == 'refs/heads/master'
-    runs-on: [self-hosted, slug-full]
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
+    permissions:
+      contents: read
+      pages: read
     env:
-      SLUG_HOME: ${{ vars.SLUG_HOME }}
+      SLUG_HOME: ${{ runner.temp }}/slug-0.5.0-linux-x86_64
       PYTHONOPTIMIZE: '0'
+    outputs:
+      canonical: ${{ steps.target.outputs.canonical }}
+      base_path: ${{ steps.target.outputs.base_path }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Verify with the existing approved Slug runtime
-        run: python3 scripts/verify-website.py
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+      - name: Install the pinned complete Slug release
+        run: |
+          release_archive="$RUNNER_TEMP/slug-0.5.0-linux-x86_64.tar.gz"
+          curl --fail --location --retry 3 --output "$release_archive" https://github.com/sluglang/slug-rs/releases/download/v0.5.0/slug-0.5.0-linux-x86_64.tar.gz
+          printf '%s  %s\n' '2feef61d9e72282ce0bf37b67b2ca6d6c05e582b5dd8c1f8a8426aa17938b476' "$release_archive" | sha256sum --check --strict
+          tar -xzf "$release_archive" -C "$RUNNER_TEMP"
+          test -x "$SLUG_HOME/bin/slug"
+      - name: Verify the generator and authored website
+        run: python3 scripts/verify-website.py --runtime-layout release
+      - name: Read configured Pages settings
+        if: inputs.deploy
+        id: pages
+        uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
+      - name: Select the Pages mount
+        id: target
+        env:
+          PAGES_BASE_URL: ${{ steps.pages.outputs.base_url }}
+          SSG_DEPLOY: ${{ inputs.deploy }}
+        run: |
+          if [ "$SSG_DEPLOY" = "true" ]; then
+            python3 scripts/pages-target.py "$PAGES_BASE_URL"
+          else
+            python3 scripts/pages-target.py https://babyman.github.io/ssg/
+          fi
+      - name: Build and check the deployment artifact
+        env:
+          SSG_CONFIG: ${{ steps.target.outputs.config }}
+          SSG_BASE_PATH: ${{ steps.target.outputs.base_path }}
+          SSG_CANONICAL: ${{ steps.target.outputs.canonical }}
+        run: |
+          "$SLUG_HOME/bin/slug" src/main.slug check --project website --config "$SSG_CONFIG"
+          "$SLUG_HOME/bin/slug" src/main.slug build --project website --config "$SSG_CONFIG"
+          python3 tests/check-website.py website/dist --base-path "$SSG_BASE_PATH" --canonical "$SSG_CANONICAL"
       - name: Save the verified review artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -48,7 +87,6 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
-      pages: read
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -59,24 +97,11 @@ jobs:
           path: website/dist
           digest-mismatch: error
       - name: Recheck the downloaded artifact
-        run: python3 tests/check-website.py website/dist --canonical https://ssg.sluglang.org/
+        run: python3 tests/check-website.py website/dist --base-path "$SSG_BASE_PATH" --canonical "$SSG_CANONICAL"
         env:
           PYTHONOPTIMIZE: '0'
-      - name: Read configured Pages settings
-        id: pages
-        uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
-      - name: Check the configured public mount
-        env:
-          PAGES_BASE_URL: ${{ steps.pages.outputs.base_url }}
-        run: |
-          python3 - <<'PYTHON'
-          import os
-          from urllib.parse import urlsplit
-          actual = urlsplit(os.environ["PAGES_BASE_URL"])
-          if (actual.scheme not in ("http", "https") or actual.netloc != "ssg.sluglang.org"
-                  or actual.path.strip("/") or actual.query or actual.fragment):
-              raise SystemExit("Configure Pages for ssg.sluglang.org at the root before deployment")
-          PYTHON
+          SSG_BASE_PATH: ${{ needs.build.outputs.base_path }}
+          SSG_CANONICAL: ${{ needs.build.outputs.canonical }}
       - name: Package the verified static output
         uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
         with:

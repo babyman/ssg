@@ -47,9 +47,9 @@ python3 scripts/verify-website.py
 
 It runs source/client tests, validates normal and subpath artifacts, checks repeated hashes, and confirms broken links fail. It builds the review artifact only after those checks pass. Node and Python are development tools here; the generation pipeline remains Slug.
 
-The prepared website workflow runs manually on a trusted runner with Slug already installed. Deployment is a separate explicit choice and defaults off. Runner/Pages configuration is required before hosted execution; adding workflow files does not publish a site.
+The website's proof-of-concept workflow runs manually on a disposable GitHub-hosted runner. It downloads the complete Slug v0.5.0 Linux release, verifies its pinned SHA-256 checksum, and uses the bundled runner, standard library, and native clutches. No compiler build or native staging is needed. Verification runs before packaging; deployment is a separate choice and defaults off. Adding workflow files does not publish a site.
 
-## This site's two configurations
+## This site's hosting configurations
 
 From the SSG checkout, build this website locally:
 
@@ -59,6 +59,8 @@ From the SSG checkout, build this website locally:
 ```
 
 The default configuration targets the proposed `https://ssg.sluglang.org/` address and enables sitemap generation. This sets generated URLs, not DNS or hosting. `website/site-preview.toml` uses the reserved example host `https://example.com/ssg/` to exercise canonical URLs, subpaths, and sitemap generation. It is a verification configuration, not a claimed production address.
+
+`website/site-github.toml` targets the proof-of-concept project URL `https://babyman.github.io/ssg/`. The workflow selects it for that mount, or the default root config once Pages is configured for the custom domain. Both use the same content and presentation. Pages settings, authentication, and a successful workflow run are required before the site is live.
 
 ```sh
 "$SLUG_HOME/target/release/slug" src/main.slug build --project website --config site-preview.toml

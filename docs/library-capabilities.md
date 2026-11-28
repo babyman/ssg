@@ -410,3 +410,40 @@ The sandbox denied native monitoring with native.io/io errno=5; approved executi
 outside it succeeded. This is recorded as a host restriction and possible
 diagnostic-hint improvement, not a confirmed watcher defect. See the
 [development log](slug-development-log.md) and [preview guide](preview.md).
+
+## Search activation regression — 2026-11-28
+
+The website search dropdown now uses explicit client visibility state instead of
+focus-only CSS, preserving result anchors through pointer activation. This is an
+application presentation fix; existing Slug/Markdown/index/asset contracts are
+unchanged. Ten client tests cover the added pointer/focus and keyboard cases.
+Direct browser click verification is blocked by unavailable browser-host access
+and missing computer-use permissions; see the development log for evidence and
+the inferred focus-loss mechanism. No upstream library defect was observed.
+
+## Approved hosted source-build bootstrap — 2026-11-28
+
+The user approved a pinned Slug checkout/full build and core/fs/TCP staging on a
+disposable GitHub-hosted runner for the Pages POC. The workflow uses the audited
+7901e9a963ad951f89890fe036c5d5d758ec3eaf source and its Rust 1.96.1 toolchain.
+The first Linux hosted build remains unexecuted; local verification used only the
+existing approved installation. No runtime/library behavior change was needed.
+
+The public stage/config contracts already support the GitHub project mount and
+custom-domain root. A new real-site regression guards config equivalence, and
+local POC artifact/determinism checks pass alongside 169 Slug, ten client, and
+three Pages-target tests. Official full runtime releases with matching clutches,
+revision metadata, and checksums would replace this bootstrap. That is a
+distribution availability suggestion, not a compiler/library defect. See
+[workflow activation](website-ci.md) for authentication and remaining remote checks.
+
+
+## Complete release packaging available — 2026-11-28
+
+The official v0.5.0 Linux archive provides the runner, lib/, clutch/, and matching
+native libraries together. Its SHA-256 was verified against the release metadata
+and published checksum file before inspecting contents. CI now uses bin/slug
+from that installation rather than compiling/staging Slug. The verifier explicitly
+selects the release layout; local commands retain the existing checkout runner.
+This resolves the earlier release-distribution gap for the published platforms;
+the differing executable layout is a documented packaging contract, not a defect.

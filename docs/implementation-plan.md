@@ -7,8 +7,9 @@ delivery against it; it does not make the entire brief part of the current
 implementation. Checked items have implementation or recorded verification.
 Unchecked items remain work, including acceptance checks.
 
-Current position: milestones 2–4 are complete, with 168 passing Slug tests and 8 passing browser-client tests.
-Deployment activation is parked at the user's request; milestone 6 is the current focus.
+Current position: milestones 2–4 are complete, with 169 passing Slug tests and 10 passing browser-client tests.
+The user resumed GitHub Pages publishing as a POC and selected the complete
+Slug v0.5.0 release; GitHub CLI authentication is available for remote execution.
 Deployment base-path support from milestone 5 is implemented and verified.
 Custom templates, hierarchical navigation, named menus, and nested JSON/TOML
 data are implemented and verified. Milestone 4’s public Markdown document API dependency is now verified, and
@@ -165,11 +166,16 @@ Acceptance checks:
 - [x] Build the SSG homepage, getting-started material, first-site tutorial, authoring guides, and references.
 - [x] Complete deployment base-path handling across links, navigation, templates, and assets.
 - [x] Generate search JSON from extracted text and add browser-side search presentation.
+- [x] Keep search result links visible during pointer activation and cover focus/keyboard dismissal with client regressions.
 - [x] Generate sitemap.xml using a validated canonical site URL.
 - [x] Exclude drafts and redirect aliases from the appropriate generated indexes.
 - [ ] Decide whether to implement alias redirect pages; alias collision protection is required regardless.
-- [x] Prepare hosted client CI and manual full verification/Pages workflow using an existing approved Slug installation.
-- [ ] Activate the approved runtime/runner and execute the full workflow on GitHub.
+- [x] Prepare hosted client CI and manual full verification/Pages workflow.
+- [x] Replace the self-hosted requirement with a user-approved pinned Slug source build on a disposable hosted runner.
+- [x] Simplify the hosted setup to the complete v0.5.0 release with archive checksum verification and explicit release layout.
+- [x] Add and validate the default GitHub project-URL config and metadata-based project/custom-domain mount selection.
+- [ ] Execute the hosted release verification and full workflow on GitHub after source push.
+- [ ] Enable Pages Actions publishing and complete the live proof-of-concept deployment.
 - [x] Document local build/serve, supported runtime requirements, deployment preparation, and reproducible verification.
 
 Acceptance checks:
@@ -242,7 +248,7 @@ Acceptance checks:
 
 ## Next implementation session
 
-Milestones 3 and 4 are complete. All 168 Slug tests, 8 client tests, and CLI/HTML
+Milestones 3 and 4 are complete. All 169 Slug tests, 10 client tests, and CLI/HTML
 fixtures pass. The four-page documentation example uses custom layouts, navigation, ordered main/
 footer menus, nested TOML release data, and a JSON platform list. Repeated builds
 produce identical hashes; checks do not write; validation failures preserve output.
@@ -276,14 +282,18 @@ The user redirected the website milestone to Slug Site Generator itself. The
 data, highlighted code, and a local configuration download. Normal and example-
 host /ssg builds are verified by real-site Slug tests and an artifact checker.
 The proposed canonical hostname is https://ssg.sluglang.org/; the default build
-enables sitemap generation for it. GitHub Pages/DNS remain to be configured,
-with private-repository plan eligibility checked first. Browser-host and
-native Safari access are unavailable, so live visual QA remains unverified.
+enables sitemap generation for it. GitHub Pages/DNS remain to be configured.
+The repository is now public; read-only metadata still reports Pages disabled.
+Browser-host and native Safari access are unavailable, so live visual QA remains unverified.
 
 CI definitions and a reusable verifier are prepared and locally checked.
-Deployment and runner activation are parked at the user's request in favor of
-developer experience. A future approved runner/deploy=false run and artifact
-review still precede explicit Pages publication.
+The user resumed deployment as a proof of concept and supplied Slug v0.5.0. The
+workflow now installs its checksum-pinned complete Linux archive without compiling
+Rust or staging native libraries. The
+workflow now targets the default babyman.github.io/ssg/ mount or the configured
+custom root using Pages metadata. Local checks pass, and gh is authenticated.
+Next push reviewed source, run deploy=false, inspect the uploaded
+artifact, enable Pages Actions publishing, and dispatch deploy=true.
 GitHub Pages/DNS setup and visual review remain open. Alias redirect generation remains a
 separate decision. Do not publish without an explicit request and concrete
 artifact review. See docs/website.md and website/README.md.

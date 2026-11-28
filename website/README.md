@@ -36,6 +36,9 @@ The default site.toml targets the proposed canonical URL https://ssg.sluglang.or
 with search and sitemap generation enabled. This configures generated URLs; it
 does not create DNS records or publish the site. site-preview.toml retains the
 example host https://example.com/ssg/ for independent subpath verification.
+site-github.toml targets the POC at https://babyman.github.io/ssg/. The hosted
+workflow installs the checksum-pinned Slug v0.5.0 release, then selects project/root config from Pages
+metadata; it no longer requires a self-hosted runner. See [CI setup](../docs/website-ci.md).
 
 ```sh
 "$SLUG_HOME/target/release/slug" src/main.slug check --project website --config site-preview.toml
@@ -78,7 +81,8 @@ python3 scripts/verify-website.py
 It includes source/client tests, root/subpath artifact checks, deterministic
 rebuilds, and negative link checks, then prepares website/dist for review.
 [Workflow setup](../docs/website-ci.md) documents the manual existing-runtime
-path and remaining activation steps; no runtime is installed automatically.
+release-package path and remaining Pages activation steps. The disposable runner
+uses the complete v0.5.0 archive; local verification uses the existing installation.
 
 Individual tests remain available:
 

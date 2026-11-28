@@ -79,10 +79,13 @@ failures before changing the environment.
   python3 tests/check-website.py website/dist --canonical https://ssg.sluglang.org/
   (use --base-path /ssg --canonical https://example.com/ssg/ for preview output).
 - CI: client.yml runs hosted client checks on push/PR. website.yml is manual,
-  master-only, deploy=false by default, and expects a trusted slug-full self-hosted
-  runner plus the SLUG_HOME repository variable. Full GitHub execution and runner
-  activation are pending. Do not register runners, install Slug, or publish as an
-  implicit part of verification; see docs/website-ci.md.
+  master-only, deploy=false by default, and uses ubuntu-24.04. The user selected
+  the complete Slug v0.5.0 Linux release for this disposable runner. Verify archive
+  SHA-256 2feef61d9e72282ce0bf37b67b2ca6d6c05e582b5dd8c1f8a8426aa17938b476
+  before unpacking; use bin/slug and --runtime-layout release in CI. No source
+  build/staging is needed. Local commands still use the existing checkout runtime.
+  Pages metadata selects site-github.toml (/ssg) or site.toml (custom root).
+  GitHub CLI authentication is available; see docs/website-ci.md for remote checks.
 - Scope and known gaps: README.md and docs/library-capabilities.md.
 - Preview: serve builds/publishes once, then serves an immutable generated
   snapshot on 127.0.0.1, including site.base_path. --port defaults to 8000;
@@ -93,8 +96,8 @@ failures before changing the environment.
   watch needs the installed fs.watch/ready/drain/close native API. One coordinator
   owns readiness/drain; reconcile inputs to avoid broad ancestor-event feedback.
   See docs/preview.md, src/ssg/preview.slug, and src/ssg/watch.slug.
-- Current priority: developer experience. Deployment/runner activation is parked
-  at the user's request; do not resume it implicitly.
+- Current priority: the user explicitly resumed GitHub Pages publishing as a POC.
+  Use the default project URL first; custom domain/DNS remains a later step.
 
 ## Working rules
 

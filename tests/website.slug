@@ -46,3 +46,16 @@ export val realWebsitePreviewPlansCanonicalSubpathResources = fn() {
     test.assertTrue(find(textFile(plan, "sitemap.xml"), "https://example.com/ssg/guides/publishing/") != nil)
     test.assertTrue(find(textFile(plan, "search.json"), "/ssg/getting-started/first-site/") != nil)
 }
+
+@test
+export val githubPagesConfigMatchesProductionExceptItsMount = fn() {
+    val normal = site.load("website")
+    val github = site.load("website", {config: "site-github.toml"})
+    test.assertEqual(github copy {source: normal.source, site: normal.site}, normal)
+    test.assertEqual(github.site.base_path, "/ssg")
+    test.assertEqual(github.site.url, "https://babyman.github.io/ssg/")
+    val plan = site.plan(site.discover(github))
+    test.assertTrue(find(textFile(plan, "index.html"), 'href="/ssg/assets/site.css"') != nil)
+    test.assertTrue(find(textFile(plan, "index.html"), 'data-index="/ssg/search.json"') != nil)
+    test.assertTrue(find(textFile(plan, "sitemap.xml"), "https://babyman.github.io/ssg/guides/publishing/") != nil)
+}

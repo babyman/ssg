@@ -12,7 +12,7 @@ frontmatter, sections, named menus, custom Mustache layouts/partials, JSON/TOML
 data, highlighted inert code, source-relative links, heading anchors/TOCs, static
 search, and a content-local starter configuration download.
 
-No generator implementation changes were required to build it. Two ordinary
+No generator implementation changes were required to build it. Three ordinary
 Slug regression tests now plan the real authored site, ensuring that future
 source/config/template/reference changes continue to pass the public stages.
 An artifact checker additionally covers links and IDs authored in layouts, which
@@ -29,11 +29,13 @@ for the separate hosting steps.
 This work creates local source and a reviewable build artifact. No hosting
 account, remote registration, Git commit, source synchronization, or external
 publication is part of it. [CI definitions and a complete local gate](website-ci.md) are prepared. Remaining
-work includes activating an approved runner, GitHub Pages/DNS setup, and visual
+work includes executing the approved hosted build, GitHub Pages/DNS setup, and visual
 review when a browser surface is available.
 
-Deployment activation is parked at the user's request while developer experience
-is improved. Native [preview](preview.md) serves the generated website on loopback,
+The user resumed deployment as a POC and selected the complete Slug v0.5.0 release for a
+disposable GitHub-hosted runner. site-github.toml targets the default project URL;
+the workflow also handles the custom-domain root. Source push,
+hosted execution, and Pages activation remain pending. Native [preview](preview.md) serves the generated website on loopback,
 including its example-host subpath configuration. On macOS, `--watch` adds
 debounced serialized rebuilds with last-successful-snapshot preservation; browser
 refresh remains manual.

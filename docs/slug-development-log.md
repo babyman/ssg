@@ -1547,3 +1547,128 @@ test; rescan always takes the same full reconciliation path. Browser visual revi
 remains unverified. Deployment stays parked; no installation, remote workflow,
 settings/DNS change, commit, push, or publication was performed. The user's
 existing slug-lang/api-desktop.md update was preserved.
+
+## Search result navigation fix — 2026-11-28
+
+Component: SSG website search presentation (application CSS/JavaScript), not a
+Slug library. The user reported that results appeared but clicking did not
+navigate. Expected: a result's ordinary anchor activates its generated URL.
+Evidence: anchors already have href values and no click cancellation, while the
+website dropdown was displayed only by `.search-box:focus-within`. Inferred
+failure mechanism: focus leaving the input can hide the pressed link before its
+native activation completes. Direct browser reproduction was blocked: browser
+access host is unavailable and Safari computer-use permissions are not granted.
+
+Replaced focus-only visibility with explicit data-search-open state. Pointer
+activation inside search keeps that state through the native click, including
+intermediate outside-focus events; click completion clears the pointer guard
+without hiding/removing the link. Outside interaction/focus and Escape dismiss
+the panel, and typing/submitting reopens it. No link activation is intercepted,
+and stale asynchronous search responses cannot reopen a dismissed panel.
+
+Added two Node regression cases for pointerdown/blur/focus/click ordering, native
+anchor URLs, keyboard focus, Escape, outside dismissal, and pending-result state.
+All ten client tests pass. This corrects an application UI defect; no new Slug
+syntax/API struggle, runtime change, or upstream library defect was encountered.
+The browser-specific mechanism remains inferred until direct UI verification is
+available. Existing preview processes must restart to pick up the embedded
+search.js change; reload the page afterward. No user preview process was stopped.
+
+The complete verifier passed: 168 Slug tests, ten client tests, deterministic
+root/subpath builds, artifact link/index checks, and expected broken-link failures.
+website/dist was rebuilt with the corrected script and stylesheet.
+
+Verification commands:
+
+```sh
+node --test tests/search-client.test.js
+python3 scripts/verify-website.py
+git diff --check
+```
+
+## Hosted Pages source-build proof of concept — 2026-11-28
+
+The user resumed deployment and explicitly approved checking out/building Slug
+on GitHub-hosted runners while official releases are being prepared. Updated
+website.yml from the unconfigured self-hosted route to ubuntu-24.04, pinned Slug
+7901e9a963ad951f89890fe036c5d5d758ec3eaf, Rust 1.96.1, default full runtime
+features, and upstream core/fs/TCP native staging. All direct action references
+are full SHAs. This approval applies to the disposable hosted runtime setup;
+the existing local runtime was used unchanged for all local commands.
+
+Read-only GitHub metadata now reports babyman/ssg public, master, has_pages=false.
+No visibility change was performed by this task. The source revision exists
+upstream and no published Slug releases were returned. The connected GitHub app
+cannot configure Pages or dispatch workflows, and gh commands exited 4 asking
+for authentication. Requested interactive gh auth login in the user's terminal;
+no credentials were requested in chat or copied from another tool/session.
+
+Added website/site-github.toml for https://babyman.github.io/ssg/ and a tested
+Pages-target selector. A verification-only run uses the project URL without
+requiring Pages activation. A publication run reads existing Pages metadata and
+selects the project or ssg.sluglang.org root config; unexpected mounts fail.
+Canonical URLs use HTTPS. A Slug regression compares the GitHub config with
+production apart from its mount. Separate artifact download/revalidation,
+packaging, and deployment dependencies/permissions remain intact; deploy defaults
+off. No token is persisted by either checkout.
+
+No new Slug syntax/API struggle or library defect occurred. A Python fixture
+initially compared GitHub output-file ordering with sorted JSON ordering; made
+output serialization deterministic and the three target tests pass. Distribution
+suggestion: publish a versioned full Linux runtime with matching native clutches,
+revision metadata, and checksums so this source-build bootstrap can be replaced.
+Status: release availability gap/suggestion, not a compiler defect; the user is
+working on releases separately.
+
+Verification passed:
+
+```sh
+python3 tests/pages-target.test.py
+"$SLUG_HOME/target/release/slug" tests/all.slug
+python3 scripts/verify-website.py
+"$SLUG_HOME/target/release/slug" src/main.slug check --project website --config site-github.toml
+"$SLUG_HOME/target/release/slug" src/main.slug build --project website --config site-github.toml
+python3 tests/check-website.py website/dist --base-path /ssg --canonical https://babyman.github.io/ssg/
+git diff --check
+```
+
+All 169 Slug tests, ten client tests, and three Python target tests pass. The
+complete verifier still passes production/example-subpath determinism, non-writing
+checks, and expected source/rendered-link failures. The final 23-file POC artifact
+has 15 HTML pages and 15 matching search/sitemap entries; two target builds have
+identical hashes. YAML parsing and trigger/runner/dependency/permission/pin guards
+pass. actionlint is unavailable; no tool was installed just for linting. Local
+documentation links pass. The Linux source build, uploaded artifact review, Pages
+activation, and live-site checks remain unexecuted pending authentication and
+reviewed source push. No runtime checkout/build/staging was executed locally;
+no commit, push, workflow dispatch, repository settings/DNS change, or deployment
+was performed. Existing search-fix working changes remain included for review.
+
+
+## Complete Slug v0.5.0 release for Pages — 2026-11-28
+
+The user supplied the official v0.5.0 release to simplify the hosted setup.
+Read the release metadata/instructions, downloaded the Linux archive into memory
+for inspection, and verified SHA-256
+2feef61d9e72282ce0bf37b67b2ca6d6c05e582b5dd8c1f8a8426aa17938b476
+against both asset metadata and SHA256SUMS. The complete archive contains
+bin/slug, lib/, clutch/, core/fs/TCP native libraries, Markdown, and Mustache.
+No local runtime was installed or substituted.
+
+Replaced source checkout, Rust setup/build, and native staging in the hosted
+workflow with a versioned download, pinned checksum verification before extraction,
+and use of the archive's real bin/slug layout. Added explicit --runtime-layout
+release to the verifier; checkout stays the default and neither layout silently
+falls back to the other or PATH. Three Python tests cover absolute home paths,
+explicit selection/no fallback, and missing/nonexecutable runners without
+executing any fixture files. Local full verification passes 169 Slug tests,
+ten client tests, three Pages-target tests, and three runtime-layout tests.
+
+The packaging difference (bin/slug versus target/release/slug) is intentional,
+not a defect; no compatibility symlink or fake checkout was created. The earlier
+full-release availability suggestion is now resolved for the published platforms.
+No Slug syntax/API struggle or library defect occurred in this setup change.
+GitHub CLI authentication is now available, and existing SSH access can push
+workflow files without expanding the CLI OAuth token's scopes. Hosted release
+verification and Pages activation are the next checks; results will be recorded
+once the workflow executes.

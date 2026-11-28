@@ -1,0 +1,34 @@
+# GitHub Pages proof of concept at the default project URL.
+[site]
+url = "https://babyman.github.io/ssg/"
+title = "Slug Site Generator"
+description = "A static site generator written in Slug. Markdown, Mustache, and a build you can inspect."
+language = "en"
+
+[defaults]
+template = "docs"
+
+[markdown]
+heading_ids = true
+highlight = true
+
+[features]
+search = true
+sitemap = true
+
+[menus]
+main = [
+    { label = "Get started", page = "getting-started/index.md" },
+    { label = "Guides", page = "guides/index.md" },
+    { label = "Reference", page = "reference/index.md" },
+]
+footer = [
+    { label = "First site", page = "getting-started/first-site.md" },
+    { label = "Configuration", page = "reference/configuration.md" },
+    { label = "Project status", page = "reference/status.md" },
+]
+explore = [
+    { label = "Build your first site", page = "getting-started/first-site.md" },
+    { label = "Understand the build", page = "guides/build-model.md" },
+    { label = "Make it your own", page = "guides/presentation.md" },
+]
