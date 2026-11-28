@@ -35,6 +35,10 @@ outside website/ do not trigger this workflow. Manual dispatch remains available
 on master and defaults deploy to false. It no longer requires a self-hosted
 runner or repository SLUG_HOME variable.
 
+The first [automatic push run](https://github.com/sluglang/ssg/actions/runs/46173075997)
+passed verification, packaging, and deployment without a manual dispatch. All
+22 public HTTPS files matched its reviewed artifact after publication.
+
 The build job uses ubuntu-24.04 and Node 22. It downloads
 slug-0.5.0-linux-x86_64.tar.gz from the versioned official release URL and verifies
 SHA-256 2feef61d9e72282ce0bf37b67b2ca6d6c05e582b5dd8c1f8a8426aa17938b476

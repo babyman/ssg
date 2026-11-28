@@ -1762,3 +1762,12 @@ updated 15-page GitHub-mounted website passes artifact validation. No new Slug
 syntax/API struggle or library defect occurred; this is workflow configuration.
 The publishing guide change under website/ provides a meaningful first automatic
 push test; its remote execution will be recorded after pushing.
+
+
+The first automatic push test succeeded: commit b145a92 changed the workflow
+and the website publishing guide. Run 46173075997 reports event=push, not
+workflow_dispatch, and passed build/verification (19s), packaging (5s), and
+Pages deployment (9s). Downloaded its artifact and verified 15 HTML/search/sitemap
+entries, then fetched all 22 public files over HTTPS; every SHA-256 matches.
+No manual dispatch was used. This verifies the master/website push path used by
+merges; no artificial pull request was created solely to test a merge.
