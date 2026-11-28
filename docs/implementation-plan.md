@@ -167,7 +167,8 @@ Acceptance checks:
 - [x] Generate sitemap.xml using a validated canonical site URL.
 - [x] Exclude drafts and redirect aliases from the appropriate generated indexes.
 - [ ] Decide whether to implement alias redirect pages; alias collision protection is required regardless.
-- [ ] Add CI checks using the configured/approved Slug runtime and required libraries.
+- [x] Prepare hosted client CI and manual full verification/Pages workflow using an existing approved Slug installation.
+- [ ] Activate the approved runtime/runner and execute the full workflow on GitHub.
 - [x] Document local build/serve, supported runtime requirements, deployment preparation, and reproducible verification.
 
 Acceptance checks:
@@ -175,7 +176,8 @@ Acceptance checks:
 - [x] Generate the 15-page SSG website entirely through SSG without external Markdown/template processors.
 - [x] Test both domain-root and subpath deployments, including canonical URLs and assets.
 - [x] Verify search and sitemap contents, deterministic output, and absence of invented build timestamps.
-- [ ] Verify CI fails on invalid documentation.
+- [x] Verify the local CI entrypoint rejects invalid authored documentation and rendered artifact links.
+- [ ] Confirm hosted workflow execution after runner activation.
 - [ ] Review a concrete deployment artifact before any requested publication.
 
 ## Milestone 6 — Developer experience
@@ -275,8 +277,10 @@ enables sitemap generation for it. GitHub Pages/DNS remain to be configured,
 with private-repository plan eligibility checked first. Browser-host and
 native Safari access are unavailable, so live visual QA remains unverified.
 
-Continue with approved-runtime CI, GitHub Pages setup for the proposed domain, and visual
-review when browser access is available. Alias redirect generation remains a
+CI definitions and a reusable verifier are now prepared and locally checked.
+Choose/activate the approved build runner, execute a deploy=false GitHub run,
+and inspect the artifact before the separate explicit Pages deployment.
+GitHub Pages/DNS setup and visual review remain open. Alias redirect generation remains a
 separate decision. Do not publish without an explicit request and concrete
 artifact review. See docs/website.md and website/README.md.
 

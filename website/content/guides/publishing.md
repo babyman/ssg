@@ -37,6 +37,18 @@ Run `check` before `build`. Index files and the client script participate in the
 
 Only replace an SSG-owned output directory. Keep authored files outside it, and use one build process at a time.
 
+## Make checks repeatable
+
+The SSG checkout provides a verification gate using your existing approved Slug installation:
+
+```sh
+python3 scripts/verify-website.py
+```
+
+It runs source/client tests, validates normal and subpath artifacts, checks repeated hashes, and confirms broken links fail. It builds the review artifact only after those checks pass. Node and Python are development tools here; the generation pipeline remains Slug.
+
+The prepared website workflow runs manually on a trusted runner with Slug already installed. Deployment is a separate explicit choice and defaults off. Runner/Pages configuration is required before hosted execution; adding workflow files does not publish a site.
+
 ## This site's two configurations
 
 From the SSG checkout, build this website locally:

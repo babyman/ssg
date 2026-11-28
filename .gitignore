@@ -3,3 +3,6 @@
 dist/
 *.ssg-stage/
 *.ssg-backup/
+
+# Temporary website verification output (also ignored if a run is interrupted).
+website/.ssg-ci-*/

@@ -66,6 +66,19 @@ internal brief, implementation checklist, or development log.
 
 ## Verification
 
+Run the complete CI-equivalent gate with the existing installation:
+
+```sh
+python3 scripts/verify-website.py
+```
+
+It includes source/client tests, root/subpath artifact checks, deterministic
+rebuilds, and negative link checks, then prepares website/dist for review.
+[Workflow setup](../docs/website-ci.md) documents the manual existing-runtime
+path and remaining activation steps; no runtime is installed automatically.
+
+Individual tests remain available:
+
 ```sh
 "$SLUG_HOME/target/release/slug" tests/all.slug
 node --test tests/search-client.test.js

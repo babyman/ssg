@@ -343,3 +343,17 @@ suite and 15-page canonical/search/sitemap artifact validation pass. GitHub Page
 can serve the static output, but account eligibility, Pages/custom-domain/DNS
 setup, and a CI source for the approved full Slug runtime remain separate from
 local generation. See [hosting preparation](github-pages.md).
+
+## Existing-runtime website CI preparation — 2026-11-27
+
+The complete website gate now exercises the existing runtime contracts through
+160 Slug tests, eight browser-client tests, root/subpath artifact validation,
+repeat-build byte comparisons, non-writing checks, and broken-link failure cases.
+All passed locally. No Slug application or installed library change was needed.
+
+No published upstream release asset was available to pin during preparation;
+runtime distribution remains an explicit CI setup choice. The prepared manual
+workflow uses a trusted runner's existing full installation without installing or
+building Slug. This packaging availability gap is not a compiler/library defect.
+Hosted workflow execution, runner activation, and Pages publication remain open;
+see [website CI](website-ci.md). No new library suggestion or defect was observed.

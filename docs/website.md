@@ -28,5 +28,6 @@ for the separate hosting steps.
 
 This work creates local source and a reviewable build artifact. No hosting
 account, remote registration, Git commit, source synchronization, or external
-publication is part of it. Remaining work includes approved-runtime CI, a real
-domain/hosting decision, and visual review when a browser surface is available.
+publication is part of it. [CI definitions and a complete local gate](website-ci.md) are prepared. Remaining
+work includes activating an approved runner, GitHub Pages/DNS setup, and visual
+review when a browser surface is available.

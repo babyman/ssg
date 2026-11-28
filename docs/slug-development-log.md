@@ -1369,3 +1369,36 @@ URLs, valid canonical links, resources, IDs/fragments, and non-writing check
 behavior. The browser client source was unchanged; its prior eight passing
 interaction tests did not require repetition. Hosting remains preparation only,
 with Pages/private-plan eligibility and the CI build environment to resolve.
+
+## Website verification and CI preparation — 2026-11-27
+
+Added scripts/verify-website.py and prepared browser-client and manual website
+workflows. The complete gate uses only the existing configured full Slug runtime;
+it runs 160 Slug tests and eight client tests, verifies production/subpath output,
+compares repeated build hashes, and proves check does not write output. Broken
+Markdown and rendered HTML links fail as expected. A separate temporary source
+copy with a broken website link also made the complete entrypoint fail before
+producing its final artifact. Missing SLUG_HOME and optimized Python are rejected;
+the latter matters because the artifact checker uses assertions. All local checks
+passed, including the rebuilt 15-page website/dist artifact.
+
+The runtime-distribution choice remains pending. The upstream release API returned
+no published releases, so there is no verified release asset to pin. This is a
+distribution availability gap, not evidence of a compiler/library defect. No
+runtime download, build, installation, substitution, or native staging occurred.
+The reviewable workflow instead describes an existing-installation runner route;
+it neither registers nor activates that runner. Hosted client checks are separate
+from manual full-site checks, and deployment defaults off.
+
+Upstream Pages packaging requires GNU tar on macOS. Packaging on hosted Linux
+avoids adding a dependency to the existing runtime machine; this is a documented
+action requirement, not a Slug defect. Direct action references are pinned, the
+downloaded artifact is rechecked, and the Pages mount must match ssg.sluglang.org
+at the root. Only the final deployment job receives publication permissions.
+
+YAML parsing and workflow trigger/dependency/permission/pin guards passed locally,
+as did positive and negative executions of the Pages mount guard. actionlint is
+not installed, and GitHub workflow execution remains unverified. No new Slug
+syntax/API struggle or library defect occurred: application modules were unchanged.
+No commit, push, runner registration, repository settings/DNS change, or deployment
+was performed. See [CI activation guide](website-ci.md) for the remaining steps.

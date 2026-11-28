@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Add a complete existing-runtime website verification gate, deterministic
+  root/subpath checks, and expected-failure checks before preparing the artifact.
+- Prepare SHA-pinned hosted client CI and a manual existing-runtime website/Pages
+  workflow with deployment off by default and separate packaging/deployment jobs.
+- Document runner/runtime activation requirements; no CI runtime installation,
+  runner registration, remote execution, or hosting settings are performed.
+
 - Target the proposed ssg.sluglang.org canonical hostname, enable its sitemap,
   and document GitHub Pages eligibility, DNS, artifact, and runtime requirements.
 

@@ -47,7 +47,9 @@ website/; the generated artifact is website/dist. Build it from this checkout:
 The default build targets the proposed https://ssg.sluglang.org/ canonical URL.
 A separate example-host config verifies subpaths. [GitHub Pages setup](docs/github-pages.md)
 is documented separately from the local build.
-See [the website guide](docs/website.md) for scope and verification.
+See [the website guide](docs/website.md) for scope and verification. The complete
+local gate is `python3 scripts/verify-website.py`; [CI setup](docs/website-ci.md)
+describes hosted client checks and manual full verification/deployment.
 
 ## Run
 

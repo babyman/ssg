@@ -35,6 +35,8 @@ failures before changing the environment.
 - Validate: "$SLUG_HOME/target/release/slug" src/main.slug check --project website
 - Tests: "$SLUG_HOME/target/release/slug" tests/all.slug
   Browser client tests: node --test tests/search-client.test.js
+  Complete website verification: python3 scripts/verify-website.py (existing
+  absolute SLUG_HOME required; no installs/fallback; see docs/website-ci.md).
 - Configuration: optional site.toml; see docs/configuration.md and examples/configured.
   --project defaults to "."; --config/--output are project-relative overrides.
   --strict/--no-strict override build.strict; --drafts enables draft inclusion.
@@ -72,6 +74,11 @@ failures before changing the environment.
   tests/all.slug plans both configs. After build, run
   python3 tests/check-website.py website/dist --canonical https://ssg.sluglang.org/
   (use --base-path /ssg --canonical https://example.com/ssg/ for preview output).
+- CI: client.yml runs hosted client checks on push/PR. website.yml is manual,
+  master-only, deploy=false by default, and expects a trusted slug-full self-hosted
+  runner plus the SLUG_HOME repository variable. Full GitHub execution and runner
+  activation are pending. Do not register runners, install Slug, or publish as an
+  implicit part of verification; see docs/website-ci.md.
 - Scope and known gaps: README.md and docs/library-capabilities.md.
 
 ## Working rules

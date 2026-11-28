@@ -1,0 +1,118 @@
+"""Run the SSG release checks with an existing full Slug installation."""
+import argparse
+import hashlib
+import os
+from pathlib import Path
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+
+REPO = Path(__file__).resolve().parents[1]
+CANONICAL = "https://ssg.sluglang.org/"
+PREVIEW_CANONICAL = "https://example.com/ssg/"
+
+
+class VerificationError(Exception):
+    pass
+
+
+def run(command, environment):
+    print("+ " + shlex.join(map(str, command)), flush=True)
+    subprocess.run(list(map(str, command)), cwd=REPO, env=environment, check=True)
+
+
+def snapshot(directory):
+    result = {}
+    for path in sorted(directory.rglob("*")):
+        if path.is_symlink():
+            raise VerificationError(f"Artifact contains a symbolic link: {path}")
+        if path.is_file():
+            if path.stat().st_nlink != 1:
+                raise VerificationError(f"Artifact contains a hard link: {path}")
+            result[path.relative_to(directory).as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
+        elif not path.is_dir():
+            raise VerificationError(f"Unexpected artifact entry: {path}")
+    return result
+
+
+def require_failure(command, expected, environment):
+    result = subprocess.run(list(map(str, command)), cwd=REPO, env=environment, text=True, capture_output=True)
+    if result.returncode == 0 or expected not in result.stdout + result.stderr:
+        raise VerificationError(f"Expected failure containing {expected!r}:\n{result.stdout}\n{result.stderr}")
+    print(f"Verified failure propagation: {expected}", flush=True)
+
+
+def main():
+    if not __debug__:
+        raise VerificationError("Run without -O or PYTHONOPTIMIZE; artifact checks require assertions")
+    installation = os.environ.get("SLUG_HOME", "")
+    if not installation or not Path(installation).is_absolute():
+        raise VerificationError("SLUG_HOME must be an absolute path to an existing approved full installation")
+    runner = Path(installation) / "target/release/slug"
+    if not runner.is_file() or not os.access(runner, os.X_OK):
+        raise VerificationError(f"Configured Slug executable is unavailable: {runner}")
+    node = shutil.which("node")
+    if node is None:
+        raise VerificationError("The existing Node installation is required for client tests")
+    environment = dict(os.environ, PYTHONOPTIMIZE="0", PYTHONDONTWRITEBYTECODE="1")
+    cli = [runner, REPO / "src/main.slug"]
+    checker = [sys.executable, "-B", REPO / "tests/check-website.py"]
+    run([runner, REPO / "tests/all.slug"], environment)
+    run([node, "--test", REPO / "tests/search-client.test.js"], environment)
+
+    with tempfile.TemporaryDirectory(prefix=".ssg-ci-", dir=REPO / "website") as temporary:
+        scratch = Path(temporary).resolve()
+        production = scratch / "production"
+        preview = scratch / "preview"
+        for output, config, prefix, canonical in [
+            (production, "site.toml", "", CANONICAL),
+            (preview, "site-preview.toml", "/ssg", PREVIEW_CANONICAL),
+        ]:
+            relative = output.relative_to(REPO / "website").as_posix()
+            args = ["--project", "website", "--config", config, "--output", relative]
+            run(cli + ["check"] + args, environment)
+            if output.exists():
+                raise VerificationError("check created output")
+            run(cli + ["build"] + args, environment)
+            run(checker + [output, "--base-path", prefix, "--canonical", canonical], environment)
+            first = snapshot(output)
+            run(cli + ["check"] + args, environment)
+            if first != snapshot(output):
+                raise VerificationError("check changed output")
+            run(cli + ["build"] + args, environment)
+            if first != snapshot(output):
+                raise VerificationError("Repeated builds changed artifact bytes")
+        production_hashes = snapshot(production)
+        if set(production_hashes) != set(snapshot(preview)):
+            raise VerificationError("Deployment prefix changed physical output paths")
+
+        invalid_source = scratch / "invalid-source"
+        invalid_source.mkdir()
+        (invalid_source / "index.md").write_text("# Invalid\n\n[Missing](missing.md)\n")
+        require_failure(cli + ["check", "--project", invalid_source], "SSG-LINK-002", environment)
+        if (invalid_source / "dist").exists():
+            raise VerificationError("Invalid-source check wrote output")
+
+        invalid_artifact = scratch / "invalid-artifact"
+        shutil.copytree(production, invalid_artifact)
+        home = invalid_artifact / "index.html"
+        home.write_text(home.read_text() + '<a href="/missing-page/">Invalid</a>\n')
+        require_failure(checker + [invalid_artifact, "--canonical", CANONICAL], "missing target", environment)
+
+        # Publish the local review artifact only after all source/artifact gates pass.
+        run(cli + ["build", "--project", "website"], environment)
+        run(checker + [REPO / "website/dist", "--canonical", CANONICAL], environment)
+        if production_hashes != snapshot(REPO / "website/dist"):
+            raise VerificationError("Final artifact differs from verified production output")
+    print("Verified website/dist is ready for artifact upload; no hosting deployment was performed.")
+
+
+if __name__ == "__main__":
+    argparse.ArgumentParser(description=__doc__).parse_args()
+    try:
+        main()
+    except (VerificationError, subprocess.CalledProcessError) as error:
+        print(f"Website verification failed: {error}", file=sys.stderr)
+        sys.exit(1)

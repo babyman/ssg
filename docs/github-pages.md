@@ -19,9 +19,9 @@ python3 tests/check-website.py website/dist --canonical https://ssg.sluglang.org
 ```
 
 The deployment artifact is website/dist, with index.html at its root. It contains
-static files and requires no Slug runtime on GitHub Pages. Build locally until
-a CI runtime source is approved; this project does not yet install a Slug runtime
-on a GitHub-hosted runner. Keep generated output out of the source checkout's commits.
+static files and requires no Slug runtime on GitHub Pages. The prepared manual workflow uses an existing installation on a trusted runner;
+see [CI setup](website-ci.md). No Slug runtime is installed on a GitHub-hosted
+runner by this project. Keep generated output out of the source checkout's commits.
 
 ## Repository eligibility and setup
 
@@ -36,8 +36,8 @@ and workflows](https://docs.github.com/en/pages/getting-started-with-github-page
 
 For an Actions deployment, configure Pages to use GitHub Actions. The build job
 uploads website/dist as a Pages artifact; a deployment job uses the github-pages
-environment and Pages/OIDC write permissions. An approved Slug build environment
-is still needed before implementing that job. See [the official publishing
+environment and Pages/OIDC write permissions. The workflow definitions are prepared, but the approved build runner still
+needs activation; deploy defaults off. See [the official publishing
 workflow](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site).
 
 ## Custom domain and DNS
@@ -59,3 +59,6 @@ CNAME file is ignored; the custom domain is configured in Pages settings. See
 
 No DNS/Pages settings or repository visibility were changed during preparation.
 No artifact was uploaded or deployed. Review the generated site before publishing.
+
+The complete local verification gate is `python3 scripts/verify-website.py`.
+See [workflow activation](website-ci.md) before enabling automated hosting.
