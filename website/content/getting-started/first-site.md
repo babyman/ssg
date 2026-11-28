@@ -74,6 +74,14 @@ Build and preview the site with the existing Slug HTTP/TCP installation:
 "$SLUG_HOME/target/release/slug" src/main.slug serve --project my-site --port 8000
 ```
 
-Open the printed `http://127.0.0.1:8000/` URL. Search uses a same-origin HTTP request; opening HTML directly through `file://` is not its supported transport. Ctrl-C stops preview. Stop and restart after edits: this command serves a fixed generated snapshot and does not watch files yet. Use `--port 0` to choose a free port automatically.
+Open the printed `http://127.0.0.1:8000/` URL. Search uses a same-origin HTTP request; opening HTML directly through `file://` is not its supported transport. Ctrl-C stops preview. Use `--port 0` to choose a free port automatically.
+
+On macOS with the installed native filesystem watch library, add `--watch` to rebuild after saves:
+
+```sh
+"$SLUG_HOME/target/release/slug" src/main.slug serve --project my-site --watch
+```
+
+Refresh the browser after a successful rebuild. Build errors keep the last successful preview available; fix the source and save again. Without `--watch`, stop and restart preview after edits.
 
 Next, [write richer content](../guides/content.md), [customize the layout](../guides/presentation.md), or [prepare for deployment](../guides/publishing.md).

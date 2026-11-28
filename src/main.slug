@@ -5,6 +5,25 @@ val {each} = import("slug.std")
 val main = fn(args:list):num {
     val options = cli.parse(args)
     if (options.help) { println(cli.help); return 0 }
+    if (options.watch) {
+        val watch = import("ssg.watch")
+        val signal = import("slug.os.signal")
+        val stop = signal.notify(["int", "term"])
+        defer { close(stop) }
+        watch.serve(options.project, options.overrides, options.port, stop, fn(url:str) {
+            println("Preview: $url (watching; Ctrl-C to stop)")
+        }, fn(event:map) {
+            if (event.kind == "error") { println("Rebuild failed; keeping last successful preview: ${event.error}") }
+            else if (event.kind == "warning") { println("Warning: ${event.message}") }
+            else if (event.kind == "rebuilding") { println("Rebuilding...") }
+            else {
+                val verb = if (event.kind == "built") { "Built" } else { "Rebuilt" }
+                println("$verb ${event.pages} page(s): ${event.output} (mount ${event.basePath}/)")
+            }
+        })
+        println("Preview stopped")
+        return 0
+    }
     val config = site.load(options.project, options.overrides)
     val model = site.discover(config)
     each(model.warnings, fn(warning:str) { println("Warning: $warning") })

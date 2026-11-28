@@ -100,7 +100,8 @@ export val previewCliAndPortValidation = fn() {
     each([["serve", "--port"], ["serve", "--port", "-1"], ["serve", "--port", "65536"],
         ["serve", "--port", "1.5"], ["serve", "--port", "+80"], ["serve", "--port", "1e3"],
         ["serve", "--port", "a"], ["serve", "--port", "80", "--port", "81"],
-        ["check", "--port", "80"], ["build", "--port", "80"], ["serve", "--watch"],
+        ["check", "--port", "80"], ["build", "--port", "80"], ["check", "--watch"],
+        ["build", "--watch"], ["serve", "--watch", "--watch"],
         ["serve", "--host", "0.0.0.0"]], fn(args:list<str>) {
         test.assertThrows(fn() { cli.parse(args) }, "ssg.validation")
     })

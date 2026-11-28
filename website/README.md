@@ -17,7 +17,7 @@ one build process at a time and retain the normal SSG ownership/staging rules.
 
 ## Local preview
 
-Build and serve a fixed generated snapshot with the existing HTTP/TCP clutches:
+Build and serve generated snapshots with the existing HTTP/TCP clutches:
 
 ```sh
 "$SLUG_HOME/target/release/slug" src/main.slug serve --project website --port 8000
@@ -25,7 +25,8 @@ Build and serve a fixed generated snapshot with the existing HTTP/TCP clutches:
 
 Visit http://127.0.0.1:8000/. Search requires JavaScript and an HTTP(S) origin.
 The content/navigation remain usable without JavaScript. No website is published
-by these commands. Ctrl-C stops preview; restart it after edits. `--port 0` chooses
+by these commands. Ctrl-C stops preview; add `--watch` on macOS for automatic
+rebuilds, or restart it after edits. Refresh the browser after rebuilding. `--port 0` chooses
 a free port and prints the URL. With `--config site-preview.toml`, open the printed
 /ssg/ mount. See [preview behavior and tests](../docs/preview.md).
 
@@ -85,6 +86,7 @@ Individual tests remain available:
 "$SLUG_HOME/target/release/slug" tests/all.slug
 node --test tests/search-client.test.js
 python3 tests/check-preview.py
+python3 tests/check-watch.py
 ```
 
 The Slug suite plans this actual site under both configurations without writing

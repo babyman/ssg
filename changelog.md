@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Add `serve --watch` using native macOS filesystem events, debounced serial full
+  rebuilds, input reconciliation, and last-successful-preview recovery on errors.
+- Exclude generated/staging/backup output, handle config output/mount changes,
+  retain changes arriving during builds, and stop cleanly on signals or watch loss.
+- Verify live native events, burst coalescing, recovery, output isolation, and
+  cancellation; document macOS-only support and manual browser refresh.
+
 - Add build-once `serve` with loopback binding, `--port` selection, deployment
   prefixes, GET/HEAD, binary assets, and clean SIGINT/SIGTERM shutdown.
 - Serve only the successful generated snapshot; reject traversal/private paths

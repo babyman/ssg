@@ -33,6 +33,7 @@ work includes activating an approved runner, GitHub Pages/DNS setup, and visual
 review when a browser surface is available.
 
 Deployment activation is parked at the user's request while developer experience
-is improved. Native build-once [preview](preview.md) now serves the generated
-website on loopback, including its example-host subpath configuration. Restart
-preview after edits; watch support remains future work.
+is improved. Native [preview](preview.md) serves the generated website on loopback,
+including its example-host subpath configuration. On macOS, `--watch` adds
+debounced serialized rebuilds with last-successful-snapshot preservation; browser
+refresh remains manual.

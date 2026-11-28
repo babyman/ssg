@@ -13,7 +13,7 @@ failures before changing the environment.
 
 - Purpose: generate deterministic static HTML from Markdown; see docs/ssg-brief.md.
 - Runtime: existing $SLUG_HOME/target/release/slug, full build, currently 0.1.0.
-  Audited source checkout: b2f13fd4f496745cefdee757c5c23389a22becd3.
+  Audited source checkout: 7901e9a963ad951f89890fe036c5d5d758ec3eaf.
 - Required clutches: slug.core, slug.io.fs, slug.text.markdown, slug.text.mustache;
   matching installed native filesystem library. Current filesystem support is POSIX.
 - Source: src/main.slug handles CLI input/output; src/ssg/paths.slug validates
@@ -37,6 +37,8 @@ failures before changing the environment.
   Browser client tests: node --test tests/search-client.test.js
   Live preview checks: python3 tests/check-preview.py (existing HTTP/TCP native
   support and Python without optimization; ephemeral loopback ports).
+  Native watch checks: python3 tests/check-watch.py (macOS watch support required;
+  FSEvents needs approved execution outside this development sandbox).
   Complete website verification: python3 scripts/verify-website.py (existing
   absolute SLUG_HOME required; no installs/fallback; see docs/website-ci.md).
 - Configuration: optional site.toml; see docs/configuration.md and examples/configured.
@@ -84,9 +86,13 @@ failures before changing the environment.
 - Scope and known gaps: README.md and docs/library-capabilities.md.
 - Preview: serve builds/publishes once, then serves an immutable generated
   snapshot on 127.0.0.1, including site.base_path. --port defaults to 8000;
-  0 selects an ephemeral port. SIGINT/SIGTERM shut down; restart after edits.
+  0 selects an ephemeral port. SIGINT/SIGTERM shut down. --watch opts into native
+  macOS events with debounced serial full rebuilds and snapshot replacement after
+  successful publication; refresh the browser manually. Without it, restart after edits.
   Optional slug.net.http/slug.net.tcp and matching native TCP support are required;
-  no watch API is installed. See docs/preview.md and src/ssg/preview.slug.
+  watch needs the installed fs.watch/ready/drain/close native API. One coordinator
+  owns readiness/drain; reconcile inputs to avoid broad ancestor-event feedback.
+  See docs/preview.md, src/ssg/preview.slug, and src/ssg/watch.slug.
 - Current priority: developer experience. Deployment/runner activation is parked
   at the user's request; do not resume it implicitly.
 

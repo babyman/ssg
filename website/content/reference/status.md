@@ -20,7 +20,7 @@ The project includes Slug contract/regression tests, browser-client interaction 
 - Publishable filenames and URL path segments remain ASCII. Unicode heading text/fragments follow a separate policy.
 - Alias paths are reserved for collision safety, but redirect pages are not generated.
 - Raw Markdown HTML is escaped. Slug highlighting is a tolerant display tokenizer, not a compiler or semantic validator.
-- Preview builds once; stop and restart after edits. There is no watch, incremental cache, init, or clean command yet.
+- Preview supports `--watch` with native filesystem events on macOS; other platforms require build-once preview and a restart after edits. There is no browser live reload, incremental cache, init, or clean command yet.
 - Normal builds never execute documentation code. Executable examples and stronger extension contracts are future work.
 - Final output and aggregate memory are not bounded by per-input limits.
 - Publication assumes a single writer and a stable source tree. Concurrent hostile filesystem changes and crash-safe directory exchange are outside the guarantee.

@@ -381,3 +381,32 @@ choice before --watch. This is an observed capability gap/library suggestion,
 not a runtime defect. No new native library or runtime was installed. Nilable
 map lookup and a mistaken test assumption about the build summary were resolved
 in application/tests without changing library signatures; see the development log.
+
+## Native watch API consumed — 2026-11-28
+
+The installed fs module now exports watch(directory:str, recursive:bool = false,
+exclude:list<str> = []):Watcher, ready(Watcher):chan<bool>,
+drain(Watcher):WatchBatch|nil, and close(File|Watcher). WatchBatch contains paths
+and rescan. Installed source revision 7901e9a963ad951f89890fe036c5d5d758ec3eaf and
+its filesystem-watch reference/tests were audited. Existing native macOS support
+works without rebuilding/staging. Other hosts explicitly report unsupported.
+This resolves the previous missing-watch-API observation for macOS.
+
+SSG uses one readiness/drain consumer, installs monitoring before scanning, and
+excludes output/staging/backup paths before writes. Native invalidations accumulate
+during serial full rebuilds; input reconciliation handles broad ancestor and
+rescan hints without assuming an ordered operation log. New output configuration
+replaces the subscription before publication. The preview handler changes only
+after successful publication, and signal cancellation closes the subscription.
+
+Live macOS checks pass edit/burst/rebuild/failure/recovery, new descendants,
+template/data/binary assets, during-build edits, output/mount changes, exclusions,
+SIGINT/SIGTERM, and terminal watch_lost handling. Ordinary Slug tests additionally
+verify byte-based input reconciliation and no generated-output feedback. Native
+overflow was not forced; rescan uses the full comparison path unconditionally.
+No cross-platform watch or browser reload capability is claimed.
+
+The sandbox denied native monitoring with native.io/io errno=5; approved execution
+outside it succeeded. This is recorded as a host restriction and possible
+diagnostic-hint improvement, not a confirmed watcher defect. See the
+[development log](slug-development-log.md) and [preview guide](preview.md).

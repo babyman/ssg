@@ -95,22 +95,39 @@ export val handler = fn(entries:list<map>, basePath:str = ""):fn {
 }
 
 // The caller publishes first, supplies cancellation, and owns user-facing output.
-export val serve = fn(entries:list<map>, basePath:str, port:num, stop:chan<str>, ready:fn):nil {
+export val serve = fn(entries:list<map>, basePath:str, port:num, stop:chan<str>, ready:fn, coordinate:fn|nil = nil):nil {
     if (int(port) != port || port < 0 || port > 65535) { paths.fail("preview port must be an integer from 0 to 65535") }
-    val respond = handler(entries, basePath)
+    var respond:fn = handler(entries, basePath)
     val listener = tcp.listen("127.0.0.1", port)
     defer { tcp.close(listener) }
     val done:chan<str> = chan(1)
+    var failure:any|nil = nil
     nursery {
         spawn {
             select {
-                recv stop /> fn(_) { tcp.close(listener) }
+                recv stop /> fn(_) { close(done); tcp.close(listener) }
                 recv done /> fn(_) { nil }
             }
         }
         defer { close(done) }
+        match coordinate {
+            work:fn => spawn {
+                defer onerror(error) {
+                    failure = error
+                    close(done)
+                    tcp.close(listener)
+                    return nil
+                }
+                work(fn(next:fn):nil { respond = next; nil }, done)
+            }
+            nil => nil
+        }
         ready("http://127.0.0.1:${tcp.localPort(listener)}$basePath/")
-        http.serve(listener, respond, {idleTimeout: 1000, headerTimeout: 1000, maxConnections: 32})
+        http.serve(listener, fn(request:http.Request):Response {
+            val current = respond
+            current(request)
+        }, {idleTimeout: 1000, headerTimeout: 1000, maxConnections: 32})
     }
+    if (failure != nil) { throw failure }
     nil
 }

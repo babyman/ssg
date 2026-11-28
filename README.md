@@ -29,8 +29,8 @@ include Unicode-aware fragment URLs and cross-page validation. [Code inspection
 and opt-in Slug highlighting](docs/highlighting.md) keep snippets inert and
 unknown languages escaped. Optional [search and sitemaps](docs/search-sitemaps.md)
 use deployed/canonical URLs and exclude hidden/draft pages. The loopback
-[preview command](docs/preview.md) builds and serves a fixed generated snapshot.
-Automatic watching remains future work.
+[preview command](docs/preview.md) serves generated snapshots and supports native
+`--watch` rebuilds on macOS, preserving the last successful preview on errors.
 Alias paths are reserved but redirect pages are
 not generated yet. Requested unavailable features fail explicitly.
 
@@ -60,6 +60,7 @@ and Mustache clutches. No Rust build or runtime installation is needed.
 ```sh
 "$SLUG_HOME/target/release/slug" src/main.slug --help
 "$SLUG_HOME/target/release/slug" src/main.slug serve --project website --port 8000
+"$SLUG_HOME/target/release/slug" src/main.slug serve --project website --watch
 "$SLUG_HOME/target/release/slug" src/main.slug check --project examples/minimal
 "$SLUG_HOME/target/release/slug" src/main.slug build --project examples/minimal
 "$SLUG_HOME/target/release/slug" src/main.slug build --project examples/documentation
@@ -69,10 +70,13 @@ and Mustache clutches. No Rust build or runtime installation is needed.
 "$SLUG_HOME/target/release/slug" tests/all.slug
 node --test tests/search-client.test.js
 python3 tests/check-preview.py
+python3 tests/check-watch.py
 ```
 
-Use `serve` for a local build-once preview; stop and restart after edits. It needs
-the installed HTTP/TCP clutches and matching native TCP support. Serve or deploy
+Use `serve` for a local preview; add `--watch` on macOS to rebuild after edits.
+Refresh the browser after a rebuild. It needs the installed HTTP/TCP clutches and
+matching native TCP support; watch additionally needs the native filesystem watch
+API. Serve or deploy
 the resulting `dist/` contents with any static host at the configured root or
 subpath mount.
 The generated site needs no Slug runtime. Paths supplied to `--project` resolve

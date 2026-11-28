@@ -11,13 +11,14 @@ Usage: slug src/main.slug <build|check|serve> [options]
   --strict                Reject unknown configuration properties (default)
   --no-strict             Warn about unknown properties
   --port <number>         Preview port (serve only; default: 8000, 0: automatic)
+  --watch                 Rebuild preview on native filesystem events (serve only)
   --help                  Show this help
-Serve builds once, binds to 127.0.0.1, and stops on Ctrl-C. Watch is not yet supported.
+Serve binds to 127.0.0.1 and stops on Ctrl-C. Without --watch, restart after edits.
 '
 
 export val parse = fn(args:list<str>):map {
     if (len(args) == 0 || args == ["--help"] || args == ["help"]) {
-        return {help: true, command: "", project: ".", overrides: {}, port: 8000}
+        return {help: true, command: "", project: ".", overrides: {}, port: 8000, watch: false}
     }
     val command = args[0]
     if (command != "build" && command != "check" && command != "serve") { paths.fail("unknown command: $command (use --help)") }
@@ -26,6 +27,7 @@ export val parse = fn(args:list<str>):map {
     var seen:list<str> = []
     var helpRequested = false
     var port:num = 8000
+    var watch = false
     val consume = fn(i:num):nil {
         if (i == len(args)) { return nil }
         val option = args[i]
@@ -33,6 +35,11 @@ export val parse = fn(args:list<str>):map {
         if (contains(seen, key)) { paths.fail("duplicate option: $option") }
         seen = seen :+ key
         if (option == "--help") { helpRequested = true; recur(i + 1) }
+        else if (option == "--watch") {
+            if (command != "serve") { paths.fail("--watch is only supported by serve") }
+            watch = true
+            recur(i + 1)
+        }
         else if (option == "--drafts") {
             overrides = overrides + {drafts: true}
             recur(i + 1)
@@ -63,5 +70,5 @@ export val parse = fn(args:list<str>):map {
         } else { paths.fail("unknown option: $option (use --help)") }
     }
     consume(1)
-    {help: helpRequested, command: command, project: project, overrides: overrides, port: port}
+    {help: helpRequested, command: command, project: project, overrides: overrides, port: port, watch: watch}
 }

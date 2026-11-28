@@ -1469,3 +1469,81 @@ passes root/subpath artifact checks, deterministic rebuilds, non-writing checks,
 and broken-link failures; website/dist is rebuilt with the updated user guides.
 Live browser visual review remains unavailable/unverified. No remote workflow,
 deployment, DNS/settings change, installation, commit, or push was performed.
+
+## Native filesystem watch integration — 2026-11-28
+
+The user added watch support to the filesystem library. Audited the installed
+source checkout 7901e9a963ad951f89890fe036c5d5d758ec3eaf: fs.watch(directory,
+recursive, exclude), ready, drain, and close are available. Read the installed
+filesystem-watch contract, its tests, and the language support matrix. The API
+uses native macOS events, bounded/coalesced invalidation hints, retained rescan
+flags and terminal errors, and explicit cancellation. Other platforms report
+unsupported. The previous watch API suggestion is now fulfilled for macOS;
+there is no polling fallback or claim of cross-platform event support.
+
+Added ssg.watch and `serve --watch`. Establish monitoring before discovery and
+publication; exclude output/stage/backup/.git; debounce with 150 ms quiet and a
+one-second ceiling; serialize full rebuilds in one coordinator. Native collection
+continues during rebuilds. Every meaningful batch/rescan reconciles input bytes
+and directory state, avoiding feedback from broad ancestor events caused by
+publication. Configuration and optional input directories reload; output changes
+replace the watch subscription with new exclusions before publication. Old output
+is retained. Only a successful published plan replaces the HTTP handler snapshot.
+Failed rebuilds retain the active snapshot and report the original error, then
+recover after a corrected save. Browser refresh remains manual.
+
+### Struggles and resolutions
+
+- Native FSEvents startup inside the development sandbox threw native.io with
+  data.code=io, errno=5, and `cannot monitor the directory`. The same isolated
+  probe succeeded with approved execution outside the sandbox. This is a host
+  access restriction, not evidence of a watcher defect. Native integration checks
+  were run outside the sandbox with approval; application and artifact checks
+  remained inside it. No runtime/library rebuild or staging was performed.
+- The snapshot replacement callback was annotated nil but ended with assignment
+  to a function value. Compilation correctly reported `expected nil, got fn` at
+  preview.slug. Added an explicit nil result. Assignment is an expression; this
+  was an application typing error, not a library signature defect.
+- Final review caught an application-state edge case: restoring invalid config
+  bytes to the already published state can skip rebuilding, but must clear old
+  error suppression. Track the published input state separately from the last
+  attempted state. A live regression now breaks/restores the same configuration
+  twice and verifies both errors are reported while preview stays available.
+- Checked default-select syntax in the installed grammar and examples: `_ />`
+  provides a nonblocking cancellation check without a competing zero-delay timer.
+  Closing a channel is documented as idempotent, allowing signal, coordinator,
+  and normal cleanup paths to converge safely.
+
+Library suggestion: component slug.io.fs native-watch diagnostics. Evidence is
+the sandbox-only startup failure above. Desired behavior is an actionable hint
+about host/sandbox watch permissions when the backend can identify that condition;
+actual behavior is a general I/O failure. Workaround: an approved unsandboxed
+native-watch check, without modifying the installation. Status: diagnostic
+improvement suggestion, not a confirmed implementation defect; errno=5 alone
+does not prove every such failure is caused by sandboxing. No upstream issue filed.
+
+Verification passed with the existing release runtime:
+
+```sh
+"$SLUG_HOME/target/release/slug" tests/all.slug
+"$SLUG_HOME/target/release/slug" src/main.slug serve --watch --help
+python3 tests/check-preview.py
+python3 tests/check-watch.py
+python3 scripts/verify-website.py
+git diff --check
+```
+
+All 168 Slug tests and eight client tests pass. Native live checks verify save
+bursts coalesce, validation failures preserve output and preview, corrected saves
+recover, new descendants are watched, template/data/binary assets update, changes
+arriving during builds reach preview, output and mount changes take effect, and
+generated/staging/backup/.git events do not rebuild or expose new files. SIGINT
+during pending work and SIGTERM during a rebuild exit cleanly; terminal root loss
+exits nonzero with watch_lost and leaves the last published directory intact.
+Existing root/subpath HTTP checks still pass. The complete website verifier
+passes deterministic/non-writing/root/subpath and negative-link checks and rebuilds
+the 15-page website with updated guides. Native overflow was not forced in a live
+test; rescan always takes the same full reconciliation path. Browser visual review
+remains unverified. Deployment stays parked; no installation, remote workflow,
+settings/DNS change, commit, push, or publication was performed. The user's
+existing slug-lang/api-desktop.md update was preserved.

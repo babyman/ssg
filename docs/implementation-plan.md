@@ -1,13 +1,13 @@
 # Implementation plan
 
-Last reviewed: 2026-11-27.
+Last reviewed: 2026-11-28.
 
 The [brief](ssg-brief.md) defines intended behavior. This checklist tracks
 delivery against it; it does not make the entire brief part of the current
 implementation. Checked items have implementation or recorded verification.
 Unchecked items remain work, including acceptance checks.
 
-Current position: milestones 2–4 are complete, with 165 passing Slug tests and 8 passing browser-client tests.
+Current position: milestones 2–4 are complete, with 168 passing Slug tests and 8 passing browser-client tests.
 Deployment activation is parked at the user's request; milestone 6 is the current focus.
 Deployment base-path support from milestone 5 is implemented and verified.
 Custom templates, hierarchical navigation, named menus, and nested JSON/TOML
@@ -187,8 +187,8 @@ Acceptance checks:
 - [x] Add local preview serving a published generated snapshot, bound to loopback.
 - [x] Prevent preview access outside generated output; requests use the generated manifest without filesystem reads.
 - [x] Verify build-once preview remains available after failed external builds and shuts down on SIGINT/SIGTERM.
-- [ ] Add watch support with output exclusions, debounce, and serialized rebuilds.
-- [ ] Keep the last successful site after rebuild errors and shut down cleanly.
+- [x] Add native macOS watch support with output exclusions, debounce, input reconciliation, and serialized rebuilds.
+- [x] Keep the last successful site after rebuild errors and shut down cleanly.
 - [ ] Add consistent structured diagnostics with codes, source locations, related sources, and suggestions.
 - [ ] Support text/JSON diagnostic formatting and useful build summaries.
 - [ ] Add init without overwriting existing user files.
@@ -197,8 +197,8 @@ Acceptance checks:
 
 Acceptance checks:
 
-- [ ] Exercise edit/rebuild/failure/recovery and shutdown in a real preview session.
-- [ ] Test burst events, generated-file events, cancellation, and prevention of overlapping builds.
+- [x] Exercise edit/rebuild/failure/recovery and shutdown in a real native-watch preview session.
+- [x] Test burst events, generated-file events, cancellation, and serialized builds without overlapping publication.
 - [x] Verify preview cannot expose the project root, ownership markers, traversal paths, or out-of-manifest disk files.
 - [ ] Verify clean refuses unowned output.
 - [ ] Validate CLI exit statuses and machine-readable diagnostics for representative failures.
@@ -242,7 +242,7 @@ Acceptance checks:
 
 ## Next implementation session
 
-Milestones 3 and 4 are complete. All 165 Slug tests, 8 client tests, and CLI/HTML
+Milestones 3 and 4 are complete. All 168 Slug tests, 8 client tests, and CLI/HTML
 fixtures pass. The four-page documentation example uses custom layouts, navigation, ordered main/
 footer menus, nested TOML release data, and a JSON platform list. Repeated builds
 produce identical hashes; checks do not write; validation failures preserve output.
@@ -288,13 +288,15 @@ GitHub Pages/DNS setup and visual review remain open. Alias redirect generation 
 separate decision. Do not publish without an explicit request and concrete
 artifact review. See docs/website.md and website/README.md.
 
-Milestone 6 now has build-once `serve`, port selection, prefix-aware generated
-snapshot handlers, and clean signal shutdown. Real root/subpath sessions verify
-HTTP/HEAD, binary files, private/malformed paths, failed builds, and cancellation.
-The filesystem module has no watch API. Next choose explicit polling versus an
-upstream event API, then add debounced serialized rebuilds with snapshot replacement
-only after successful publication; do not claim watch or automatic recovery yet.
-`init`, ownership-checked `clean`, and diagnostic formatting remain separate tasks.
+Milestone 6 now has `serve` and native macOS `serve --watch`, port selection,
+prefix-aware snapshot handlers, and clean signal shutdown. Real sessions verify
+HTTP/HEAD, binary files, private/malformed paths, bursts, failed rebuild/recovery,
+template/data/asset edits, new descendants, changes during builds, and output/mount
+reconfiguration. Input reconciliation prevents generated-output feedback, and a
+single coordinator serializes full rebuilds. Native root loss exits nonzero;
+unsupported watch platforms fail explicitly. Browser refresh is manual.
+Next implement `init`, ownership-checked `clean`, or consistent diagnostic
+formatting as focused DevX tasks. Incremental caching remains separate.
 
 Keep registry-before-render validation, contained source loading, deterministic
 output, failure preservation, and non-writing check guarantees. Continue logging
@@ -308,6 +310,7 @@ Run focused tests for changed behavior, followed by the application suite:
 "$SLUG_HOME/target/release/slug" tests/all.slug
 node --test tests/search-client.test.js
 python3 tests/check-preview.py
+python3 tests/check-watch.py
 "$SLUG_HOME/target/release/slug" src/main.slug check --project examples/minimal
 "$SLUG_HOME/target/release/slug" src/main.slug check --project examples/documentation
 "$SLUG_HOME/target/release/slug" src/main.slug check --project examples/configured
