@@ -33,6 +33,22 @@ work.
 Alias paths are reserved but redirect pages are
 not generated yet. Requested unavailable features fail explicitly.
 
+## Our own website
+
+SSG builds [its own website](website/README.md): a homepage, first-site tutorial,
+authoring guides, and configuration/CLI/library references. The source is in
+website/; the generated artifact is website/dist. Build it from this checkout:
+
+```sh
+"$SLUG_HOME/target/release/slug" src/main.slug check --project website
+"$SLUG_HOME/target/release/slug" src/main.slug build --project website
+```
+
+The default build targets the proposed https://ssg.sluglang.org/ canonical URL.
+A separate example-host config verifies subpaths. [GitHub Pages setup](docs/github-pages.md)
+is documented separately from the local build.
+See [the website guide](docs/website.md) for scope and verification.
+
 ## Run
 
 Use the existing full Slug installation with its core, filesystem, Markdown

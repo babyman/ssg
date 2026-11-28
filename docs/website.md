@@ -1,0 +1,32 @@
+# Dogfooding the Slug Site Generator website
+
+The project website documents **Slug Site Generator**, rather than the Slug
+language itself. The original brief's language-website milestone has been
+redirected to this self-hosted documentation project. Authored sources live in
+[website/](../website/README.md); generated output stays in ignored website/dist.
+
+The site has a distinct home/docs presentation and user-facing getting-started,
+first-site tutorial, authoring guides, CLI/configuration/library references, and
+an honest support/status page. It uses the existing SSG pipeline directly:
+frontmatter, sections, named menus, custom Mustache layouts/partials, JSON/TOML
+data, highlighted inert code, source-relative links, heading anchors/TOCs, static
+search, and a content-local starter configuration download.
+
+No generator implementation changes were required to build it. Two ordinary
+Slug regression tests now plan the real authored site, ensuring that future
+source/config/template/reference changes continue to pass the public stages.
+An artifact checker additionally covers links and IDs authored in layouts, which
+are outside Markdown's own registry/fragment validation.
+
+The default site config targets the proposed https://ssg.sluglang.org/ canonical
+URL with sitemap enabled; DNS and hosting still need configuration.
+A separate example-host /ssg configuration exercises deployed URL/sitemap behavior.
+This preserves deterministic verification without claiming a production domain.
+The website README documents check/build/serve/artifact verification commands,
+current dependencies, and the proposed canonical URL. See [GitHub Pages setup](github-pages.md)
+for the separate hosting steps.
+
+This work creates local source and a reviewable build artifact. No hosting
+account, remote registration, Git commit, source synchronization, or external
+publication is part of it. Remaining work includes approved-runtime CI, a real
+domain/hosting decision, and visual review when a browser surface is available.

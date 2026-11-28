@@ -1231,3 +1231,141 @@ JSON/XML/client removal when features were disabled. All Slug commands used the
 existing configured release runner. The remaining milestone-5 work is production
 content/location, alias redirect decisions, approved-runtime CI, and deployment
 instructions; no publication was requested or performed.
+
+
+## Dogfooding the Slug Site Generator website — 2026-11-27
+
+**User-directed scope:** Replaced the roadmap's Slug-language website goal with
+SSG's own website. Authored a normal project in website/, with 15 pages spanning
+the homepage, getting-started material, a first-site tutorial, authoring guides,
+CLI/configuration/library references, and current support status. It documents
+existing capabilities without inventing installer/serve/watch/redirect features,
+release versions, repository URLs, customers, or a production hostname.
+
+**Implementation:** Added distinct home/docs Mustache layouts, contained shared
+partials, custom responsive CSS, a small original SVG favicon, and inert homepage/
+project data. Navigation and TOCs are generated from real content. A custom
+labelled search form uses the existing client contract and deployed resource
+URLs. The starter TOML download is a referenced content-local asset. Code examples
+are highlighted but never executed. The website uses SSG directly with no
+external Markdown/template renderer, frontend framework, build bundler, or
+application-generator code change.
+
+**Domain/publication:** The canonical hostname was left unset in the normal
+config while awaiting a domain choice; sitemap is correspondingly disabled.
+site-preview.toml explicitly uses https://example.com/ssg/ for canonical/subpath/
+sitemap verification. This is a reserved example address, not a production claim.
+Both configurations use the same authored content. No external hosting registration,
+source synchronization, Git commit, publication, or permission change occurred.
+The Sites skill's local implementation/design/preview guidance was used while
+preserving the user's requested builder and repository working rules.
+
+**Slug struggle/diagnostic:** A new real-site test's textFile helper accepted
+only str plan entries and threw test.failure for assets/site.css. Expected by
+that helper: text. Actual public file plan: copied assets correctly carry bytes.
+Added explicit str/bytes match narrowing and strings.fromBytes for this UTF-8
+asset. This was a caller assumption, not a filesystem, serialization, or type-
+checker defect. Both real-site tests then passed. The two tests plan the actual
+project rather than duplicate generator implementation, and default tests now
+exercise source links/templates/data from the site on every run.
+
+**Dogfood limitations and suggestions:** Markdown/menu validation does not inspect
+arbitrary layout/data-owned hrefs or detect layout IDs colliding with generated
+headings. This is documented scope, not a newly confirmed defect. The new
+Python artifact checker validates all rendered local links/resources/fragments,
+unique IDs, one H1/main per page, search resource URLs, and sitemap/canonical
+agreement. A future application-level post-render audit could make this native;
+its HTML parser contracts should be audited before implementation. Extra derived
+context URLs could also reduce repeated base_path composition in custom layouts.
+These are suggestions, not invented exports or upstream changes. User-facing
+website guides are curated separately from technical docs; AGENTS now requires
+updating both when generator behavior changes to reduce drift.
+
+**Visual verification limit:** Browser discovery returned no targets with
+"browser access host is unavailable". Attempting the supported native Safari
+fallback also timed out and reset its computer-use kernel. No live screenshot,
+mobile layout review, or browser-driven search check could be completed. The
+computer-use availability workflow was closed; no alternate browser tooling,
+OS settings, browser install, or security bypass was used. The loopback static
+server did serve successful root and mounted subpath HTTP responses and was
+stopped during teardown. Client behavior remains covered by the existing eight
+Node DOM/event tests. Live visual review is explicitly still pending.
+
+**Verification:** All 160 Slug tests (two new real-site tests) and eight client
+tests passed:
+
+```sh
+"$SLUG_HOME/target/release/slug" tests/all.slug
+node --test tests/search-client.test.js
+"$SLUG_HOME/target/release/slug" src/main.slug check --project website
+"$SLUG_HOME/target/release/slug" src/main.slug build --project website
+python3 tests/check-website.py website/dist
+```
+
+The normal artifact contains 15 HTML pages and 15 search entries. Its links,
+resources, fragments, landmarks/IDs, local download, title/language, ownership
+marker, and no-canonical/no-sitemap policy passed artifact verification. Repeated
+builds had identical SHA-256 snapshots and check left output unchanged.
+
+For mounted HTTP validation the preview was temporarily built under dist/ssg,
+served at /ssg, checked, then removed by restoring the root build:
+
+```sh
+"$SLUG_HOME/target/release/slug" src/main.slug check --project website --config site-preview.toml --output dist/ssg
+"$SLUG_HOME/target/release/slug" src/main.slug build --project website --config site-preview.toml --output dist/ssg
+python3 tests/check-website.py website/dist/ssg --base-path /ssg --canonical https://example.com/ssg/
+"$SLUG_HOME/target/release/slug" src/main.slug build --project website
+```
+
+The preview's 15 canonical URLs matched search/sitemap paths exactly, every
+local fragment/resource resolved within the mount, all selected HTTP requests
+returned 200, repeated hashes matched, and the default build reproduced its
+prior snapshot with no nested preview output or stale sitemap. Existing minimal,
+documentation, and configured examples still pass check. All Slug commands used
+the configured release executable. Generated website/dist remains ignored;
+website/README.md documents reproducible local serving and verification. CI,
+real-domain/hosting selection, alias redirect decisions, and live visual QA remain
+open work, rather than being marked complete with this local website task.
+
+
+## Proposed canonical domain and GitHub Pages preparation — 2026-11-27
+
+The user proposed ssg.sluglang.org with GitHub Pages hosting. Updated the website's
+canonical site.url to https://ssg.sluglang.org/ and enabled its sitemap. The default
+mount stays root; example-host /ssg verification remains separate. Updated the
+artifact commands, authored publishing guide, repository guidance, and real-site
+regression expectation. This changes generated metadata/indexes, not DNS or remote
+hosting state.
+
+Read-only repository metadata confirmed origin babyman/ssg, private visibility,
+master as the default branch, and has_pages=false. Account billing/Pages eligibility
+was not available in that read and was not assumed. Verified current official
+GitHub guidance: static generator output is supported; private-repository Pages
+needs an eligible plan; custom subdomain DNS targets the publishing owner's
+.github.io host without the repository path. The current owner's target is
+babyman.github.io. Pages settings and DNS must be configured separately. With
+an Actions publishing source, CNAME files are ignored, so no ineffective source
+CNAME file was added. A CNAME-only dig query returned no record; that alone does
+not establish the absence of other DNS records.
+
+Added docs/github-pages.md with concrete artifact commands, plan eligibility,
+custom-domain/DNS steps, and the remaining approved-runtime CI requirement.
+No workflow was fabricated that downloads/builds/substitutes Slug or assumes an
+unconfigured runner. No repository settings, visibility, DNS, commits, or deployment
+were changed. Existing runtime rules remain in force. No new Slug syntax/API
+struggle or library defect occurred in this configuration-only change.
+
+Verification passed:
+
+```sh
+"$SLUG_HOME/target/release/slug" tests/all.slug
+"$SLUG_HOME/target/release/slug" src/main.slug check --project website
+"$SLUG_HOME/target/release/slug" src/main.slug build --project website
+python3 tests/check-website.py website/dist --canonical https://ssg.sluglang.org/
+```
+
+All 160 Slug tests passed. The 15-page artifact has 15 matching search/sitemap
+URLs, valid canonical links, resources, IDs/fragments, and non-writing check
+behavior. The browser client source was unchanged; its prior eight passing
+interaction tests did not require repetition. Hosting remains preparation only,
+with Pages/private-plan eligibility and the CI build environment to resolve.

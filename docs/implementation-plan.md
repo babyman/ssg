@@ -7,7 +7,7 @@ delivery against it; it does not make the entire brief part of the current
 implementation. Checked items have implementation or recorded verification.
 Unchecked items remain work, including acceptance checks.
 
-Current position: milestones 2–4 are complete, with 158 passing Slug tests and 8 passing browser-client tests.
+Current position: milestones 2–4 are complete, with 160 passing Slug tests and 8 passing browser-client tests.
 Deployment base-path support from milestone 5 is implemented and verified.
 Custom templates, hierarchical navigation, named menus, and nested JSON/TOML
 data are implemented and verified. Milestone 4’s public Markdown document API dependency is now verified, and
@@ -158,21 +158,21 @@ Acceptance checks:
 - [x] Local assets cannot escape input/output roots or collide with pages/aliases.
 - [x] Test unsafe schemes, encoded URL forms, escaped HTML, and code that must never execute.
 
-## Milestone 5 — Production Slug website
+## Milestone 5 — Slug Site Generator website
 
-- [ ] Establish the website's source content and presentation in the intended location.
-- [ ] Build the homepage, getting-started material, introductory tutorial, and language guide.
+- [x] Establish the generator's own website content/presentation in website/ (user-directed scope change from the Slug language website).
+- [x] Build the SSG homepage, getting-started material, first-site tutorial, authoring guides, and references.
 - [x] Complete deployment base-path handling across links, navigation, templates, and assets.
 - [x] Generate search JSON from extracted text and add browser-side search presentation.
 - [x] Generate sitemap.xml using a validated canonical site URL.
 - [x] Exclude drafts and redirect aliases from the appropriate generated indexes.
 - [ ] Decide whether to implement alias redirect pages; alias collision protection is required regardless.
 - [ ] Add CI checks using the configured/approved Slug runtime and required libraries.
-- [ ] Document deployment, supported runtime requirements, and reproducible build steps.
+- [x] Document local build/serve, supported runtime requirements, deployment preparation, and reproducible verification.
 
 Acceptance checks:
 
-- [ ] Generate the website entirely through SSG without external Markdown/template processors.
+- [x] Generate the 15-page SSG website entirely through SSG without external Markdown/template processors.
 - [x] Test both domain-root and subpath deployments, including canonical URLs and assets.
 - [x] Verify search and sitemap contents, deterministic output, and absence of invented build timestamps.
 - [ ] Verify CI fails on invalid documentation.
@@ -237,7 +237,7 @@ Acceptance checks:
 
 ## Next implementation session
 
-Milestones 3 and 4 are complete. All 158 Slug tests, 8 client tests, and CLI/HTML
+Milestones 3 and 4 are complete. All 160 Slug tests, 8 client tests, and CLI/HTML
 fixtures pass. The four-page documentation example uses custom layouts, navigation, ordered main/
 footer menus, nested TOML release data, and a JSON platform list. Repeated builds
 produce identical hashes; checks do not write; validation failures preserve output.
@@ -266,11 +266,19 @@ Search JSON/browser presentation and sitemap.xml are implemented with validated
 deployed/canonical URLs, explicit hidden/draft/alias exclusion, collision checks,
 and resource limits. Both root/subpath examples exercise them.
 
-Continue milestone 5 by establishing the production website content/location and
-reviewing the homepage/getting-started/tutorial/language material. Then add CI
-using the approved installed runtime and document deployment/reproducible builds.
-Alias redirect generation remains an explicit decision. Do not publish without
-an explicit request and concrete artifact review.
+The user redirected the website milestone to Slug Site Generator itself. The
+15-page site is authored in website/ with home/docs layouts, navigation/search,
+data, highlighted code, and a local configuration download. Normal and example-
+host /ssg builds are verified by real-site Slug tests and an artifact checker.
+The proposed canonical hostname is https://ssg.sluglang.org/; the default build
+enables sitemap generation for it. GitHub Pages/DNS remain to be configured,
+with private-repository plan eligibility checked first. Browser-host and
+native Safari access are unavailable, so live visual QA remains unverified.
+
+Continue with approved-runtime CI, GitHub Pages setup for the proposed domain, and visual
+review when browser access is available. Alias redirect generation remains a
+separate decision. Do not publish without an explicit request and concrete
+artifact review. See docs/website.md and website/README.md.
 
 Keep registry-before-render validation, contained source loading, deterministic
 output, failure preservation, and non-writing check guarantees. Continue logging

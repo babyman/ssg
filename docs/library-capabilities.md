@@ -307,3 +307,39 @@ interaction tests passed. Live browser-engine testing was not available: browser
 inventory reported the browser access host unavailable. No browser/OS/runtime
 configuration was changed to work around that limitation. See
 [search and sitemaps](search-sitemaps.md) for public contracts and limits.
+
+
+## SSG's own website dogfood — 2026-11-27
+
+A normal project in website/ now builds 15 authored pages using the existing
+runtime/library contracts unchanged. It exercises custom home/docs layouts,
+shared partials, JSON/TOML data, frontmatter/sections/menus, portable source links,
+local downloads, highlighting, TOCs, search, and preview sitemap/canonical URLs.
+No new generator implementation, external Markdown engine, framework, dependency
+installation, native staging, or Slug runtime change was required.
+
+Two ordinary Slug tests now plan the actual site in local and example-host
+subpath configurations without writing output. An optional Python-standard-library
+artifact checker supplements this with post-render HTML landmark/ID/local-link/
+fragment/resource checks and JSON/XML/canonical agreement. This covers layout-
+owned URLs/IDs that are outside Markdown-tree validation. No claim is made that
+SSG already supplies a general HTML validation API.
+
+The first helper test incorrectly assumed copied CSS entry content was str;
+asset content is bytes by design. Explicit str/bytes narrowing and UTF-8 conversion
+for that text asset resolved the caller error. No compiler/runtime/library defect
+was observed. Live visual QA remains unavailable because browser-host discovery
+failed and native Safari access timed out. Root/subpath HTTP responses, hashes,
+index contents, and artifact structure were verified instead. See
+[website maintenance](website.md) for the local-only scope and remaining review.
+
+
+## Proposed ssg.sluglang.org deployment — 2026-11-27
+
+The normal website build now uses the proposed canonical root URL
+https://ssg.sluglang.org/ with sitemap enabled. Existing URL/index/template
+contracts handled the update without runtime/library changes. The 160-test
+suite and 15-page canonical/search/sitemap artifact validation pass. GitHub Pages
+can serve the static output, but account eligibility, Pages/custom-domain/DNS
+setup, and a CI source for the approved full Slug runtime remain separate from
+local generation. See [hosting preparation](github-pages.md).

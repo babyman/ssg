@@ -1,0 +1,48 @@
+val test = import("slug.test")
+val site = import("ssg.site")
+val strings = import("slug.string")
+val {each} = import("slug.std")
+val {find} = import("support")
+
+val textFile = fn(plan:map, path:str):str {
+    var result:str|nil = nil
+    each(plan.entries, fn(entry:map) {
+        if (entry.path == path) {
+            match entry.content {
+                text:str => { result = text }
+                data:bytes => { result = strings.fromBytes(data) }
+                _ => throw Error {type: "test.failure", msg: "expected text output: $path"}
+            }
+        }
+    })
+    match result {
+        text:str => text
+        nil => throw Error {type: "test.failure", msg: "missing website output: $path"}
+    }
+}
+
+@test
+export val realWebsitePlansWithItsOwnContentAndPresentation = fn() {
+    val plan = site.plan(site.discover(site.load("website")))
+    val prefix:str = plan.config.site.base_path
+    test.assertEqual(plan.config.site.title, "Slug Site Generator")
+    test.assertEqual(plan.config.site.url, "https://ssg.sluglang.org/")
+    test.assertTrue(find(textFile(plan, "sitemap.xml"), "https://ssg.sluglang.org/getting-started/first-site/") != nil)
+    test.assertTrue(plan.registry.bySource["getting-started/first-site.md"] != nil)
+    test.assertTrue(plan.registry.bySource["reference/library.md"] != nil)
+    test.assertTrue(find(textFile(plan, "index.html"), "Slug Site Generator") != nil)
+    test.assertTrue(find(textFile(plan, "guides/presentation/index.html"), "navigation_html") != nil)
+    test.assertTrue(find(textFile(plan, "reference/configuration/index.html"), 'href="' + prefix + '/reference/starter-site.toml"') != nil)
+    test.assertTrue(find(textFile(plan, "search.json"), "Slug Site Generator") != nil)
+    test.assertTrue(len(textFile(plan, "assets/site.css")) > 1000)
+}
+
+@test
+export val realWebsitePreviewPlansCanonicalSubpathResources = fn() {
+    val plan = site.plan(site.discover(site.load("website", {config: "site-preview.toml"})))
+    test.assertEqual(plan.config.site.base_path, "/ssg")
+    test.assertTrue(find(textFile(plan, "index.html"), 'href="/ssg/assets/site.css"') != nil)
+    test.assertTrue(find(textFile(plan, "index.html"), 'data-index="/ssg/search.json"') != nil)
+    test.assertTrue(find(textFile(plan, "sitemap.xml"), "https://example.com/ssg/guides/publishing/") != nil)
+    test.assertTrue(find(textFile(plan, "search.json"), "/ssg/getting-started/first-site/") != nil)
+}

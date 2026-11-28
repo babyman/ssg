@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Target the proposed ssg.sluglang.org canonical hostname, enable its sitemap,
+  and document GitHub Pages eligibility, DNS, artifact, and runtime requirements.
+
+- Dogfood SSG with its own 15-page website: homepage, getting-started tutorial,
+  authoring guides, CLI/configuration/library references, and project status.
+- Add custom responsive home/docs layouts, shared navigation/search/TOC partials,
+  original styling/favicon, structured homepage data, and a local starter download.
+- Add local and example-host subpath configurations, two real-site Slug tests,
+  a Python-standard-library artifact checker, and reproducible website guidance.
+- Redirect the website milestone from the Slug language to Slug Site Generator;
+  keep generated output ignored and hosting configuration separate from builds.
+
 - Add optional static search JSON/client UI and canonical sitemap.xml generation,
   with deterministic deployed URL ordering and hidden/draft/alias exclusion.
 - Reserve generated resources in the route registry and enforce index limits,
