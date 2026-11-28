@@ -1,7 +1,12 @@
 [site]
+url = "https://example.com/"
 title = "Slug documentation"
 description = "Learn Slug with portable Markdown documentation"
 language = "en"
+
+[features]
+search = true
+sitemap = true
 
 [markdown]
 highlight = true

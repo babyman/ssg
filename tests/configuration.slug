@@ -134,7 +134,7 @@ export val unavailableFeaturesAreExplicit = fn() {
     io.write(root + "/index.md", "# Home")
     each([
         "[markdown]\nallow_html = true",
-        "[features]\nsearch = true", "[features]\nsitemap = true",
+        "[features]\nsitemap = true",
         "[site]\nbase_path = '/override'",
     ], fn(content:str) {
         io.write(root + "/site.toml", content)
@@ -283,7 +283,7 @@ export val invalidConfigPreservesPublishedSite = fn() {
     io.write(root + "/content/index.md", "# Original")
     site.build(root)
     val previous = io.text(root + "/dist/index.html")
-    io.write(root + "/site.toml", "[features]\nsearch = true")
+    io.write(root + "/site.toml", "[features]\nsitemap = true")
     test.assertThrows(fn() { site.build(root) }, "ssg.config")
     test.assertEqual(io.text(root + "/dist/index.html"), previous)
     test.assertEqual(fs.stat(root + "/dist.ssg-stage"), nil)

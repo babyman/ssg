@@ -1,0 +1,134 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const vm = require("node:vm");
+const source = fs.readFileSync(new URL("../assets/search.js", `file://${__filename}`), "utf8");
+
+class Element {
+  constructor(tag = "div") { this.tag = tag; this.children = []; this.events = {}; this.dataset = {}; this.value = ""; this.text = ""; }
+  set textContent(value) { this.text = value; this.children = []; }
+  get textContent() { return this.text + this.children.map(child => child.textContent).join(""); }
+  set innerHTML(_) { throw new Error("Search must never insert HTML"); }
+  append(...children) { this.children.push(...children); }
+  replaceChildren(...children) { this.text = ""; this.children = children; }
+  addEventListener(event, handler) { this.events[event] = handler; }
+}
+const flush = () => new Promise(resolve => setImmediate(resolve));
+const page = (url, title, text = "body", description = "") => ({url, title, text, description, headings: []});
+const response = pages => ({ok: true, headers: {get: () => null}, text: async () => JSON.stringify({version: 1, pages})});
+function setup(fetcher, path = "/docs/search.json") {
+  const form = new Element("form");
+  const input = new Element("input");
+  const status = new Element("p");
+  const results = new Element("ol");
+  form.dataset.index = path;
+  const selectors = {"input[name=q]": input, "[data-search-status]": status, "[data-search-results]": results};
+  form.querySelector = selector => selectors[selector];
+  let calls = 0;
+  const timers = new Map(); let counter = 0;
+  const context = vm.createContext({
+    document: {querySelectorAll: () => [form], createElement: tag => new Element(tag)},
+    window: {location: {href: "https://example.test/docs/guide/", origin: "https://example.test"}},
+    fetch: (...args) => { calls++; return fetcher(...args); },
+    URL, AbortController, TextEncoder,
+    setTimeout: (callback, delay) => { timers.set(++counter, {callback, delay}); return counter; },
+    clearTimeout: id => timers.delete(id),
+  });
+  vm.runInContext(source, context);
+  return {input, status, results, calls: () => calls,
+    submit: async query => { input.value = query; let prevented = false; form.events.submit({preventDefault: () => { prevented = true; }}); assert.ok(prevented); await flush(); },
+    type: query => { input.value = query; input.events.input(); },
+    debounce: async () => { for (const [id, timer] of [...timers]) if (timer.delay === 150) { timers.delete(id); timer.callback(); } await flush(); },
+  };
+}
+
+test("empty query does not fetch; multiword matching ranks titles and uses safe text", async () => {
+  const app = setup(async (url, options) => {
+    assert.equal(url, "https://example.test/docs/search.json");
+    assert.equal(options.credentials, "same-origin");
+    return response([
+      page("/docs/body/", "Other", "Slug matching guide"),
+      page("/docs/title/", "Slug Guide", "body", "<img src=x>"),
+      page("/docs/partial/", "Slug only"),
+    ]);
+  });
+  assert.equal(app.calls(), 0);
+  await app.submit("  "); assert.equal(app.calls(), 0);
+  await app.submit("SLUG guide");
+  assert.equal(app.status.textContent, "2 results.");
+  assert.equal(app.results.children[0].children[0].href, "/docs/title/");
+  assert.equal(app.results.children[0].children[1].textContent, "<img src=x>");
+  await app.submit("not found"); assert.equal(app.status.textContent, "No results found.");
+  assert.equal(app.calls(), 1, "successful index load is reused");
+});
+
+test("results are capped and score ties use deterministic URL order", async () => {
+  const pages = Array.from({length: 25}, (_, index) => page(`/docs/${String(25 - index).padStart(2, "0")}/`, "Common"));
+  const app = setup(async () => response(pages));
+  await app.submit("common");
+  assert.equal(app.results.children.length, 20);
+  assert.equal(app.results.children[0].children[0].href, "/docs/01/");
+  assert.equal(app.status.textContent, "25 results; showing 20.");
+});
+
+test("failed requests can be retried and clear obsolete results", async () => {
+  let attempt = 0;
+  const app = setup(async () => ++attempt === 1 ? {ok: false} : response([page("/docs/ok/", "Retry")]));
+  await app.submit("retry"); assert.match(app.status.textContent, /Search unavailable/);
+  assert.equal(app.results.children.length, 0);
+  await app.submit("retry"); assert.equal(app.status.textContent, "1 result.");
+  assert.equal(app.calls(), 2);
+});
+
+test("stale requests cannot overwrite a newer query", async () => {
+  let resolve;
+  const app = setup(() => new Promise(done => { resolve = done; }));
+  await app.submit("old");
+  assert.equal(app.status.textContent, "Searching…");
+  await app.submit("new");
+  resolve(response([page("/docs/old/", "Old"), page("/docs/new/", "New")]));
+  await flush();
+  assert.equal(app.calls(), 1);
+  assert.equal(app.results.children.length, 1);
+  assert.equal(app.results.children[0].children[0].href, "/docs/new/");
+});
+
+test("input debounce and clearing invalidate pending queries", async () => {
+  let resolve;
+  const app = setup(() => new Promise(done => { resolve = done; }));
+  app.type("first"); app.type("last");
+  assert.equal(app.calls(), 0);
+  await app.debounce(); assert.equal(app.calls(), 1);
+  app.type(""); await app.debounce();
+  resolve(response([page("/docs/last/", "Last")])); await flush();
+  assert.equal(app.results.children.length, 0);
+  assert.equal(app.status.textContent, "Enter a search term.");
+});
+
+test("external index locations and unsafe result URLs are rejected", async () => {
+  const external = setup(async () => { throw new Error("must not fetch externally"); }, "https://other.test/search.json");
+  await external.submit("term"); assert.equal(external.calls(), 0); assert.match(external.status.textContent, /unavailable/);
+  for (const url of ["javascript:alert(1)", "//other.test/", "/\\other.test/", "/bad\npath"]) {
+    const app = setup(async () => response([page(url, "Term")]));
+    await app.submit("term"); assert.equal(app.results.children.length, 0); assert.match(app.status.textContent, /unavailable/);
+  }
+});
+
+test("version, malformed JSON, and declared byte limits are checked", async () => {
+  const bodies = ["not JSON", '{"version":2,"pages":[]}', '{"version":1,"pages":[{}]}'];
+  for (const body of bodies) {
+    const app = setup(async () => ({ok: true, headers: {get: () => null}, text: async () => body}));
+    await app.submit("term"); assert.match(app.status.textContent, /unavailable/);
+  }
+  let bodyRead = false;
+  const app = setup(async () => ({ok: true, headers: {get: () => "5242881"}, text: async () => { bodyRead = true; return "{}"; }}));
+  await app.submit("term"); assert.match(app.status.textContent, /unavailable/);
+  assert.equal(bodyRead, false);
+});
+
+test("Unicode case matching and HTML-like titles remain literal", async () => {
+  const app = setup(async () => response([page("/docs/unicode/", "CAFÉ <script>alert(1)</script>", "Emoji 😀")]));
+  await app.submit("café");
+  assert.equal(app.results.children[0].children[0].textContent, "CAFÉ <script>alert(1)</script>");
+  assert.equal(app.status.textContent, "1 result.");
+});

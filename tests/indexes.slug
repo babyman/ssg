@@ -1,0 +1,198 @@
+val test = import("slug.test")
+val fs = import("slug.io.fs")
+val json = import("slug.fmt.json")
+val io = import("ssg.io")
+val site = import("ssg.site")
+val indexes = import("ssg.indexes")
+val inspection = import("ssg.inspection")
+val {each, map, range} = import("slug.std")
+val {temporaryProject, find} = import("support")
+
+@test
+export val featureDefaultsDependenciesAndTypes = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/index.md", "# Home")
+    test.assertFalse(site.load(root).search)
+    test.assertFalse(site.load(root).sitemap)
+    site.build(root)
+    test.assertEqual(fs.stat(root + "/dist/search.json"), nil)
+    test.assertEqual(fs.stat(root + "/dist/sitemap.xml"), nil)
+    test.assertEqual(fs.stat(root + "/dist/assets/ssg-search.js"), nil)
+    io.write(root + "/site.toml", "[features]\nsearch=true")
+    test.assertTrue(site.load(root).search)
+    site.build(root)
+    test.assertTrue(fs.stat(root + "/dist/search.json") != nil)
+    io.write(root + "/site.toml", "[features]\nsitemap=true")
+    val error = test.assertThrows(fn() { site.load(root) }, "ssg.config")
+    match error {
+        {data: data} => test.assertEqual(data.property, "features.sitemap")
+        _ => test.fail("expected sitemap dependency error")
+    }
+    each(["search", "sitemap"], fn(feature:str) {
+        io.write(root + "/site.toml", "[site]\nurl='https://example.com'\n[features]\n$feature='yes'")
+        test.assertThrows(fn() { site.load(root) }, "ssg.config")
+    })
+}
+
+@test
+export val searchUsesExtractedHeadingsTextAndDeterministicOrder = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/site.toml", "[features]\nsearch=true\n[markdown]\nheading_ids=false\nhighlight=true")
+    io.write(root + "/content/z.md", "# Zed\n\n## *Decoded* &amp; label\n\n```slug\nval x = 1\n```\n\n<script>inert</script>")
+    io.write(root + "/content/a.md", "+++\ntitle='<Alpha>'\ndescription='A & B'\n+++\n# Alpha")
+    site.build(root)
+    val text = io.text(root + "/dist/search.json")
+    val parsed = json.parseStrict(text)
+    match parsed {
+        index:map => {
+            test.assertEqual(index.version, 1)
+            val pages = index.pages
+            test.assertEqual(len(pages), 2)
+            test.assertEqual(pages[0].url, "/a/")
+            test.assertEqual(pages[0].title, "<Alpha>")
+            test.assertEqual(pages[1].headings, ["Zed", "Decoded & label"])
+            test.assertTrue(find(pages[1].text, "val x = 1") != nil)
+            test.assertEqual(find(pages[1].text, "<span"), nil)
+        }
+        _ => test.fail("expected versioned search index")
+    }
+    site.build(root)
+    test.assertEqual(io.text(root + "/dist/search.json"), text)
+}
+
+@test
+export val draftsHiddenPagesAndAliasesStayOutOfDiscoveryIndexes = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/site.toml", "[site]\nurl='https://example.com/docs/'\n[features]\nsearch=true\nsitemap=true")
+    io.write(root + "/content/index.md", "+++\naliases=['/old/']\n+++\n# Home")
+    io.write(root + "/content/draft.md", "+++\ndraft=true\n+++\n# Secret draft")
+    io.write(root + "/content/hidden.md", "+++\nhidden=true\n+++\n# Hidden")
+    site.build(root, {drafts: true})
+    val search = io.text(root + "/dist/search.json")
+    val sitemap = io.text(root + "/dist/sitemap.xml")
+    each(["Secret draft", "Hidden", "/old/", "/draft/", "/hidden/"], fn(value:str) {
+        test.assertEqual(find(search, value), nil)
+        test.assertEqual(find(sitemap, value), nil)
+    })
+    test.assertTrue(fs.stat(root + "/dist/draft/index.html") != nil)
+    test.assertTrue(fs.stat(root + "/dist/hidden/index.html") != nil)
+    test.assertTrue(find(sitemap, "<loc>https://example.com/docs/</loc>") != nil)
+    test.assertEqual(find(sitemap, "lastmod"), nil)
+    test.assertEqual(find(sitemap, "priority"), nil)
+}
+
+@test
+export val subpathSearchPresentationAndRegistryResourcesArePortable = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/site.toml", "[site]\nurl='https://example.com/docs/'\n[features]\nsearch=true\nsitemap=true\n[build]\nclean_urls=false")
+    io.write(root + "/content/index.md", "# Home\n\n[Index](/search.json) [Sitemap](/sitemap.xml)")
+    io.write(root + "/content/page.md", "# Page")
+    val plan = site.plan(site.discover(site.load(root)))
+    test.assertEqual(fs.stat(root + "/dist"), nil)
+    test.assertEqual(plan.registry.byRoute["/search.json"].kind, "generated")
+    test.assertEqual(plan.registry.byRoute["/assets/ssg-search.js"].kind, "generated")
+    site.write(plan)
+    val html = io.text(root + "/dist/index.html")
+    test.assertTrue(find(html, 'data-index="/docs/search.json"') != nil)
+    test.assertTrue(find(html, 'defer src="/docs/assets/ssg-search.js"') != nil)
+    test.assertTrue(find(html, 'role="status" aria-live="polite"') != nil)
+    test.assertTrue(find(io.text(root + "/dist/search.json"), '"url":"/docs/page.html"') != nil)
+    test.assertTrue(find(io.text(root + "/dist/sitemap.xml"), "https://example.com/docs/page.html") != nil)
+}
+
+@test
+export val generatedResourcesRejectPageAliasGlobalAndLocalCollisions = fn() {
+    each([
+        {front: "url='/search.json/'", file: "", global: ""},
+        {front: "aliases=['/sitemap.xml/']", file: "", global: ""},
+        {front: "", file: "", global: "ssg-search.js"},
+        {front: "", file: "search.json", global: ""},
+        {front: "url='/Search.json/'", file: "", global: ""},
+    ], fn(example:map) {
+        val root = temporaryProject()
+        defer { fs.removeAll(root) }
+        io.write(root + "/site.toml", "[site]\nurl='https://example.com'\n[features]\nsearch=true\nsitemap=true")
+        val front = if (example.front == "") { "" } else { "+++\n${example.front}\n+++\n" }
+        val link = if (example.file == "") { "" } else { "\n[File](${example.file})" }
+        io.write(root + "/content/index.md", front + "# Home" + link)
+        if (example.file != "") { io.write(root + "/content/" + example.file, "local") }
+        if (example.global != "") { io.write(root + "/assets/" + example.global, "global") }
+        val error = test.assertThrows(fn() { site.build(root) }, "ssg.validation")
+        match error {
+            {code: code} => test.assertEqual(code, "SSG-ROUTE-002")
+            _ => test.fail("expected registry resource collision")
+        }
+    })
+}
+
+@test
+export val emptyEligibleIndexesAreValidAndFeaturesAreIndependent = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/index.md", "+++\nhidden=true\n+++\n# Hidden")
+    io.write(root + "/site.toml", "[site]\nurl='https://example.com'\n[features]\nsitemap=true")
+    site.build(root)
+    test.assertEqual(fs.stat(root + "/dist/search.json"), nil)
+    test.assertEqual(find(io.text(root + "/dist/index.html"), "data-ssg-search"), nil)
+    test.assertEqual(find(io.text(root + "/dist/sitemap.xml"), "<url>"), nil)
+    io.write(root + "/site.toml", "[features]\nsearch=true")
+    site.build(root)
+    test.assertEqual(json.parseStrict(io.text(root + "/dist/search.json")), {version: 1, pages: []})
+    test.assertEqual(fs.stat(root + "/dist/sitemap.xml"), nil)
+}
+
+@test
+export val rebuildsRefreshIndexesAndDisableRemovesGeneratedFiles = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/index.md", "# Home")
+    io.write(root + "/page.md", "# Original")
+    io.write(root + "/site.toml", "[site]\nurl='https://example.com'\n[features]\nsearch=true\nsitemap=true")
+    site.build(root)
+    io.write(root + "/page.md", "+++\nurl='/renamed/'\n+++\n# Renamed")
+    site.build(root)
+    test.assertEqual(find(io.text(root + "/dist/search.json"), "Original"), nil)
+    test.assertTrue(find(io.text(root + "/dist/sitemap.xml"), "/renamed/") != nil)
+    fs.remove(root + "/page.md")
+    site.build(root)
+    test.assertEqual(find(io.text(root + "/dist/search.json"), "Renamed"), nil)
+    io.write(root + "/site.toml", "")
+    site.build(root)
+    each(["search.json", "sitemap.xml", "assets/ssg-search.js"], fn(file:str) { test.assertEqual(fs.stat(root + "/dist/" + file), nil) })
+}
+
+@test
+export val indexBudgetsAreExplicitAndDoNotPublishFailures = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/index.md", "# Home")
+    val model = site.discover(site.load(root))
+    val page = model.pages[0]
+    val analysed:inspection.Inspection = {text: "x" * 4194305, headings: [], code_blocks: []}
+    test.assertThrows(fn() { indexes.search([page], {"index.md": analysed}, "site.toml") }, "ssg.index")
+    test.assertThrows(fn() { indexes.search([page], {}, "site.toml") }, "ssg.index")
+    val many = map(range(10001), fn(_:num) { page })
+    test.assertThrows(fn() { indexes.sitemap(many, "site.toml") }, "ssg.index")
+    site.build(root)
+    val previous = io.read(root + "/dist/index.html")
+    io.write(root + "/site.toml", "[features]\nsitemap=true")
+    test.assertThrows(fn() { site.build(root) }, "ssg.config")
+    test.assertEqual(io.read(root + "/dist/index.html"), previous)
+}
+
+@test
+export val customTemplatesCanOptIntoGeneratedSearchPresentation = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    io.write(root + "/index.md", "# Home")
+    io.write(root + "/site.toml", "[features]\nsearch=true")
+    io.write(root + "/templates/default.mustache", '{{#search_enabled}}<p>{{search_url}}</p>{{{search_html}}}{{/search_enabled}}{{{page.html}}}')
+    site.build(root)
+    val html = io.text(root + "/dist/index.html")
+    test.assertTrue(find(html, "<p>/search.json</p>") != nil)
+    test.assertTrue(find(html, "data-ssg-search") != nil)
+}

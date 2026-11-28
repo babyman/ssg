@@ -86,7 +86,7 @@ export val unownedAndUnsupportedInputs = fn() {
     io.write(root + "/dist/keep.txt", "user data")
     test.assertThrows(fn() { site.build(root) }, "ssg.validation")
     test.assertEqual(io.text(root + "/dist/keep.txt"), "user data")
-    io.write(root + "/site.toml", "[features]\nsearch = true")
+    io.write(root + "/site.toml", "[features]\nsitemap = true")
     test.assertThrows(fn() { site.load(root) }, "ssg.config")
     fs.remove(root + "/site.toml")
     io.write(root + "/index.md", "+++\ntitle =\n+++\n# Home")

@@ -7,6 +7,8 @@ val markdown = import("slug.text.markdown")
 val links = import("ssg.links")
 val headings = import("ssg.headings")
 val inspection = import("ssg.inspection")
+val indexes = import("ssg.indexes")
+val resources = import("ssg.resources")
 val configuration = import("ssg.config")
 val frontmatter = import("ssg.frontmatter")
 val content = import("ssg.content")
@@ -80,8 +82,9 @@ export val plan = fn(model:SiteModel):map {
             assets = assets :+ {source: fs.join([config.assets, source]), output: "assets/" + source}
         })
     }
+    val generated = indexes.reservations(config.search, config.sitemap)
     // Validate known page/global destinations before parsing; local assets join below.
-    registry.build(model.pages, assets)
+    registry.build(model.pages, assets, generated)
     owned(config.output)
     val dataValues = data.load(config.data)
     var selections:list<map> = []
@@ -109,7 +112,7 @@ export val plan = fn(model:SiteModel):map {
         })
     })
     // Local assets enter the same namespace before link rewriting or HTML rendering.
-    val routeRegistry = registry.build(model.pages, assets)
+    val routeRegistry = registry.build(model.pages, assets, generated)
     var publicPaths:list<str> = []
     each(routeRegistry.entries, fn(entry:registry.Entry) {
         if (entry.route != "" && entry.kind != "alias") { publicPaths = publicPaths :+ entry.route }
@@ -142,12 +145,20 @@ export val plan = fn(model:SiteModel):map {
         documents = documents + {[page.source]: rewritten}
     })
     var entries:list<map> = []
+    if (config.search) {
+        entries = entries + [
+            {path: "search.json", content: indexes.search(model.pages, analyses, config.source), source: "<search index>"},
+            {path: "assets/ssg-search.js", content: resources.searchScript, source: "<search client>"},
+        ]
+    }
+    if (config.sitemap) { entries = entries :+ {path: "sitemap.xml", content: indexes.sitemap(model.pages, config.source), source: "<sitemap>"} }
+
     each(assets, fn(asset:registry.Asset) {
         val bytes = io.read(asset.source, 8388608)
         entries = entries :+ {path: asset.output, content: bytes, source: asset.source}
     })
     each(model.pages, fn(page:content.Page) {
-        entries = entries :+ {path: page.output, content: render.page(page, config.site, navigationTree, catalog, menuSet, dataValues, documents[page.source], outlines[page.source], analyses[page.source], config.highlight), source: page.origin}
+        entries = entries :+ {path: page.output, content: render.page(page, config.site, navigationTree, catalog, menuSet, dataValues, documents[page.source], outlines[page.source], analyses[page.source], config.highlight, config.search), source: page.origin}
     })
     entries = entries + [
         {path: "assets/ssg.css", content: render.stylesheet, source: "<built-in stylesheet>"},

@@ -104,3 +104,7 @@ navigation/menus add site.base_path derived from site.url; canonical URLs join
 the public mount with the logical route. Mounting at /docs therefore changes
 /guide/ to /docs/guide/ while leaving guide/index.html unchanged. See
 [deployment](deployment.md) for portable authoring and validated URL rules.
+
+Enabled [search/sitemap resources](search-sitemaps.md) join the same logical
+registry before publication. registry.build accepts an optional final list of
+generated entries, enabling collision checks against their exact public paths.

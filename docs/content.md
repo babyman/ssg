@@ -43,7 +43,7 @@ errors report the source document's line/column and preserve the cause.
 | template | String; inherited from site/section defaults | Selects a Mustache layout; missing default uses the built-in presentation. |
 | order | Integer; unset | Explicit orders sort before unset orders, numerically; ties use title then content-relative source path. |
 | draft | Boolean; false | Excluded from normal output; may be included explicitly. |
-| hidden | Boolean; false | Generated normally but excluded from automatic navigation. |
+| hidden | Boolean; false | Generated normally but excluded from automatic navigation and search/sitemap discovery indexes. |
 | tags | List of strings; empty | Preserved on the page model and template context. |
 | aliases | List of strings; empty | Reserve normalized routes and outputs; no redirect pages are generated yet. |
 | url | String; absent | Overrides the inferred route; see [route rules](routes.md). |
@@ -125,3 +125,7 @@ reserved-alias behavior.
 
 Planned template pages also expose derived text and code_blocks, described in
 [code inspection](highlighting.md). These names are protected frontmatter fields.
+
+Hidden and draft pages are omitted from generated search/sitemap discovery
+indexes, even when draft HTML is enabled; explicit links remain usable. See
+[search and sitemaps](search-sitemaps.md) for inclusion rules.

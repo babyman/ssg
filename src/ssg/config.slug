@@ -11,7 +11,7 @@ val {each, contains} = import("slug.std")
 
 export type SiteConfig = {
     root:str, content:str, output:str, assets:str, templates:str, data:str,
-    title:str, site:map, strict:bool, cleanUrls:bool, headingIds:bool, highlight:bool, drafts:bool, defaultTemplate:str, source:str,
+    title:str, site:map, strict:bool, cleanUrls:bool, headingIds:bool, highlight:bool, search:bool, sitemap:bool, drafts:bool, defaultTemplate:str, source:str,
     excluded:list<str>, warnings:list<str>, menus:menus.Definitions,
 }
 
@@ -174,14 +174,12 @@ export val load = fn(project:str = ".", overrides:map = {}):SiteConfig {
     })
     val features = table(raw, "features", source)
     warnings = warnings + known(features, ["search", "sitemap"], source, "features.", strict)
-    each(["search", "sitemap"], fn(option:str) {
-        if (boolean(features, option, false, source, "features.")) {
-            diagnostic.config(source, "features." + option, "this feature is not supported yet")
-        }
-    })
+    val search = boolean(features, "search", false, source, "features.")
+    val sitemap = boolean(features, "sitemap", false, source, "features.")
     val menuConfig = menus.parse(table(raw, "menus", source), source, strict)
     warnings = warnings + menuConfig.warnings
     val metadata = siteMetadata(table(raw, "site", source), root, source)
+    if (sitemap && metadata.url == "") { diagnostic.config(source, "features.sitemap", "requires site.url") }
     val reserved = ["dist", "dist.ssg-stage", "dist.ssg-backup", "assets", "templates", "data", "src", "tests", "docs", "slug-lang", "clutch", "target", "examples", "resources"]
     val excluded = if (contentRelative == ".") {
         reserved + [outputRelative, outputRelative + ".ssg-stage", outputRelative + ".ssg-backup",
@@ -194,7 +192,7 @@ export val load = fn(project:str = ".", overrides:map = {}):SiteConfig {
         assets: directory(root, assetRelative, source, "paths.assets", false),
         templates: directory(root, templateRelative, source, "paths.templates", false),
         data: directory(root, dataRelative, source, "paths.data", false),
-        title: metadata.title, site: metadata, strict: strict, cleanUrls: cleanUrls,
+        title: metadata.title, site: metadata, search: search, sitemap: sitemap, strict: strict, cleanUrls: cleanUrls,
         highlight: boolean(markdown, "highlight", false, source, "markdown."),
         headingIds: boolean(markdown, "heading_ids", true, source, "markdown."),
         drafts: drafts, defaultTemplate: defaultTemplate,

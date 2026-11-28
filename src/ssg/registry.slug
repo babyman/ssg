@@ -36,7 +36,7 @@ export val validateOutputs = fn(entries:list<map>):nil {
     })
 }
 
-export val build = fn(pages:list<content.Page>, assets:list<Asset>):Registry {
+export val build = fn(pages:list<content.Page>, assets:list<Asset>, generated:list<Entry> = []):Registry {
     var entries:list<Entry> = []
     var bySource:map<str, routes.Route> = {}
     var byRoute:map<str, Entry> = {}
@@ -57,7 +57,7 @@ export val build = fn(pages:list<content.Page>, assets:list<Asset>):Registry {
         paths.urlPath(asset.output)
         entries = entries :+ {kind: "asset", source: asset.source, route: "/" + asset.output, output: asset.output}
     })
-    entries = entries + [
+    entries = entries + generated + [
         {kind: "builtin", source: "<built-in stylesheet>", route: "/assets/ssg.css", output: "assets/ssg.css"},
         {kind: "ownership", source: "<output ownership marker>", route: "", output: ".ssg-output"},
     ]

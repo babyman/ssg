@@ -74,14 +74,15 @@ author inputs, and final rendered output/aggregate site memory is not bounded.
 | previous / next | Visible page summaries from the current source section, or nil. |
 | menus | Named ordered entry lists with per-page active flags; see [menus](menus.md). |
 | has_main_menu / has_footer_menu | Booleans for conditional built-in/example menu regions. |
+| search_enabled / search_url / search_script_url / search_html | Search flag, deployed resource URLs, and escaped form/script markup; see [search](search-sitemaps.md). |
 | data | Nested JSON/TOML values keyed by relative filename; see [data](data.md). |
 | toc | Ordered nested heading entries: title, level, id, url, children. |
 | has_toc / toc_html | Nonempty TOC flag and escaped nested-list markup; see [headings](headings.md). |
 
 See [navigation](navigation.md) for ordering, landing-page, draft, and hidden
 rules. In Mustache, an empty string is truthy: use has_page to decide whether
-to emit a link, rather than testing url. Existing feature configuration still
-rejects unavailable search and sitemap functionality. Code inspection and opt-in
+to emit a link, rather than testing url. Search and sitemaps are opt-in [discovery features](search-sitemaps.md).
+Code inspection and opt-in
 Slug highlighting are described in [highlighting](highlighting.md).
 
 ## Library API and diagnostics

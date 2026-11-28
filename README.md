@@ -27,7 +27,9 @@ on missing targets. Referenced [content-local assets](docs/assets.md) are publis
 at their content-relative paths. [Heading anchors and nested TOCs](docs/headings.md)
 include Unicode-aware fragment URLs and cross-page validation. [Code inspection
 and opt-in Slug highlighting](docs/highlighting.md) keep snippets inert and
-unknown languages escaped. Preview remains later work.
+unknown languages escaped. Optional [search and sitemaps](docs/search-sitemaps.md)
+use deployed/canonical URLs and exclude hidden/draft pages. Preview remains later
+work.
 Alias paths are reserved but redirect pages are
 not generated yet. Requested unavailable features fail explicitly.
 
@@ -45,6 +47,7 @@ and Mustache clutches. No Rust build or runtime installation is needed.
 "$SLUG_HOME/target/release/slug" src/main.slug build --project examples/configured
 "$SLUG_HOME/target/release/slug" src/main.slug check --project examples/configured --drafts
 "$SLUG_HOME/target/release/slug" tests/all.slug
+node --test tests/search-client.test.js
 ```
 
 Serve or deploy the resulting `dist/` contents with any static host at the

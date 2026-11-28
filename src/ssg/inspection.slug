@@ -3,7 +3,7 @@ val strings = import("slug.string")
 val content = import("ssg.content")
 
 export type Code = {text:str, info:str, language:str, span:md.Span|nil, line:num, column:num}
-export type Inspection = {text:str, code_blocks:list<Code>}
+export type Inspection = {text:str, headings:list<str>, code_blocks:list<Code>}
 
 export val language = fn(info:str):str {
     val text = strings.trim(info)
@@ -15,6 +15,7 @@ export val language = fn(info:str):str {
 
 export val inspect = fn(document:md.Document, page:content.Page):Inspection {
     var blocks:list<Code> = []
+    var titles:list<str> = []
     md.transform(document, fn(node:md.Node):md.Node {
         match node {
             code:md.Node.CodeBlock => {
@@ -22,9 +23,12 @@ export val inspect = fn(document:md.Document, page:content.Page):Inspection {
                 val column = if (code.span == nil) { 1 } else { code.span.start.column }
                 blocks = blocks :+ {text: code.text, info: code.info, language: language(code.info), span: code.span, line: line, column: column}
             }
+            heading:md.Node.Heading => {
+                titles = titles :+ md.toText(md.Document {children: [md.Node.Paragraph {children: heading.children}]})
+            }
             _ => nil
         }
         node
     })
-    {text: md.toText(document), code_blocks: blocks}
+    {text: md.toText(document), headings: titles, code_blocks: blocks}
 }

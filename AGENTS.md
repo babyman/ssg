@@ -29,10 +29,12 @@ failures before changing the environment.
   Markdown destinations, headings.slug prepares anchors/TOCs/fragment checks,
   inspection.slug extracts text/code, highlight.slug tokenizes/renders inert Slug
   snippets, urls.slug validates deployment mounts/joins public URLs, and
-  resources.slug holds built-in HTML/styles.
+  indexes.slug generates search/sitemaps/reservations, and resources.slug holds
+  built-in HTML/styles plus the embedded browser search script.
 - Run: "$SLUG_HOME/target/release/slug" src/main.slug build --project examples/minimal
 - Validate: "$SLUG_HOME/target/release/slug" src/main.slug check --project examples/minimal
 - Tests: "$SLUG_HOME/target/release/slug" tests/all.slug
+  Browser client tests: node --test tests/search-client.test.js
 - Configuration: optional site.toml; see docs/configuration.md and examples/configured.
   --project defaults to "."; --config/--output are project-relative overrides.
   --strict/--no-strict override build.strict; --drafts enables draft inclusion.
@@ -58,6 +60,10 @@ failures before changing the environment.
   layouts prepend site.base_path to static URLs. See docs/deployment.md.
   Published source filenames remain ASCII even with explicit routes; Unicode/
   encoded filename support is explicitly deferred for the first release.
+  features.search/features.sitemap default false; sitemap requires site.url. Both
+  discovery indexes omit hidden/draft pages and aliases, even with --drafts. See
+  docs/search-sitemaps.md. assets/search.js is an embedded application asset,
+  not an input installed into user projects; Node is only needed for client tests.
   Global assets/ is optional; output defaults to dist/ and requires SSG ownership.
 - Scope and known gaps: README.md and docs/library-capabilities.md.
 

@@ -1130,3 +1130,104 @@ errors, and preservation of output after menu-fragment/configuration failures.
 All checks used the existing configured release runner. Milestone 4 is complete
 with the explicit first-release filename deferral; search/sitemap and production
 site work remain open milestone-5 items.
+
+
+## Search indexes, browser search, and sitemaps — 2026-11-27
+
+**Implementation:** Added opt-in features.search/features.sitemap booleans, with
+site.url required for sitemap generation. indexes.slug reserves generated public
+paths, selects eligible pages, sorts by deployed URL, serializes versioned JSON,
+and writes canonical XML locations. Browser search is embedded from the owning
+application's assets/search.js using the installed asset API. No source/runtime
+execution, backend, third-party service, build-time network call, generated time,
+or host deployment was introduced.
+
+**Inclusion policy:** Both discovery indexes omit all drafts even when their
+HTML is included by --drafts/build.drafts. Hidden pages are also omitted from
+automatic discovery indexes while remaining published/linkable. Aliases, assets,
+and section-only labels never become entries. This extends hidden's discovery
+semantics, not access control. Default flags remain false and independently
+configurable. The documentation example enables both flags at root and /docs.
+
+**Contracts:** Search JSON is version 1 with ordered title/url/description/
+headings/text rows. Text/headings are public-tree plain extraction, not token
+HTML, and headings remain available with heading IDs disabled. Inspection now
+has headings:list<str>. Template contexts expose search_enabled/search_url/
+search_script_url/search_html, and built-in/example layouts render an accessible
+labelled form with live status, results list, and a deferred external script.
+Custom configuration/Inspection record builders need the new fields. Canonical
+sitemap entries contain only escaped loc values, with no invented lastmod or
+priority. Resource reservations participate in both initial and complete route
+validation before publication, including page/alias/global/local/prefix/case
+collisions. Disabling features removes stale generated files through normal
+owned-output replacement.
+
+**Browser behavior:** A lazy same-origin fetch loads and caches the index during
+the page session; failures can retry. Case-insensitive AND substring matching
+weights title/headings/description/body and sorts ties by URL. Queries, terms,
+result count, excerpts, index schema/count/bytes, and request time are bounded.
+Stale requests cannot overwrite newer input. Every label/snippet uses created
+nodes/textContent, never innerHTML; unsafe result URLs and external index URLs
+are rejected. Unknown/unavailable/malformed/no-match states have explicit status
+text. These are basic static-search semantics, not a stemming/fuzzy service.
+
+**API discovery/friction:** The first JSON source lookup assumed a standalone
+slug.fmt.json clutch path and failed. Located the provider in the installed core
+clutch and verified stringify's exact one-argument signature, canonical map-key
+ordering, and accepted map/list/string values before use. The compile-time asset
+API likewise matched the installed reference and successfully embedded the client
+when modules were loaded from the application's source. No new Slug compilation
+or runtime defect was observed; the existing 149 tests stayed green after the
+initial feature wiring. Existing tests that expected search=true to be unsupported
+now use the incomplete sitemap=true configuration without site.url, and dedicated
+new tests cover the actual dependency/property diagnostic.
+
+**Browser check limitation:** Computer-use inventory reported no browser targets
+because the browser access host is unavailable. A live browser-engine check was
+therefore not performed. Completed the availability-check workflow without
+changing browser permissions, installing software, or altering OS settings.
+Fallback verification uses eight Node builtin-runner DOM/event interaction tests
+plus generated HTML/JSON/XML/embedded-byte integration checks. This is an
+integration-test coverage limitation, not a confirmed browser/client defect.
+
+**Limits and suggestions:** Indexes allow at most 10,000 eligible pages, 4 MiB
+aggregate search source strings, and 5 MiB serialized JSON/XML. The client checks
+content length and actual body bytes; the latter check is after reading, not a
+claim of streaming network containment. Existing page/Markdown limits still apply,
+and final template/site memory remain unbounded. A bounded streaming JSON writer
+could reduce peak serialization memory for much larger future sites; the inspected
+stringify contract has no such option. This is a library suggestion only, not an
+invented API or a filed upstream defect. No new library/runtime installation or
+clutch staging was needed.
+
+**Verification:** All 158 Slug tests and 8 browser-client interaction tests passed:
+
+```sh
+"$SLUG_HOME/target/release/slug" tests/all.slug
+node --test tests/search-client.test.js
+```
+
+Nine new Slug tests cover defaults/independent flags, required canonical URL and
+types, extracted heading/text values with IDs disabled, canonical deterministic
+JSON/XML, hidden/draft/alias exclusion including preview HTML, subpath/.html form
+and script URLs, generated route collisions, empty indexes, refresh/removal,
+page/source limits, missing extraction, custom templates, and failed-build
+preservation. Client tests exercise lazy/empty queries, ranking/multiword/case/
+Unicode matching, capped/tied results, safe HTML-like text, retries, loading,
+stale responses, debounce/clearing, URL/schema/version/byte validation, and no
+HTML insertion. Oversized response tests assert that the body is not read.
+
+All default example check/build commands passed with non-writing checks and
+identical repeat SHA-256 snapshots. Root and /docs documentation builds have
+exact JSON/sitemap URL agreement, the expected four pages, no fabricated metadata,
+accessible form/status/script attributes, and script bytes identical to the
+embedded source. Repeated subpath builds were deterministic and restoring the
+root config reproduced its previous snapshot.
+
+A temporary nested-config fixture run from another working directory verified
+preview-draft HTML with draft/hidden index exclusion, route collisions, missing
+site.url failures, unchanged previous output, non-writing check, and stale
+JSON/XML/client removal when features were disabled. All Slug commands used the
+existing configured release runner. The remaining milestone-5 work is production
+content/location, alias redirect decisions, approved-runtime CI, and deployment
+instructions; no publication was requested or performed.

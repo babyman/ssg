@@ -39,7 +39,8 @@ the frontmatter offset. Constructed blocks without provenance fall back to the
 first body line and column one. The public tree does not distinguish fenced and
 indented blocks as separate variants, so the API exposes both consistently.
 
-ssg.inspection.inspect(document, page) returns Inspection {text, code_blocks}.
+ssg.inspection.inspect(document, page) returns Inspection {text, headings, code_blocks}; headings contains decoded heading
+labels even when heading IDs are disabled.
 site.plan exposes a map keyed by content-relative page source as plan.analysis.
 Only included pages appear; rediscovery/replanning refreshes all values. The
 renderer accepts an optional Inspection after the Prepared heading outline,

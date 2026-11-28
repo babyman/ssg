@@ -58,6 +58,8 @@ template = "default"
 | build.clean_urls | true | Set false for .html routes on non-index pages. |
 | markdown.highlight | false | Highlight Slug code blocks; unknown languages stay escaped. See [code inspection](highlighting.md). |
 | markdown.heading_ids | true | Generate heading IDs/TOCs and validate page fragments; false disables all three. |
+| features.search | false | Generate search.json, the browser client, and default search form. |
+| features.sitemap | false | Generate sitemap.xml; requires site.url. |
 | defaults.template | default | Validated short name inherited by sections/pages; loads name.mustache, with a built-in fallback for missing default. |
 
 All known fields are type-checked even in non-strict mode. Arbitrary site
@@ -150,9 +152,9 @@ Heading anchors, nested TOCs, and page-fragment checks are enabled by default;
 Opt-in Slug highlighting and page text/code inspection are supported; see
 [highlighting](highlighting.md).
 
-Raw Markdown HTML, search, and sitemaps still fail
-when requested. Their boolean feature flags may explicitly be false. Alias
-redirects remain deferred.
+[Search and sitemap generation](search-sitemaps.md) are supported as opt-in
+features. Sitemap requires site.url. Raw Markdown HTML still fails when requested;
+allow_html may explicitly be false. Alias redirects remain deferred.
 
 The installed TOML parser supports strings, decimal integers, booleans,
 arrays, inline tables, dotted keys, and table headers. Arrays of tables,

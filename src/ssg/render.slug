@@ -9,6 +9,7 @@ val data = import("ssg.data")
 val headings = import("ssg.headings")
 val inspection = import("ssg.inspection")
 val highlight = import("ssg.highlight")
+val urls = import("ssg.urls")
 val {each} = import("slug.std")
 
 export val stylesheet:str = resources.stylesheet
@@ -28,10 +29,14 @@ val navigationHtml = fn(nodes:list<navigation.Node>):str {
     '<ul class="nav-tree">' + html + '</ul>'
 }
 
-export val context = fn(document:content.Page, metadata:map, tree:navigation.Tree, menuSet:menus.Resolved = {}, dataValues:data.Values = {}, parsed:markdown.Document|nil = nil, outline:headings.Prepared|nil = nil, inspected:inspection.Inspection|nil = nil, highlighted:bool = false):map<str, any|nil> {
+export val context = fn(document:content.Page, metadata:map, tree:navigation.Tree, menuSet:menus.Resolved = {}, dataValues:data.Values = {}, parsed:markdown.Document|nil = nil, outline:headings.Prepared|nil = nil, inspected:inspection.Inspection|nil = nil, highlighted:bool = false, searchEnabled:bool = false):map<str, any|nil> {
     val prepared = outline ?? headings.prepare(parsed ?? markdown.parse(document.markdown))
     val presented = if (outline == nil) { prepared.document } else { parsed ?? prepared.document }
     val extracted = inspected ?? inspection.inspect(presented, document)
+    val basePath:str = metadata.base_path ?? ""
+    val searchUrl = if (searchEnabled) { urls.deploy("/search.json", basePath) } else { "" }
+    val scriptUrl = if (searchEnabled) { urls.deploy("/assets/ssg-search.js", basePath) } else { "" }
+    val searchHtml = if (searchEnabled) { mustache.render(resources.searchForm, {index_url: searchUrl, script_url: scriptUrl}) } else { "" }
     val related = navigation.context(tree, document)
     val navHtml = navigationHtml(related.navigation)
     val contextualMenus = menus.context(menuSet, document.source, document.url)
@@ -47,7 +52,8 @@ export val context = fn(document:content.Page, metadata:map, tree:navigation.Tre
             html: highlight.render(presented, highlighted),
             text: extracted.text, code_blocks: extracted.code_blocks,
         },
-        navigation_html: navHtml,
+        navigation_html: navHtml, search_enabled: searchEnabled, search_url: searchUrl,
+        search_script_url: scriptUrl, search_html: searchHtml,
         menus: contextualMenus, data: dataValues, toc: prepared.toc,
         toc_html: headings.html(prepared.toc), has_toc: len(prepared.toc) != 0,
         has_main_menu: len(contextualMenus["main"] ?? []) != 0,
@@ -55,6 +61,6 @@ export val context = fn(document:content.Page, metadata:map, tree:navigation.Tre
     }
 }
 
-export val page = fn(document:content.Page, metadata:map, tree:navigation.Tree, catalog:templates.Catalog, menuSet:menus.Resolved = {}, dataValues:data.Values = {}, parsed:markdown.Document|nil = nil, outline:headings.Prepared|nil = nil, inspected:inspection.Inspection|nil = nil, highlighted:bool = false):str {
-    templates.render(catalog, document.template, context(document, metadata, tree, menuSet, dataValues, parsed, outline, inspected, highlighted))
+export val page = fn(document:content.Page, metadata:map, tree:navigation.Tree, catalog:templates.Catalog, menuSet:menus.Resolved = {}, dataValues:data.Values = {}, parsed:markdown.Document|nil = nil, outline:headings.Prepared|nil = nil, inspected:inspection.Inspection|nil = nil, highlighted:bool = false, searchEnabled:bool = false):str {
+    templates.render(catalog, document.template, context(document, metadata, tree, menuSet, dataValues, parsed, outline, inspected, highlighted, searchEnabled))
 }

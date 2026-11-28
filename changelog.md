@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Add optional static search JSON/client UI and canonical sitemap.xml generation,
+  with deterministic deployed URL ordering and hidden/draft/alias exclusion.
+- Reserve generated resources in the route registry and enforce index limits,
+  sitemap configuration dependencies, and normal failure/stale-output guarantees.
+- Add accessible search controls, local matching, safe text-only result rendering,
+  loading/error/retry handling, and root/subpath example integration.
+- Extend inspection with decoded headings and add nine Slug/eight client tests,
+  a discovery guide, and updated configuration/template/library documentation.
+
 - Derive deployment base paths from site.url and prefix page/menu/navigation/
   asset URLs while retaining logical routes, registry keys, and output paths.
 - Emit conditional canonical links and make built-in/example CSS URLs portable

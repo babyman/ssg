@@ -7,7 +7,7 @@ delivery against it; it does not make the entire brief part of the current
 implementation. Checked items have implementation or recorded verification.
 Unchecked items remain work, including acceptance checks.
 
-Current position: milestones 2–4 are complete, with 149 passing Slug tests.
+Current position: milestones 2–4 are complete, with 158 passing Slug tests and 8 passing browser-client tests.
 Deployment base-path support from milestone 5 is implemented and verified.
 Custom templates, hierarchical navigation, named menus, and nested JSON/TOML
 data are implemented and verified. Milestone 4’s public Markdown document API dependency is now verified, and
@@ -163,9 +163,9 @@ Acceptance checks:
 - [ ] Establish the website's source content and presentation in the intended location.
 - [ ] Build the homepage, getting-started material, introductory tutorial, and language guide.
 - [x] Complete deployment base-path handling across links, navigation, templates, and assets.
-- [ ] Generate search JSON from extracted text and add browser-side search presentation.
-- [ ] Generate sitemap.xml using a validated canonical site URL.
-- [ ] Exclude drafts and redirect aliases from the appropriate generated indexes.
+- [x] Generate search JSON from extracted text and add browser-side search presentation.
+- [x] Generate sitemap.xml using a validated canonical site URL.
+- [x] Exclude drafts and redirect aliases from the appropriate generated indexes.
 - [ ] Decide whether to implement alias redirect pages; alias collision protection is required regardless.
 - [ ] Add CI checks using the configured/approved Slug runtime and required libraries.
 - [ ] Document deployment, supported runtime requirements, and reproducible build steps.
@@ -174,7 +174,7 @@ Acceptance checks:
 
 - [ ] Generate the website entirely through SSG without external Markdown/template processors.
 - [x] Test both domain-root and subpath deployments, including canonical URLs and assets.
-- [ ] Verify search and sitemap contents, deterministic output, and absence of invented build timestamps.
+- [x] Verify search and sitemap contents, deterministic output, and absence of invented build timestamps.
 - [ ] Verify CI fails on invalid documentation.
 - [ ] Review a concrete deployment artifact before any requested publication.
 
@@ -237,8 +237,8 @@ Acceptance checks:
 
 ## Next implementation session
 
-Milestones 3 and 4 are complete. All 149 Slug tests and CLI/HTML fixtures pass. The
-four-page documentation example uses custom layouts, navigation, ordered main/
+Milestones 3 and 4 are complete. All 158 Slug tests, 8 client tests, and CLI/HTML
+fixtures pass. The four-page documentation example uses custom layouts, navigation, ordered main/
 footer menus, nested TOML release data, and a JSON platform list. Repeated builds
 produce identical hashes; checks do not write; validation failures preserve output.
 
@@ -262,10 +262,14 @@ Deployment prefixes derived from site.url now apply to generated URLs, menus,
 navigation, assets, and canonical links. Logical routes/outputs remain unchanged.
 The documentation example has root and site-subpath.toml configurations.
 
-Continue milestone 5 with search JSON/browser presentation and sitemap.xml using
-validated deployed/canonical URLs. Define draft/hidden/alias index inclusion and
-resource limits before implementation. Production website content/location and
-CI/deployment documentation remain later checklist work. Do not publish without
+Search JSON/browser presentation and sitemap.xml are implemented with validated
+deployed/canonical URLs, explicit hidden/draft/alias exclusion, collision checks,
+and resource limits. Both root/subpath examples exercise them.
+
+Continue milestone 5 by establishing the production website content/location and
+reviewing the homepage/getting-started/tutorial/language material. Then add CI
+using the approved installed runtime and document deployment/reproducible builds.
+Alias redirect generation remains an explicit decision. Do not publish without
 an explicit request and concrete artifact review.
 
 Keep registry-before-render validation, contained source loading, deterministic
@@ -278,6 +282,7 @@ Run focused tests for changed behavior, followed by the application suite:
 
 ```sh
 "$SLUG_HOME/target/release/slug" tests/all.slug
+node --test tests/search-client.test.js
 "$SLUG_HOME/target/release/slug" src/main.slug check --project examples/minimal
 "$SLUG_HOME/target/release/slug" src/main.slug check --project examples/documentation
 "$SLUG_HOME/target/release/slug" src/main.slug check --project examples/configured

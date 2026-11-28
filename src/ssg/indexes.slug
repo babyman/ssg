@@ -1,0 +1,57 @@
+val json = import("slug.fmt.json")
+val strings = import("slug.string")
+val mustache = import("slug.text.mustache")
+val content = import("ssg.content")
+val inspection = import("ssg.inspection")
+val registry = import("ssg.registry")
+val {each, filter, sort} = import("slug.std")
+
+val fail = fn(source:str, message:str) {
+    throw Error {type: "ssg.index", code: "SSG-INDEX-001", msg: "$source: $message", data: {source: source}}
+}
+
+export val reservations = fn(search:bool, sitemap:bool):list<registry.Entry> {
+    var entries:list<registry.Entry> = []
+    if (search) {
+        entries = entries + [
+            {kind: "generated", source: "<search index>", route: "/search.json", output: "search.json"},
+            {kind: "generated", source: "<search client>", route: "/assets/ssg-search.js", output: "assets/ssg-search.js"},
+        ]
+    }
+    if (sitemap) { entries = entries :+ {kind: "generated", source: "<sitemap>", route: "/sitemap.xml", output: "sitemap.xml"} }
+    entries
+}
+
+val eligible = fn(pages:list<content.Page>, source:str):list<content.Page> {
+    val included = filter(pages, fn(page:content.Page):bool { !page.draft && !page.hidden })
+    if (len(included) > 10000) { fail(source, "index exceeds 10000 pages") }
+    sort(included, fn(a:content.Page, b:content.Page):bool { a.url < b.url })
+}
+
+export val search = fn(pages:list<content.Page>, analyses:map<str, inspection.Inspection>, source:str):str {
+    var rows:list<map> = []
+    var total = 0
+    each(eligible(pages, source), fn(page:content.Page) {
+        val inspected = analyses[page.source]
+        if (inspected == nil) { fail(page.origin, "missing extracted text for search") }
+        total = total + len(strings.toBytes(page.title + page.url + page.description + inspected.text + strings.join(inspected.headings, "")))
+        if (total > 4194304) { fail(source, "search source text exceeds 4 MiB") }
+        rows = rows :+ {title: page.title, url: page.url, description: page.description, headings: inspected.headings, text: inspected.text}
+    })
+    val text = json.stringify({version: 1, pages: rows}) + "\n"
+    if (len(strings.toBytes(text)) > 5242880) { fail(source, "search JSON exceeds 5 MiB") }
+    text
+}
+
+export val sitemap = fn(pages:list<content.Page>, source:str):str {
+    var lines:list<str> = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
+    var size = 0
+    each(eligible(pages, source), fn(page:content.Page) {
+        if (page.canonical_url == "") { fail(page.origin, "sitemap requires canonical URLs") }
+        val line = mustache.render("<url><loc>{{url}}</loc></url>", {url: page.canonical_url})
+        size = size + len(strings.toBytes(line)) + 1
+        if (size > 5242624) { fail(source, "sitemap exceeds 5 MiB") }
+        lines = lines :+ line
+    })
+    strings.join(lines :+ "</urlset>", "\n") + "\n"
+}

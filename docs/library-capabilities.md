@@ -276,3 +276,34 @@ Root and /docs configurations of the documentation example produce the same
 physical output paths and asset bytes. Full HTML URL/fragment/canonical checks
 and repeated hash snapshots pass for both mounts. See [deployment](deployment.md)
 for authoring semantics, API contracts, limitations, and reproducible commands.
+
+
+## Static search and sitemaps — 2026-11-27
+
+Verified slug.fmt.json.stringify(value) in the installed core provider: it emits
+compact JSON with lexically sorted map keys and no options argument. The module
+is supplied by slug.core.clutch/modules/json.slug, not a standalone JSON clutch.
+Search rows use ordinary string-keyed maps/JSON values, avoiding record/struct
+serialization assumptions. Arrays are explicitly sorted by deployed URL.
+
+The existing Markdown transform/toText APIs supply decoded heading labels and
+body text independently of heading-ID generation or syntax colors. Inspection
+now retains headings alongside text/code_blocks. The existing compile-time
+asset API embeds the application's assets/search.js as bytes, decoded once for
+publication; no Node step, native API, or installation is needed to build sites.
+Node's installed builtin test runner is used only for client interaction tests.
+
+Generated search JSON/client script/sitemap entries join the route registry
+before rendering and remain ordinary owned output entries. Existing URL joining,
+Mustache XML escaping, and immutable collections are sufficient. Enabled indexes
+omit drafts/hidden pages/aliases, enforce page/source/output limits, and add no
+build timestamps. Sitemap requires the existing validated site.url contract.
+Browser search uses same-origin fetch and text-only DOM rendering with bounded
+input/results, schema/size checks, timeout/retry, and stale-query protection.
+
+Root/subpath JSON/XML agreement, output bytes, custom forms, index rebuilds,
+stale removal, and failure preservation were verified. Eight Node DOM-harness
+interaction tests passed. Live browser-engine testing was not available: browser
+inventory reported the browser access host unavailable. No browser/OS/runtime
+configuration was changed to work around that limitation. See
+[search and sitemaps](search-sitemaps.md) for public contracts and limits.
