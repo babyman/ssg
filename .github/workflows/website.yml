@@ -61,7 +61,7 @@ jobs:
           if [ "$SSG_DEPLOY" = "true" ]; then
             python3 scripts/pages-target.py "$PAGES_BASE_URL"
           else
-            python3 scripts/pages-target.py https://babyman.github.io/ssg/
+            python3 scripts/pages-target.py https://sluglang.github.io/ssg/
           fi
       - name: Build and check the deployment artifact
         env:

@@ -454,3 +454,13 @@ run 46165042024 and publication run 46165147091 succeeded. All 169 Slug tests,
 ten client tests, and six Python tests passed; all 22 public HTTPS files match
 the reviewed artifact. The release-layout integration requires no Rust build or
 native staging. See [CI execution evidence](website-ci.md).
+
+
+## Repository ownership configuration — 2026-11-28
+
+The repository moved to sluglang/ssg. Existing configuration/stage contracts
+support https://sluglang.github.io/ssg/ without runtime/library changes. Updated
+Pages selection rejects the former owner's host. Local Slug/client/Python tests
+and the organization-project artifact checks pass. This is an application URL
+configuration update, not a library defect; historical release evidence above
+remains attributable to the earlier repository name.

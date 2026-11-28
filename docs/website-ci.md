@@ -23,7 +23,7 @@ To review the project-URL proof of concept afterward:
 ```sh
 "$SLUG_HOME/target/release/slug" src/main.slug check --project website --config site-github.toml
 "$SLUG_HOME/target/release/slug" src/main.slug build --project website --config site-github.toml
-python3 tests/check-website.py website/dist --base-path /ssg --canonical https://babyman.github.io/ssg/
+python3 tests/check-website.py website/dist --base-path /ssg --canonical https://sluglang.github.io/ssg/
 ```
 
 ## Hosted workflow
@@ -45,13 +45,13 @@ mode falls back to PATH or the other layout; archive files are never copied into
 a fake checkout layout. Publishing does not require a native watch session;
 native watch remains macOS-only.
 
-For deploy=false, the final review artifact targets https://babyman.github.io/ssg/
+For deploy=false, the final review artifact targets https://sluglang.github.io/ssg/
 without accessing Pages settings. For deploy=true, configure-pages reads the
 existing settings and scripts/pages-target.py selects a known mount:
 
 | Pages metadata | Authored config | Public prefix |
 | --- | --- | --- |
-| babyman.github.io/ssg/ | site-github.toml | /ssg |
+| sluglang.github.io/ssg/ | site-github.toml | /ssg |
 | ssg.sluglang.org/ | site.toml | root |
 
 Canonical URLs use HTTPS. Unexpected hosts, prefixes, credentials, queries, or
@@ -69,7 +69,7 @@ See [GitHub's Pages workflow contract](https://docs.github.com/en/pages/getting-
 
 ## Publishing again
 
-The POC is live at https://babyman.github.io/ssg/. Pages uses GitHub Actions with
+The POC is live at https://sluglang.github.io/ssg/. Pages uses GitHub Actions with
 HTTPS enforced, and the repository remains public with default branch master.
 No visibility or DNS change was made. The connected GitHub app does not expose
 Pages setup/dispatch. GitHub CLI authentication is now
@@ -85,10 +85,10 @@ gh auth login --scopes workflow
 2. Run verification, wait for completion, and inspect the uploaded artifact:
 
    ```sh
-   gh workflow run website.yml --repo babyman/ssg --ref master -f deploy=false
-   gh run list --repo babyman/ssg --workflow website.yml
-   gh run view RUN_ID --repo babyman/ssg
-   gh run download RUN_ID --repo babyman/ssg -n verified-website --dir /path/to/review
+   gh workflow run website.yml --repo sluglang/ssg --ref master -f deploy=false
+   gh run list --repo sluglang/ssg --workflow website.yml
+   gh run view RUN_ID --repo sluglang/ssg
+   gh run download RUN_ID --repo sluglang/ssg -n verified-website --dir /path/to/review
    ```
 
 3. Pages is already configured for GitHub Actions at the default project URL.
@@ -96,16 +96,16 @@ gh auth login --scopes workflow
 4. Publish the reviewed source:
 
    ```sh
-   gh workflow run website.yml --repo babyman/ssg --ref master -f deploy=true
+   gh workflow run website.yml --repo sluglang/ssg --ref master -f deploy=true
    ```
 
 5. Wait for deployment success and check its live URL, navigation, search,
    resources, and sitemap. A passing local build does not prove a hosted run.
 
 Commands follow the official [workflow dispatch CLI](https://cli.github.com/manual/gh_workflow_run).
-The first [release verification](https://github.com/babyman/ssg/actions/runs/46165042024)
+The first [release verification](https://github.com/sluglang/ssg/actions/runs/46165042024)
 passed, including 169 Slug tests, ten client tests, and six Python checks. Its build
-job took 20 seconds. The [deployment](https://github.com/babyman/ssg/actions/runs/46165147091)
+job took 20 seconds. The [deployment](https://github.com/sluglang/ssg/actions/runs/46165147091)
 also passed. The downloaded 15-page artifact passed link/index validation; all
 22 public files subsequently matched live HTTPS responses byte-for-byte.
 Direct browser interaction remains unverified because computer-use access is

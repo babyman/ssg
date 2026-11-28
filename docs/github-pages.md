@@ -3,7 +3,7 @@
 The intended public address is https://ssg.sluglang.org/. website/site.toml now
 generates canonical URLs and sitemap locations for that root mount. No /ssg
 prefix is needed on the custom hostname. A temporary build for the default
-https://babyman.github.io/ssg/ project URL would need that full URL in site.url
+https://sluglang.github.io/ssg/ project URL would need that full URL in site.url
 instead, so links receive /ssg until the custom domain is configured. This setting does not configure hosting.
 
 ## Build the artifact
@@ -25,10 +25,10 @@ see [CI setup](website-ci.md). Keep generated output out of source commits.
 
 ## Repository eligibility and setup
 
-Checked on 2026-11-28: origin points to babyman/ssg; the repository is now public,
+Checked on 2026-11-28: origin points to sluglang/ssg; the repository is now public,
 its default branch is master. Pages was initially disabled and is now configured
 for Actions with HTTPS enforced. No visibility change was made by this task.
-The proof of concept is live at https://babyman.github.io/ssg/
+The proof of concept is live at https://sluglang.github.io/ssg/
 using website/site-github.toml; site.toml retains the custom-domain root for later.
 
 GitHub Pages is available for public repositories on Free, and private repositories
@@ -46,12 +46,12 @@ workflow](https://docs.github.com/en/pages/getting-started-with-github-pages/con
 ## Custom domain and DNS
 
 Set the Pages custom domain to ssg.sluglang.org before adding the DNS record.
-For the current babyman-owned repository, create this DNS record:
+For the current sluglang-owned repository, create this DNS record:
 
 ```text
 Type:   CNAME
 Name:   ssg
-Target: babyman.github.io
+Target: sluglang.github.io
 ```
 
 The target excludes the repository path. If the publishing owner changes, use

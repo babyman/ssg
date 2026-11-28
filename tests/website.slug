@@ -53,9 +53,9 @@ export val githubPagesConfigMatchesProductionExceptItsMount = fn() {
     val github = site.load("website", {config: "site-github.toml"})
     test.assertEqual(github copy {source: normal.source, site: normal.site}, normal)
     test.assertEqual(github.site.base_path, "/ssg")
-    test.assertEqual(github.site.url, "https://babyman.github.io/ssg/")
+    test.assertEqual(github.site.url, "https://sluglang.github.io/ssg/")
     val plan = site.plan(site.discover(github))
     test.assertTrue(find(textFile(plan, "index.html"), 'href="/ssg/assets/site.css"') != nil)
     test.assertTrue(find(textFile(plan, "index.html"), 'data-index="/ssg/search.json"') != nil)
-    test.assertTrue(find(textFile(plan, "sitemap.xml"), "https://babyman.github.io/ssg/guides/publishing/") != nil)
+    test.assertTrue(find(textFile(plan, "sitemap.xml"), "https://sluglang.github.io/ssg/guides/publishing/") != nil)
 }

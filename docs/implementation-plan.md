@@ -10,7 +10,7 @@ Unchecked items remain work, including acceptance checks.
 Current position: milestones 2–4 are complete, with 169 passing Slug tests and 10 passing browser-client tests.
 The user resumed GitHub Pages publishing as a POC and selected the complete
 Slug v0.5.0 release. Verification and deployment passed; the POC is live at
-https://babyman.github.io/ssg/ with HTTPS enforced.
+https://sluglang.github.io/ssg/ with HTTPS enforced.
 Deployment base-path support from milestone 5 is implemented and verified.
 Custom templates, hierarchical navigation, named menus, and nested JSON/TOML
 data are implemented and verified. Milestone 4’s public Markdown document API dependency is now verified, and
@@ -291,11 +291,11 @@ CI definitions and a reusable verifier are prepared and locally checked.
 The user resumed deployment as a proof of concept and supplied Slug v0.5.0. The
 workflow now installs its checksum-pinned complete Linux archive without compiling
 Rust or staging native libraries. The workflow targets the default
-babyman.github.io/ssg/ mount or the configured
+sluglang.github.io/ssg/ mount or the configured
 custom root using Pages metadata. Local checks and hosted release verification
 pass. Run 46165042024 verified the source/artifact; its uploaded artifact was
 reviewed before successful deployment run 46165147091. All 22 public files match
-the artifact over HTTPS at babyman.github.io/ssg/. The custom-domain/DNS switch
+the artifact over HTTPS at sluglang.github.io/ssg/. The custom-domain/DNS switch
 and browser visual/interaction review remain open. Alias redirect generation remains a
 separate decision. Do not publish without an explicit request and concrete
 artifact review. See docs/website.md and website/README.md.

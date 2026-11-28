@@ -1707,3 +1707,25 @@ Node 24 successfully. This is upstream action maintenance, not a Slug defect.
 Direct browser click/visual verification remains unavailable because browser-host
 access/computer-use permissions are unavailable. HTTP/artifact verification does
 not substitute for those UI interactions. The custom-domain switch remains open.
+
+
+## Repository transfer to sluglang/ssg — 2026-11-28
+
+The user transferred the repository to sluglang/ssg. Read-only repository/Pages
+metadata confirms the same public repository, master branch, retained workflow
+publishing, HTTPS enforced, no custom domain, and the new project URL
+https://sluglang.github.io/ssg/. Updated the local origin to the new repository.
+
+Updated the workflow's verification target, site-github.toml, Pages-target guard,
+real-site/selector tests, active repository/run links, and DNS guidance. The
+custom-domain CNAME target is now sluglang.github.io. Old historical log entries
+retain their original owner for provenance; the former project URL is explicitly
+rejected by the selector regression. The proposed ssg.sluglang.org config remains
+a separate root mount. No DNS or Pages settings needed changing.
+
+Local verification passes all 169 Slug tests, ten client tests, six Python checks,
+and root/example-subpath determinism and failure cases. The organization-project
+artifact also passes the 15-page HTML/search/sitemap checker with /ssg and the
+new canonical host. No new Slug syntax/API struggle or library defect occurred;
+this is an application ownership/URL configuration change. Hosted execution and
+live checks will confirm the transferred workflow after pushing the update.

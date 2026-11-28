@@ -28,7 +28,7 @@ for the separate hosting steps.
 
 The source and reviewable artifact now pass the
 [local and hosted verification gates](website-ci.md). The Pages POC is live at
-https://babyman.github.io/ssg/. Custom-domain/DNS setup and visual review remain
+https://sluglang.github.io/ssg/. Custom-domain/DNS setup and visual review remain
 separate work.
 
 The user resumed deployment as a POC and selected the complete Slug v0.5.0 release for a

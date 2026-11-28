@@ -60,7 +60,7 @@ From the SSG checkout, build this website locally:
 
 The default configuration targets the proposed `https://ssg.sluglang.org/` address and enables sitemap generation. This sets generated URLs, not DNS or hosting. `website/site-preview.toml` uses the reserved example host `https://example.com/ssg/` to exercise canonical URLs, subpaths, and sitemap generation. It is a verification configuration, not a claimed production address.
 
-`website/site-github.toml` targets the proof-of-concept project URL `https://babyman.github.io/ssg/`. The workflow selects it for that mount, or the default root config once Pages is configured for the custom domain. Both use the same content and presentation. Pages settings, authentication, and a successful workflow run are required before the site is live.
+`website/site-github.toml` targets the proof-of-concept project URL `https://sluglang.github.io/ssg/`. The workflow selects it for that mount, or the default root config once Pages is configured for the custom domain. Both use the same content and presentation. Pages settings, authentication, and a successful workflow run are required before the site is live.
 
 ```sh
 "$SLUG_HOME/target/release/slug" src/main.slug build --project website --config site-preview.toml

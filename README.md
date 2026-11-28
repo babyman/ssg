@@ -48,7 +48,7 @@ website/; the generated artifact is website/dist. Build it from this checkout:
 The default build targets the proposed https://ssg.sluglang.org/ canonical URL.
 A separate example-host config verifies subpaths. [GitHub Pages setup](docs/github-pages.md)
 is documented separately from the local build. The POC config site-github.toml
-targets https://babyman.github.io/ssg/; the manual hosted workflow installs the
+targets https://sluglang.github.io/ssg/; the manual hosted workflow installs the
 checksum-pinned Slug v0.5.0 release and selects the configured Pages mount.
 See [the website guide](docs/website.md) for scope and verification. The complete
 local gate is `python3 scripts/verify-website.py`; [CI setup](docs/website-ci.md)

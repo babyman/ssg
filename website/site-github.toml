@@ -1,6 +1,6 @@
 # GitHub Pages proof of concept at the default project URL.
 [site]
-url = "https://babyman.github.io/ssg/"
+url = "https://sluglang.github.io/ssg/"
 title = "Slug Site Generator"
 description = "A static site generator written in Slug. Markdown, Mustache, and a build you can inspect."
 language = "en"

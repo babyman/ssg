@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Follow the repository transfer to sluglang/ssg: update the Pages project URL,
+  workflow target guard, tests, repository links, and DNS setup guidance.
 - Use the complete Slug v0.5.0 Linux release with a pinned SHA-256 for Pages;
   remove CI Rust compilation/native staging and support its explicit bin/slug layout.
 - Publish the verified Pages POC at https://babyman.github.io/ssg/ with HTTPS;

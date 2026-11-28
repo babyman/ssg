@@ -86,7 +86,7 @@ failures before changing the environment.
   build/staging is needed. Local commands still use the existing checkout runtime.
   Pages metadata selects site-github.toml (/ssg) or site.toml (custom root).
   GitHub CLI authentication is available. Verification run 46165042024 and
-  deployment run 46165147091 passed; POC live at https://babyman.github.io/ssg/.
+  deployment run 46165147091 passed; POC live at https://sluglang.github.io/ssg/.
   See docs/website-ci.md for repeating the remote checks.
 - Scope and known gaps: README.md and docs/library-capabilities.md.
 - Preview: serve builds/publishes once, then serves an immutable generated
