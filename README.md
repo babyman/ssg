@@ -46,7 +46,7 @@ authoring guides, and configuration/CLI/library references. The source is in
 website/; the generated artifact is website/dist. Build it from this checkout:
 
 ```sh
-python3 scripts/prepare-reference-theme.py
+"$SLUG_HOME/target/release/slug" scripts/prepare-reference-theme.slug
 "$SLUG_HOME/target/release/slug" src/main.slug check --project website
 "$SLUG_HOME/target/release/slug" src/main.slug build --project website
 ```

@@ -26,16 +26,25 @@ Copy controls are progressive browser assets; no theme code runs during builds.
 The source of truth is this directory, outside `website/`. In this repository:
 
 ```sh
-python3 scripts/prepare-reference-theme.py
-python3 scripts/prepare-reference-theme.py --project examples/themed
+"$SLUG_HOME/target/release/slug" scripts/prepare-reference-theme.slug
+"$SLUG_HOME/target/release/slug" scripts/prepare-reference-theme.slug --project examples/themed
 ```
 
-The preparation helper invokes the generator's `theme pack` and `theme unpack`
-commands using the existing installation, then installs a generated local copy
+The Slug preparation helper calls the generator's package/unpack functions
+directly using the existing installation, then installs a generated local copy
 at `<project>/themes/slug-docs`. It refuses to replace unowned or locally edited
 copies. Re-run after editing this source theme; direct edits to the installed
 copy are not the authoring workflow. Installation is a development step and
 does not happen while the site generator loads a site. Run one writer at a time.
+The logic is importable as `ssg.theme_install.prepare(project, source)`, and the
+script only parses arguments and reports its result. For absolute project paths,
+pass an absolute `--source` too. No Python installation is needed to prepare a theme.
+
+The installer hashes existing files and checks the ownership receipt before
+replacement, rejects symbolic links, and preserves incomplete workspaces for
+manual recovery. Existing files are never edited in place. The installed Slug
+filesystem API cannot identify hard links; they are read and replaced by name,
+rather than rejected by link count.
 
 The package/config/init implementation is still a draft; full verification is
 currently blocked by the installed Markdown module's compilation failure.

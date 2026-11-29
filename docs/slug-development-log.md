@@ -1934,3 +1934,66 @@ mounted-asset assertions. Those steps have been added but cannot yet run past
 the preparation blocker. A stylesheet comparison against HEAD confirms every
 original rule/declaration and media condition was preserved across the split;
 one scoped padding rule keeps homepage copy controls clear of snippet text.
+
+## Replace Python theme preparation with Slug — 2026-11-28
+
+The user requested Slug implementations of the theme helpers. Removed
+scripts/prepare-reference-theme.py and tests/theme-install.test.py. Added
+src/ssg/theme_install.slug with importable prepare(project, source), a small
+scripts/prepare-reference-theme.slug argument/output entrypoint, and six Slug
+installation tests registered in both test entries. Updated documentation,
+the website verifier, and workflow path filters to use the new script/module.
+Python remains in unrelated website artifact/CI verification tooling; theme
+preparation itself invokes no subprocess or Python code.
+
+The Slug installer calls themes.pack/unpack directly. It hashes all installed
+files, including hidden additions, checks the existing format-1 receipt, refuses
+unowned/edited/incomplete installations, stages a bundle round-trip, rechecks
+ownership before replacing files, and restores the previous tree if publication
+fails. Receipt JSON is compared by parsed value, retaining compatibility with
+the previous Python helper. Reads are bounded; receipt reads allow up to 128 KiB
+to accommodate 256 long package paths. A fixed sibling workspace keeps rename
+operations on the same filesystem and refuses stale workspaces rather than
+deleting recovery data. If rollback itself fails, its backup is preserved.
+
+Verification: all ten focused Slug tests pass (four theme structure/package tests
+plus six installer tests), using real packages and filesystem operations rather
+than the old subprocess mocks. Fresh installation and refresh both succeed for
+website and examples/themed through the new Slug entrypoint. Native CLI probes
+also reject symbolic links at the themes directory, installed theme root,
+receipt, and asset positions, preserving the external sentinel file. A hard-link
+probe verifies that refreshing replaces the installed file while leaving the
+other link's original contents unchanged. Rollback remains implemented, but the
+old Python mock's receipt-publication fault injection was not reproduced as a
+Slug test; the installed filesystem API has no fault-injection facility. Real
+invalid-source/local-edit failures and stale-workspace preservation are covered.
+
+Library suggestion / documented limitation: slug.io.fs.Stat exposes only kind,
+size, and modifiedMs, with no hard-link count or inode/device identity. Evidence:
+the installed modules/fs.slug declaration. Python previously rejected st_nlink
+other than 1; the Slug alternative hashes existing files read-only and publishes
+through rename, with no in-place write to installed files or receipts. It cannot
+identify/reject hard links. Expected future capability: link count metadata for
+explicit detection. Actual behavior is the documented smaller Stat contract,
+not a suspected library defect. Status: recorded; no runtime/native changes.
+
+Authoring struggles: the script entrypoint requires exactly list rather than
+list<str>; corrected after invalid_entrypoint. An assignment at the end of a
+nil-returning publication closure evaluates to bool; added an explicit nil after
+the committed flag assignment. Both diagnostics were actionable language-rule
+errors, not library defects.
+
+Commands verified:
+
+```sh
+"$SLUG_HOME/target/release/slug" tests/themes-only.slug
+"$SLUG_HOME/target/release/slug" scripts/prepare-reference-theme.slug --help
+"$SLUG_HOME/target/release/slug" scripts/prepare-reference-theme.slug
+"$SLUG_HOME/target/release/slug" scripts/prepare-reference-theme.slug --project examples/themed
+```
+
+python3 -B scripts/verify-website.py now passes both preparation steps and all ten
+theme tests, then exits 1 in the full Slug suite: 13 tests pass with 19 discovery
+errors from the same installed Markdown type_mismatch at markdown.slug:792.
+This separates working theme preparation from the unchanged installation
+blocker. No replacement runtime, staging, commit, or deployment was performed.

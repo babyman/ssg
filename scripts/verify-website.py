@@ -63,11 +63,9 @@ def main(runtime_layout="checkout"):
     environment = dict(os.environ, PYTHONOPTIMIZE="0", PYTHONDONTWRITEBYTECODE="1")
     cli = [runner, REPO / "src/main.slug"]
     checker = [sys.executable, "-B", REPO / "tests/check-website.py"]
-    run([sys.executable, "-B", REPO / "tests/theme-install.test.py"], environment)
     run([runner, REPO / "tests/themes-only.slug"], environment)
-    run([sys.executable, "-B", REPO / "scripts/prepare-reference-theme.py", "--runtime-layout", runtime_layout], environment)
-    run([sys.executable, "-B", REPO / "scripts/prepare-reference-theme.py", "--runtime-layout", runtime_layout,
-         "--project", REPO / "examples/themed"], environment)
+    run([runner, REPO / "scripts/prepare-reference-theme.slug"], environment)
+    run([runner, REPO / "scripts/prepare-reference-theme.slug", "--project", "examples/themed"], environment)
     run([runner, REPO / "tests/all.slug"], environment)
     run([node, "--test", REPO / "tests/search-client.test.js", REPO / "tests/code-copy.test.js"], environment)
     run([sys.executable, "-B", REPO / "tests/pages-target.test.py"], environment)

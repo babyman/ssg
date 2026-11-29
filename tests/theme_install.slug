@@ -1,0 +1,113 @@
+val test = import("slug.test")
+val fs = import("slug.io.fs")
+val json = import("slug.fmt.json")
+val installer = import("ssg.theme_install")
+val io = import("ssg.io")
+val {each} = import("slug.std")
+val {temporaryProject} = import("support")
+
+val fixture = fn(root:str):nil {
+    fs.makeDirectory(root + "/project")
+    io.write(root + "/project/site.toml", "authored configuration")
+    io.write(root + "/source/theme.toml", "format = 1\ncontext = 1\nname = 'slug-docs'\nversion = '1.0.0'\n")
+    io.write(root + "/source/templates/default.mustache", "<main>{{site.title}}</main>")
+    io.write(root + "/source/assets/example.txt", "first version")
+}
+
+@test
+export val installAndRefreshUseRealPackagesAndPreserveProjectFiles = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    fixture(root)
+    val target = installer.prepare(root + "/project", root + "/source")
+    val receipt = root + "/project/themes/.slug-docs-install.json"
+    val first = io.text(receipt)
+    installer.prepare(root + "/project", root + "/source")
+    test.assertEqual(io.text(receipt), first)
+    io.write(root + "/source/assets/example.txt", "updated")
+    installer.prepare(root + "/project", root + "/source")
+    test.assertEqual(io.text(target + "/assets/example.txt"), "updated")
+    test.assertEqual(io.text(root + "/project/site.toml"), "authored configuration")
+    test.assertEqual(fs.stat(root + "/project/themes/.ssg-install-slug-docs"), nil)
+}
+
+@test
+export val editedAddedHiddenAndDeletedFilesRefuseRefresh = fn() {
+    each(["edit", "add", "hidden", "delete"], fn(change:str) {
+        val root = temporaryProject()
+        defer { fs.removeAll(root) }
+        fixture(root)
+        val target = installer.prepare(root + "/project", root + "/source")
+        val receipt = io.text(root + "/project/themes/.slug-docs-install.json")
+        if (change == "edit") { io.write(target + "/assets/example.txt", "authored") }
+        else if (change == "add") { io.write(target + "/custom.css", "authored") }
+        else if (change == "hidden") { io.write(target + "/.custom", "authored") }
+        else { fs.remove(target + "/assets/example.txt") }
+        test.assertThrows(fn() { installer.prepare(root + "/project", root + "/source") }, "ssg.theme.install")
+        test.assertEqual(io.text(root + "/project/themes/.slug-docs-install.json"), receipt)
+        if (change == "edit") { test.assertEqual(io.text(target + "/assets/example.txt"), "authored") }
+        if (change == "add") { test.assertEqual(io.text(target + "/custom.css"), "authored") }
+        if (change == "hidden") { test.assertEqual(io.text(target + "/.custom"), "authored") }
+        if (change == "delete") { test.assertEqual(fs.stat(target + "/assets/example.txt"), nil) }
+    })
+}
+
+@test
+export val unownedAndInterruptedWorkspacesArePreserved = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    fixture(root)
+    val target = root + "/project/themes/slug-docs"
+    io.write(target + "/keep.txt", "authored")
+    test.assertThrows(fn() { installer.prepare(root + "/project", root + "/source") }, "ssg.theme.install")
+    test.assertEqual(io.text(target + "/keep.txt"), "authored")
+    fs.removeAll(target)
+    val work = root + "/project/themes/.ssg-install-slug-docs"
+    io.write(work + "/previous/keep.txt", "recover me")
+    test.assertThrows(fn() { installer.prepare(root + "/project", root + "/source") }, "ssg.theme.install")
+    test.assertEqual(io.text(work + "/previous/keep.txt"), "recover me")
+}
+
+@test
+export val missingMalformedAndMismatchedReceiptsRefuseRefresh = fn() {
+    each(["missing", "directory", "malformed", "mismatch"], fn(change:str) {
+        val root = temporaryProject()
+        defer { fs.removeAll(root) }
+        fixture(root)
+        val target = installer.prepare(root + "/project", root + "/source")
+        val receipt = root + "/project/themes/.slug-docs-install.json"
+        if (change == "missing" || change == "directory") { fs.remove(receipt) }
+        if (change == "directory") { fs.makeDirectory(receipt) }
+        if (change == "malformed") { io.write(receipt, "not json") }
+        if (change == "mismatch") { io.write(receipt, json.stringify({format: 1, files: {}})) }
+        test.assertThrows(fn() { installer.prepare(root + "/project", root + "/source") })
+        test.assertEqual(io.text(target + "/assets/example.txt"), "first version")
+    })
+}
+
+@test
+export val invalidSourcePreservesThePreviousInstallationAndReceipt = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    fixture(root)
+    val target = installer.prepare(root + "/project", root + "/source")
+    val receipt = io.text(root + "/project/themes/.slug-docs-install.json")
+    io.write(root + "/source/templates/default.mustache", "{{> missing}}")
+    test.assertThrows(fn() { installer.prepare(root + "/project", root + "/source") }, "ssg.template")
+    test.assertEqual(io.text(target + "/assets/example.txt"), "first version")
+    test.assertEqual(io.text(root + "/project/themes/.slug-docs-install.json"), receipt)
+    test.assertEqual(fs.stat(root + "/project/themes/.ssg-install-slug-docs"), nil)
+}
+
+@test
+export val largeReceiptsAndWhitespaceFromPreviousInstallerAreAccepted = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    fixture(root)
+    val target = installer.prepare(root + "/project", root + "/source")
+    val receipt = root + "/project/themes/.slug-docs-install.json"
+    // The previous Python helper used spaces in JSON. Compare parsed values.
+    io.write(receipt, (" " * 66000) + io.text(receipt))
+    installer.prepare(root + "/project", root + "/source")
+    test.assertEqual(io.text(target + "/assets/example.txt"), "first version")
+}

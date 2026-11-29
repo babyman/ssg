@@ -7,7 +7,7 @@ portability fixture for the theme's generic defaults.
 From the repository root, with the configured existing Slug installation:
 
 ```sh
-python3 scripts/prepare-reference-theme.py --project examples/themed
+"$SLUG_HOME/target/release/slug" scripts/prepare-reference-theme.slug --project examples/themed
 "$SLUG_HOME/target/release/slug" src/main.slug check --project examples/themed
 "$SLUG_HOME/target/release/slug" src/main.slug build --project examples/themed
 "$SLUG_HOME/target/release/slug" src/main.slug build --project examples/themed --config site-subpath.toml

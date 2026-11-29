@@ -18,6 +18,14 @@ the capabilities used here.
 | slug.string / slug.std | Unicode scalar strings, UTF-8 conversion, transformations, iteration; std.hasKey and stable comparator sort | Imported generic contracts verified, including null-valued key presence, stable ties, and unchanged input. URL encoding and general portable path semantics remain future work. |
 | slug.test / slug.test.runner | assertions, @test and @testWith discovery | Application harness returns runner status; library contracts tested alongside behavior. |
 
+Reference-theme installation now uses these APIs directly from Slug. The installed
+`Stat` shape contains only kind, size, and modifiedMs; it has no link count or
+inode/device identity. The installer cannot reproduce Python's hard-link rejection.
+It instead hashes existing files read-only and publishes with directory/file
+renames, preserving the contents behind other hard-link names. A richer stat API
+would permit explicit hard-link detection; this is a documented capability gap,
+not evidence of a filesystem-library defect.
+
 No runtime rebuilds, installations, native clutch staging, network access,
 or source execution are part of a site build.
 

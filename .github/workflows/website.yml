@@ -4,7 +4,7 @@ name: Verify website and optionally deploy Pages
 'on':
   push:
     branches: [master]
-    paths: ['website/**', 'themes/**', 'scripts/prepare-reference-theme.py']
+    paths: ['website/**', 'themes/**', 'scripts/prepare-reference-theme.slug', 'src/ssg/theme_install.slug']
   workflow_dispatch:
     inputs:
       deploy:

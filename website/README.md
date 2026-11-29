@@ -7,7 +7,7 @@ JavaScript bundler, or website framework is involved.
 ## Build from the repository root
 
 ```sh
-python3 scripts/prepare-reference-theme.py
+"$SLUG_HOME/target/release/slug" scripts/prepare-reference-theme.slug
 "$SLUG_HOME/target/release/slug" src/main.slug check --project website
 "$SLUG_HOME/target/release/slug" src/main.slug build --project website
 python3 tests/check-website.py website/dist --canonical https://ssg.sluglang.org/

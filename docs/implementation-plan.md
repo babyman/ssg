@@ -209,6 +209,7 @@ Acceptance checks:
   - [x] Separate reusable theme sources into themes/slug-docs and keep product homepage/data/branding in website.
   - [x] Render generic documentation without product data and round-trip the package independently of its source directory.
   - [x] Add guarded preparation of generated local installations and an unrelated Field Notes consumer fixture.
+  - [x] Implement preparation and its filesystem/package tests in Slug, with a small script entrypoint and no Python theme helper.
   - [ ] Verify complete website and Field Notes builds with a working installed Markdown module.
 - [ ] Add init without overwriting existing user files.
 - [ ] Integrate theme selection/vendoring with init, retaining a minimal default and preserving existing user files.

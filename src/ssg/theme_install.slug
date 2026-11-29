@@ -1,0 +1,122 @@
+val fs = import("slug.io.fs")
+val strings = import("slug.string")
+val json = import("slug.fmt.json")
+val hash = import("slug.crypto.hash")
+val io = import("ssg.io")
+val paths = import("ssg.paths")
+val themes = import("ssg.themes")
+val {each} = import("slug.std")
+
+val fail = fn(message:str) {
+    throw Error {type: "ssg.theme.install", code: "SSG-THEME-003", msg: message}
+}
+
+// Include hidden files too: an added local file must prevent replacement.
+// Existing files are read only; publication always replaces directory entries.
+val snapshot = fn(root:str):map<str, str> {
+    var files:map<str, str> = {}
+    var count = 0
+    var directories = 0
+    var total = 0
+    val visit = fn(relative:str):nil {
+        val directory = fs.join([root, relative])
+        io.safe(directory)
+        each(fs.list(directory), fn(name:str) {
+            val next = if (relative == "") { name } else { relative + "/" + name }
+            if (len(next) > 240) { fail("installed theme path exceeds 240 characters") }
+            val path = fs.join([root, next])
+            io.safe(path)
+            val info = fs.stat(path)
+            if (info == nil) { fail("installed theme entry disappeared: $path") }
+            if (info.kind == "directory") {
+                directories = directories + 1
+                if (directories > 512) { fail("installed theme exceeds 512 directories") }
+                visit(next)
+            } else if (info.kind == "file") {
+                count = count + 1
+                if (count > 256) { fail("installed theme exceeds 256 files") }
+                val content = io.read(path, 8388608)
+                total = total + len(content)
+                if (total > 16777216) { fail("installed theme exceeds 16 MiB") }
+                files = files + {[next]: hash.hex(hash.sha256Of(content))}
+            } else { fail("installed theme entries must be regular files or directories: $path") }
+        })
+    }
+    visit("")
+    files
+}
+
+val installedState = fn(target:str, receipt:str):nil {
+    io.safe(target)
+    io.safe(receipt)
+    val tree = fs.stat(target)
+    val record = fs.stat(receipt)
+    if (tree == nil && record == nil) { return nil }
+    if (tree == nil || tree.kind != "directory" || record == nil || record.kind != "file") {
+        fail("theme installation is incomplete or unowned; preserve it for manual review: $target")
+    }
+    val previous = json.parseStrict(strings.fromBytes(io.read(receipt, 131072)), {maxDepth: 8})
+    if (previous != {format: 1, files: snapshot(target)}) {
+        fail("installed theme has local changes; move overrides into project templates/assets/data before preparing again: $target")
+    }
+}
+
+// Repository convenience workflow, deliberately separate from theme resolution.
+// Uses the normal bundle round-trip and never merges with an authored directory.
+export val prepare = fn(project:str = "website", source:str = "themes/slug-docs"):str {
+    val root = paths.normalize(project)
+    val input = paths.normalize(source)
+    io.safe(root)
+    io.safe(input)
+    val info = fs.stat(root)
+    if (info == nil || info.kind != "directory") { fail("project must be an existing directory: $root") }
+    if (paths.starts(root, "/") != paths.starts(input, "/")) {
+        fail("use both absolute or both relative paths for project and theme source")
+    }
+    val directory = fs.join([root, "themes"])
+    val target = directory + "/slug-docs"
+    val receipt = directory + "/.slug-docs-install.json"
+    val work = directory + "/.ssg-install-slug-docs"
+    io.safe(work)
+    if (fs.stat(work) != nil) { fail("theme installation workspace already exists; inspect before retrying: $work") }
+    installedState(target, receipt)
+    val package = themes.load(input)
+    if (package.name != "slug-docs") { fail("reference theme must be named slug-docs") }
+    if (input == "." || root == input || paths.starts(root, input + "/")) {
+        fail("project must be outside the source theme")
+    }
+    fs.makeDirectory(directory, true)
+    fs.makeDirectory(work)
+    val backup = work + "/previous"
+    // Preserve the backup if rollback itself fails. An interrupted workspace
+    // needs manual review; a later invocation never deletes it automatically.
+    defer { if (fs.stat(backup) == nil) { fs.removeAll(work) } }
+    themes.pack(input, work + "/slug-docs.ssg-theme")
+    val staged = themes.unpack(work + "/slug-docs.ssg-theme", work + "/installed")
+    io.write(work + "/receipt.json", json.stringify({format: 1, files: snapshot(staged.root)}) + "\n")
+    installedState(target, receipt)
+    var movedOld = false
+    var installedNew = false
+    var committed = false
+    val publish = fn():nil {
+        defer onerror(error) {
+            if (!committed) {
+                if (installedNew) { fs.removeAll(target) }
+                if (movedOld) { fs.rename(backup, target) }
+            }
+            throw error
+        }
+        if (fs.stat(target) != nil) {
+            fs.rename(target, backup)
+            movedOld = true
+        }
+        fs.rename(staged.root, target)
+        installedNew = true
+        fs.rename(work + "/receipt.json", receipt)
+        committed = true
+        nil
+    }
+    publish()
+    if (movedOld) { fs.removeAll(backup) }
+    target
+}

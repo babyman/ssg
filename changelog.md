@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Replace Python reference-theme preparation and its mocked tests with an
+  importable Slug installer, a Slug script, and real filesystem/package tests.
+  Preserve ownership receipts, local-edit protection, staged replacement, and
+  rollback; theme preparation no longer depends on Markdown compilation.
 - Separate the reusable docs theme source into themes/slug-docs; keep the product
   homepage, data, stylesheet, and logo in website/. Add an unrelated Field Notes
   example and a guarded package/install preparation step. Theme integration

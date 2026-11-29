@@ -1,0 +1,28 @@
+val installer = import("ssg.theme_install")
+val {contains} = import("slug.std")
+
+val main = fn(args:list):num {
+    var project = "website"
+    var source = "themes/slug-docs"
+    var seen:list<str> = []
+    val parse = fn(index:num):nil {
+        if (index == len(args)) { return nil }
+        val option = args[index]
+        if (option == "--help" && len(args) == 1) {
+            println("Usage: slug scripts/prepare-reference-theme.slug [--project <directory>] [--source <theme-directory>]")
+            return nil
+        }
+        if (!contains(["--project", "--source"], option) || contains(seen, option) || index + 1 >= len(args)) {
+            throw Error {type: "ssg.validation", msg: "expected --project <directory> or --source <theme-directory>; options must appear once"}
+        }
+        seen = seen :+ option
+        if (option == "--project") { project = args[index + 1] }
+        else { source = args[index + 1] }
+        recur(index + 2)
+    }
+    parse(0)
+    if (args == ["--help"]) { return 0 }
+    val target = installer.prepare(project, source)
+    println("Prepared $target; edit the source theme or project overrides, then prepare again.")
+    0
+}

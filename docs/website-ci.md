@@ -14,7 +14,7 @@ python3 scripts/verify-website.py
 This requires the existing full Slug installation, absolute SLUG_HOME, Node, and
 Python 3 without optimization. It invokes only $SLUG_HOME/target/release/slug;
 there are no local downloads, runtime builds, staging, or PATH fallbacks.
-The gate first tests installation-file protection and packages/unpacks the
+The gate first runs Slug tests for installation-file protection and packages/unpacks the
 reference theme from themes/slug-docs into the ignored website/themes/slug-docs
 directory, then runs Slug/client/Pages-target tests, checks deterministic root/subpath
 artifacts and expected link failures, then rebuilds website/dist for the proposed
@@ -34,7 +34,8 @@ client.yml runs browser tests on pushes and PRs. website.yml deploys automatical
 when a push to master changes website/**, themes/**, or the reference-theme
 preparation helper. Merging a PR with these changes
 produces that push and runs the same pipeline once. Other branches and changes
-outside these paths do not trigger this workflow. Manual dispatch remains available
+outside these paths do not trigger this workflow. Changes to src/ssg/theme_install.slug
+also trigger verification/deployment. Manual dispatch remains available
 on master and defaults deploy to false. It no longer requires a self-hosted
 runner or repository SLUG_HOME variable.
 
