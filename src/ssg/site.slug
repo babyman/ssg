@@ -18,6 +18,7 @@ val registry = import("ssg.registry")
 val templates = import("ssg.templates")
 val menus = import("ssg.menus")
 val data = import("ssg.data")
+val sources = import("ssg.sources")
 val {each, filter} = import("slug.std")
 
 val marker = ".ssg-output"
@@ -29,21 +30,24 @@ export val load = fn(project:str = ".", overrides:map = {}):configuration.SiteCo
 
 export type SiteModel = {
     config:configuration.SiteConfig, pages:list<content.Page>,
-    sections:list<sections.Section>, warnings:list<str>, files:list<str>,
+    sections:list<sections.Section>, warnings:list<str>, files:list<str>, origins:map<str, str>,
 }
 
 export val discover = fn(config:configuration.SiteConfig):SiteModel {
     var pages:list<content.Page> = []
     var documentCount = 0
-    val tree = io.scan(config.content, config.excluded)
+    val tree = sources.scan(config)
     val files = tree.files
-    val sectionList = sections.discover(config, files, tree.directories)
+    val sectionList = sections.discover(config, files, tree.directories, tree.origins)
     var warnings = config.warnings
     each(sectionList, fn(section:sections.Section) { warnings = warnings + section.warnings })
     each(files, fn(source:str) {
         if (paths.ends(source, ".md")) {
             documentCount = documentCount + 1
-            val origin = fs.join([config.content, source])
+            val origin = match tree.origins[source] {
+                value:str => value
+                nil => throw Error {type: "ssg.content", msg: "missing physical source for $source"}
+            }
             val document = frontmatter.parse(source, io.text(origin), origin)
             // Parse and validate metadata even for excluded drafts.
             val page = content.resolve(document, config, sections.defaults(sectionList, source, config))
@@ -51,7 +55,7 @@ export val discover = fn(config:configuration.SiteConfig):SiteModel {
         }
     })
     if (documentCount == 0) { paths.fail("no .md documents found in ${config.content}") }
-    {config: config, pages: pages, sections: sectionList, warnings: warnings, files: files}
+    {config: config, pages: pages, sections: sectionList, warnings: warnings, files: files, origins: tree.origins}
 }
 
 // Keep the public output-plan validator; registry validation also reserves aliases.
@@ -110,7 +114,7 @@ export val plan = fn(model:SiteModel):map {
         outlines = outlines + {[page.source]: outline}
         anchors = anchors + {[page.url]: outline.ids}
         parsed = parsed + {[page.source]: document}
-        each(links.assets(document, page, config.content, model.files), fn(asset:registry.Asset) {
+        each(links.assets(document, page, config.content, model.files, model.origins), fn(asset:registry.Asset) {
             // A configured global root can share an identical source/destination.
             var duplicate = false
             each(assets, fn(previous:registry.Asset) {

@@ -21,7 +21,8 @@ guide/index.md. Use an explicit Markdown source or a generated root path.
 
 - Source-relative .md links are normalized lexically against the source parent.
   Dot and parent components are allowed while the result stays within the
-  configured content root. A target need not have a physical intermediate
+  merged logical content root, including selected [content mounts](mounts.md).
+  Links can cross between a local landing page and mounted chapters. A target need not have a physical intermediate
   directory for a lexically removed component.
 - Root-relative paths such as /guide/ or /assets/logo.png must exactly match
   a published page, global/local asset, or built-in resource. Alias reservations do

@@ -90,12 +90,25 @@ path = "../themes/slug-docs"
 
 It resolves relative to the project root, including with nested --config files.
 The theme is read directly; project templates/assets/data take precedence and
-no copied theme is required. Only theme.path allows parent components. Symlink
+no copied theme is required. Explicit theme.path and content.mounts paths allow parent components. Symlink
 components are rejected even before a following `..` is collapsed. With a
 relative --project, parent resolution must remain within the working-directory
 boundary; use an absolute --project to reference ancestors above it. Absolute
 theme paths also require an absolute --project so overlap checks use comparable
 paths. No filesystem cwd/realpath API is assumed. See [themes](themes.md).
+
+Additional content directories can merge into a logical section:
+
+```toml
+[content]
+mounts = [{ path = "../docs", prefix = "docs", include = ["configuration.md", "templates.md"] }]
+```
+
+The usual content root still supplies the homepage and local landing pages.
+Directories merge, while duplicate files are errors. Include/exclude selectors
+are exact file/directory paths; see [content mounts](mounts.md) for selection,
+link resolution, collision handling, and watch behavior. Mounts are explicit
+read-only inputs and cannot overlap publication/staging/backup locations.
 
 Output, staging, and backup locations must not overlap content, assets,
 templates, data, the selected theme, or the selected configuration file. In project-root
@@ -175,4 +188,4 @@ allow_html may explicitly be false. Alias redirects remain deferred.
 The installed TOML parser supports strings, decimal integers, booleans,
 arrays, inline tables, dotted keys, and table headers. Arrays of tables,
 floats, dates/times, multiline strings, and nondecimal integers remain
-unsupported. See [the library audit](library-capabilities.md).
+unsupported. See [the library audit](https://github.com/sluglang/ssg/blob/master/docs/library-capabilities.md).

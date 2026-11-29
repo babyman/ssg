@@ -103,7 +103,7 @@ the public data map for explicit Slug build scripts.
 
 Symlink/path and per-file read limits can still report ssg.validation. Failed
 preparation leaves previous output intact, and check performs no publication.
-The [documentation example](../examples/documentation/site.toml) demonstrates
+The [documentation example](https://github.com/sluglang/ssg/blob/master/examples/documentation/site.toml) demonstrates
 separate home/documentation layouts, nested partials, breadcrumbs, and sequence links.
 
 

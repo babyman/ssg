@@ -2075,3 +2075,83 @@ git diff --check
 
 All final checks pass; native watch requires the approved host execution noted
 above. No commit, push, or deployment was performed.
+
+## Mix local landing pages with mounted project documents — 2026-11-28
+
+Implemented the agreed directory-merge model. Optional [content].mounts is a list
+of inline tables with path, prefix, include, and exclude. The usual content root
+remains primary. Explicit external input resolution reuses the shared-theme
+path rules, with per-property diagnostics; other paths retain their restrictions.
+Up to 16 mounts are supported. Include/exclude selectors are exact normalized
+file/directory names, with directory descendants and exclusion taking precedence.
+Publication, staging, and backup locations cannot overlap mounted roots.
+
+Added ssg.sources to merge a sorted logical file/directory namespace and retain
+each file's physical origin. Directories merge; duplicate files, case-only names,
+and file/directory conflicts fail with SSG-CONTENT-003 before publication. Local
+docs/index.md and mounted chapters therefore share a section without copying.
+Section metadata can come from either source, but duplicate section.toml files
+are also errors. SiteModel now exposes origins alongside files. Link and asset
+resolution uses the merged logical namespace; physical paths remain available
+for source diagnostics and referenced-asset reads. Existing sections/navigation/
+menus/heading checks/search/sitemaps operate on the unified model.
+
+The website now supplies content/docs/index.md and section.toml locally, while
+all three configs mount 17 public root docs/ guides at docs/. The explicit
+allowlist omits plans, briefs, devlogs, capability notes, and deployment history.
+Links from public guides to unmounted internal notes/example source files now
+use explicit repository URLs instead of implicitly publishing those files.
+Added Documentation to the main menu and checks for the real merged source
+origins, cross-source links, exclusions, and search at all three site mounts.
+The combined site has 33 pages and 33 search/sitemap entries. No documents were
+copied into website/content/docs beyond the authored landing page/section data.
+Workflow source filters include docs/** so documentation pushes can rebuild it;
+no remote workflow or deployment was run during this work.
+
+Native watch computes the common workspace ancestor of project/content roots,
+updates output/stage/backup/.git exclusions relative to it, and compares only
+selected mounted inputs. Themes outside that workspace retain their independent
+subscription. Watch refuses to monitor the filesystem root solely to span
+unrelated mount roots; ordinary check/build remain available. This is an explicit
+scope limit, not an invented dynamic-select API or a library defect. The native
+integration verifies mounted edits, excluded-file suppression, duplicate-file
+failure preservation/recovery, switching mounts while expanding the workspace
+subscription, output isolation, and shutdown. It exercises a relative project
+path and a transition to a '.' watch root. All previous native-watch scenarios
+also pass under the existing approved host execution.
+
+Nine focused Slug tests exercise merged landing/chapters/assets at root/subpath
+mounts, selection and mounted section metadata, invalid configuration, local and
+cross-mount duplicate files, existing input/publication overlap, physical origins
+on route failures, excluded linked targets, and watch fingerprints. One additional
+real-website test plans all three configs and confirms internal documents are
+not present. Native CLI probes reject linked mount roots and linked descendants,
+including a descendant outside an include list; explicitly excluded entries are
+pruned before inspecting them. Those checks write no output and preserve an
+external sentinel. The implementation intentionally scans the explicitly selected
+root before include filtering, as documented; include is a publication selector,
+not a symlink traversal exception.
+
+Slug authoring struggles: a nil-returning inventory-registration closure initially
+ended with a map assignment; corrected by returning nil. Reading an origin from
+a map yields str|nil, so it needs explicit narrowing before file reads. An each
+callback over typed Section records must accept sections.Section rather than
+map in the current runtime. These were corrected using actionable type diagnostics.
+An older watch test assumed the website always needed a separate theme watcher;
+updated it to reflect the shared workspace subscription now covering docs and
+theme together. No runtime, native module, or environment modification was made.
+
+The complete local gate passes 194 Slug tests, 16 client tests, six Python checks,
+unrelated themed-consumer builds, deterministic root/subpath website artifacts,
+and expected link failures. Full native-watch integration also passes. Commands:
+
+```sh
+"$SLUG_HOME/target/release/slug" tests/mounts-only.slug
+"$SLUG_HOME/target/release/slug" src/main.slug check --project website
+python3 -B scripts/verify-website.py
+python3 -B tests/check-watch.py
+git diff --check
+```
+
+No commit, push, or deployment was performed; hosted compatibility with the
+workflow's existing pinned release has not been reverified.

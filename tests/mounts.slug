@@ -1,0 +1,179 @@
+val test = import("slug.test")
+val fs = import("slug.io.fs")
+val io = import("ssg.io")
+val site = import("ssg.site")
+val sections = import("ssg.sections")
+val watch = import("ssg.watch")
+val {each} = import("slug.std")
+val {temporaryProject, find} = import("support")
+
+val fixture = fn(root:str, prefix:str = ""):nil {
+    io.write(root + "/site/site.toml", "[site]\nurl='https://example.com$prefix/'\n[features]\nsearch=true\nsitemap=true\n[content]\nmounts=[{path='../docs',prefix='docs',exclude=['internal']}]\n")
+    io.write(root + "/site/content/index.md", "# Marketing\n\n[Documentation](docs/index.md)")
+    io.write(root + "/site/content/docs/index.md", "# Documentation\n\n[Configuration](configuration.md#options)")
+    io.write(root + "/site/content/docs/section.toml", "title='Project documentation'\norder=30\n")
+    io.write(root + "/docs/configuration.md", "# Configuration\n\n## Options\n\n[Home](../index.md) [Other](other.md) ![Diagram](images/diagram.svg)")
+    io.write(root + "/docs/other.md", "# Other\n\n[Landing](index.md)")
+    io.write(root + "/docs/images/diagram.svg", '<svg xmlns="http://www.w3.org/2000/svg"></svg>')
+    io.write(root + "/docs/internal/secret.md", "+++\ninvalid frontmatter\n")
+}
+
+@test
+export val localLandingAndMountedDocumentsShareOneSite = fn() {
+    each(["", "/ssg"], fn(prefix:str) {
+        val root = temporaryProject()
+        defer { fs.removeAll(root) }
+        fixture(root, prefix)
+        val model = site.discover(site.load(root + "/site"))
+        test.assertEqual(len(model.pages), 4)
+        test.assertEqual(model.origins["docs/index.md"], root + "/site/content/docs/index.md")
+        test.assertEqual(model.origins["docs/configuration.md"], root + "/docs/configuration.md")
+        test.assertEqual(model.origins["docs/internal/secret.md"], nil)
+        val planned = site.plan(model)
+        test.assertEqual(fs.stat(root + "/site/dist"), nil)
+        site.write(planned)
+        val docs = io.text(root + "/site/dist/docs/index.html")
+        test.assertTrue(find(docs, 'href="' + prefix + '/docs/configuration/#options"') != nil)
+        val chapter = io.text(root + "/site/dist/docs/configuration/index.html")
+        test.assertTrue(find(chapter, 'href="' + prefix + '/"') != nil)
+        test.assertTrue(find(chapter, 'src="' + prefix + '/docs/images/diagram.svg"') != nil)
+        test.assertTrue(find(io.text(root + "/site/dist/docs/other/index.html"), 'href="' + prefix + '/docs/"') != nil)
+        test.assertEqual(io.text(root + "/site/dist/docs/images/diagram.svg"), io.text(root + "/docs/images/diagram.svg"))
+        test.assertTrue(find(io.text(root + "/site/dist/search.json"), prefix + "/docs/configuration/") != nil)
+        test.assertTrue(find(io.text(root + "/site/dist/sitemap.xml"), "https://example.com$prefix/docs/configuration/") != nil)
+        test.assertEqual(fs.stat(root + "/site/dist/docs/internal"), nil)
+        test.assertEqual(fs.stat(root + "/site/content/docs/configuration.md"), nil)
+    })
+}
+
+@test
+export val duplicateMountedFilesPreserveThePublishedSite = fn() {
+    each(["index.md", "INDEX.md", "section.toml"], fn(file:str) {
+        val root = temporaryProject()
+        defer { fs.removeAll(root) }
+        fixture(root)
+        site.build(root + "/site")
+        val previous = io.text(root + "/site/dist/index.html")
+        io.write(root + "/docs/" + file, "# Conflicting source")
+        val error = test.assertThrows(fn() { site.build(root + "/site") }, "ssg.content")
+        match error { {code: code} => test.assertEqual(code, "SSG-CONTENT-003"); _ => test.fail("expected mount collision context") }
+        test.assertEqual(io.text(root + "/site/dist/index.html"), previous)
+        test.assertEqual(fs.stat(root + "/site/dist.ssg-stage"), nil)
+    })
+}
+
+@test
+export val mountedSectionMetadataAndExactSelections = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    fixture(root)
+    io.write(root + "/docs/chapter/section.toml", "title='Mounted chapter'\n")
+    io.write(root + "/docs/chapter/start.md", "# Start")
+    io.write(root + "/site/site.toml", "[content]\nmounts=[{path='../docs',prefix='docs',include=['chapter']}]\n")
+    // The local landing now references an intentionally excluded document.
+    io.write(root + "/site/content/docs/index.md", "# Documentation\n\n[Start](chapter/start.md)")
+    val model = site.discover(site.load(root + "/site"))
+    test.assertEqual(len(model.pages), 3)
+    test.assertEqual(model.origins["docs/configuration.md"], nil)
+    var found = false
+    each(model.sections, fn(section:sections.Section) {
+        if (section.path == "docs/chapter") {
+            found = true
+            test.assertEqual(section.title, "Mounted chapter")
+            test.assertEqual(section.source, root + "/docs/chapter/section.toml")
+        }
+    })
+    test.assertTrue(found)
+    site.plan(model)
+}
+
+@test
+export val invalidMountConfigurationCannotBroadenPublication = fn() {
+    each([
+        "mounts='docs'", "mounts=[1]", "unknown=true",
+        "mounts=[{path='../docs',prefix='../escape'}]", "mounts=[{path='../docs',prefix='/docs'}]",
+        "mounts=[{path='../docs',prefix='.'}]", "mounts=[{path='../docs',prefix='.private'}]",
+        "mounts=[{path='../docs',prefix='docs',include=['../secret']}]",
+        "mounts=[{path='../docs',prefix='docs',include='all'}]",
+        "mounts=[{path='../missing',prefix='docs'}]", "mounts=[{path='.',prefix='repo'}]",
+        "mounts=[{path='dist/docs',prefix='docs'}]", "mounts=[{path='dist.ssg-stage/docs',prefix='docs'}]",
+        "mounts=[{path='../docs',prefix='docs',surprise=true}]",
+    ], fn(settings:str) {
+        val root = temporaryProject()
+        defer { fs.removeAll(root) }
+        fixture(root)
+        io.write(root + "/site/site.toml", "[content]\n$settings\n")
+        test.assertThrows(fn() { site.load(root + "/site") }, "ssg.config")
+        test.assertEqual(fs.stat(root + "/site/dist"), nil)
+    })
+}
+
+@test
+export val excludedDocumentsAndAssetsRemainUnavailable = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    fixture(root)
+    io.write(root + "/docs/other.md", "# Other\n\n[Secret](internal/secret.md)")
+    test.assertThrows(fn() { site.build(root + "/site") }, "ssg.link")
+    test.assertEqual(fs.stat(root + "/site/dist"), nil)
+    io.write(root + "/docs/other.md", "# Other\n\n[Secret](internal/secret.txt)")
+    io.write(root + "/docs/internal/secret.txt", "not public")
+    test.assertThrows(fn() { site.build(root + "/site") }, "ssg.link")
+}
+
+@test
+export val mountWatchFingerprintsSelectedSourcesAndPrunesOutput = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    fixture(root)
+    val settings = site.load(root + "/site")
+    test.assertEqual(watch.projectRoot(settings), root)
+    test.assertEqual(watch.exclusions(settings), [".git", "site/dist", "site/dist.ssg-stage", "site/dist.ssg-backup", "site/.git"])
+    val before = watch.inputs(settings)
+    site.build(root + "/site")
+    test.assertEqual(watch.inputs(settings), before)
+    io.write(root + "/docs/internal/secret.md", "# Internal edit")
+    test.assertEqual(watch.inputs(settings), before)
+    io.write(root + "/docs/configuration.md", "# Changed")
+    test.assertTrue(watch.inputs(settings) != before)
+}
+
+@test
+export val existingMountedInputsCannotBePublicationWorkspaces = fn() {
+    each(["dist", "dist.ssg-stage", "dist.ssg-backup"], fn(directory:str) {
+        val root = temporaryProject()
+        defer { fs.removeAll(root) }
+        fixture(root)
+        val original = root + "/site/$directory/manual/guide.md"
+        io.write(original, "# Preserve input")
+        io.write(root + "/site/site.toml", "[content]\nmounts=[{path='$directory/manual',prefix='docs'}]\n")
+        val error = test.assertThrows(fn() { site.load(root + "/site") }, "ssg.config")
+        match error { {data: data} => test.assertEqual(data.property, "paths.output"); _ => test.fail("expected overlap diagnostic") }
+        test.assertEqual(io.text(original), "# Preserve input")
+    })
+}
+
+@test
+export val mountedRouteFailuresRetainPhysicalOrigins = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    fixture(root)
+    io.write(root + "/docs/other.md", "+++\nurl='/'\n+++\n# Duplicate home")
+    val error = test.assertThrows(fn() { site.build(root + "/site") }, "ssg.validation")
+    match error {
+        {data: data} => test.assertTrue(data.source == root + "/docs/other.md" || data.related_source == root + "/docs/other.md")
+        _ => test.fail("expected physical collision origin")
+    }
+    test.assertEqual(fs.stat(root + "/site/dist"), nil)
+}
+
+@test
+export val separateMountsNeverOverrideOneAnother = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    fixture(root)
+    io.write(root + "/extra/other.md", "# Conflicting chapter")
+    io.write(root + "/site/site.toml", "[content]\nmounts=[{path='../docs',prefix='docs',exclude=['internal']},{path='../extra',prefix='docs'}]\n")
+    test.assertThrows(fn() { site.discover(site.load(root + "/site")) }, "ssg.content")
+    test.assertEqual(fs.stat(root + "/site/dist"), nil)
+}

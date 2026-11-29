@@ -54,6 +54,10 @@ publishing. Upload only the dist contents to the selected static host; see
 ## Authoring
 
 - content/ contains the homepage, tutorial, authoring guides, and reference.
+- content/docs/index.md owns the project-documentation landing page. The
+  [content] mount in each site config selects public guides directly from ../docs
+  into the same docs/ logical section. No copied documents are needed. Internal
+  plans, briefs, capability audits, and development logs are not selected.
 - templates/ contains the product-specific home layout.
 - assets/ contains the homepage stylesheet and Slug SVG favicon.
 - data/ supplies inert homepage/project values.

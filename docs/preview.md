@@ -96,7 +96,7 @@ filesystem library with watch support, currently macOS only. It does not install
 anything. macOS FSEvents may be unavailable in restricted sandboxes: a
 `cannot monitor the directory` startup error requires resolving host permissions,
 not rebuilding or replacing the runtime. See the
-[capability audit](library-capabilities.md) and [implementation plan](implementation-plan.md).
+[capability audit](https://github.com/sluglang/ssg/blob/master/docs/library-capabilities.md) and [implementation plan](https://github.com/sluglang/ssg/blob/master/docs/implementation-plan.md).
 
 ## Verification
 

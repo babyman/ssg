@@ -210,6 +210,65 @@ def exercise_shared_theme(runner, scratch):
     print("Verified shared-theme native events, asset edits, failure recovery, subscription changes, and shutdown")
 
 
+def exercise_content_mounts(runner, scratch):
+    workspace = scratch / "mounted-workspace"
+    root = workspace / "site"
+    (root / "content/docs").mkdir(parents=True)
+    (root / "content/index.md").write_text("# Marketing\n\n[Docs](docs/index.md)\n")
+    (root / "content/docs/index.md").write_text("# Documentation\n\n[Chapter](chapter.md)\n")
+    manual = workspace / "manual"
+    (manual / "internal").mkdir(parents=True)
+    (manual / "chapter.md").write_text("# Mounted chapter\n")
+    config = "[site]\nurl='https://example.com/ssg/'\n[content]\nmounts=[{path='../manual',prefix='docs',exclude=['internal']}]\n"
+    (root / "site.toml").write_text(config)
+    log = scratch / "content-mounts.log"
+    command = [str(runner), str(REPO / "src/main.slug"), "serve", "--watch", "--project", str(root.relative_to(scratch)), "--port", "0"]
+    with log.open("w") as output:
+        process = subprocess.Popen(command, cwd=scratch, stdout=output, stderr=subprocess.STDOUT)
+        try:
+            found = wait_for(lambda: re.search(r"Preview: http://127\.0\.0\.1:(\d+)/", log.read_text()), process, log)
+            port = int(found[1])
+            chapter = lambda: fetch(port, "/ssg/docs/chapter/")[2]
+            assert b"Mounted chapter" in chapter()
+            assert b"Documentation" in fetch(port, "/ssg/docs/")[2]
+            (manual / "chapter.md").write_text("# Edited mounted chapter\n")
+            wait_for(lambda: b"Edited mounted chapter" in chapter(), process, log)
+            time.sleep(0.6)
+            count = log.read_text().count("Rebuilding...")
+            (manual / "internal/private.md").write_text("# Not published\n")
+            time.sleep(0.7)
+            assert log.read_text().count("Rebuilding...") == count, log.read_text()
+            assert fetch(port, "/ssg/docs/internal/private/")[0] == 404
+            good = chapter()
+            (manual / "index.md").write_text("# Conflicting landing page\n")
+            wait_for(lambda: "SSG-CONTENT-003" in log.read_text(), process, log)
+            assert chapter() == good
+            (manual / "index.md").unlink()
+            (manual / "chapter.md").write_text("# Recovered mounted chapter\n")
+            wait_for(lambda: b"Recovered mounted chapter" in chapter(), process, log)
+            # Expand the common workspace ancestor and establish new exclusions.
+            elsewhere = scratch / "other-manual"
+            elsewhere.mkdir()
+            (elsewhere / "chapter.md").write_text("# Switched content mount\n")
+            (root / "site.toml").write_text(config.replace("../manual", "../../other-manual"))
+            wait_for(lambda: b"Switched content mount" in chapter(), process, log)
+            (elsewhere / "chapter.md").write_text("# New mount event\n")
+            wait_for(lambda: b"New mount event" in chapter(), process, log)
+            time.sleep(0.6)
+            count = log.read_text().count("Rebuilding...")
+            (root / "dist/ignored.txt").write_text("generated output")
+            time.sleep(0.7)
+            assert log.read_text().count("Rebuilding...") == count, log.read_text()
+            process.send_signal(signal.SIGTERM)
+            process.wait(timeout=8)
+            assert process.returncode == 0 and "Preview stopped" in log.read_text(), log.read_text()
+        finally:
+            if process.poll() is None:
+                process.kill()
+                process.wait()
+    print("Verified content-mount events, excluded inputs, duplicate recovery, workspace expansion, output isolation, and shutdown")
+
+
 if __name__ == "__main__":
     if not __debug__:
         raise SystemExit("Run without optimized Python; these checks use assertions")
@@ -226,3 +285,4 @@ if __name__ == "__main__":
         exercise_shutdown(runner, Path(scratch), False)
         exercise_shutdown(runner, Path(scratch), True)
         exercise_shared_theme(runner, Path(scratch))
+        exercise_content_mounts(runner, Path(scratch))

@@ -1,5 +1,12 @@
 # Installed library audit
 
+The content-mount increment needs no new library APIs. It combines sorted
+filesystem inventories with immutable maps of logical names to physical origins,
+then reuses the existing Markdown tree, route validation, and rendering stages.
+Native watch uses a shared workspace subscription for content roots, retaining
+separate external-theme subscriptions where needed. Relative paths retain the
+previously documented cwd/realpath limitations. No library defect was observed.
+
 Audited against the configured release runner at
 `$SLUG_HOME/target/release/slug`; source checkout revision
 `b2f13fd4f496745cefdee757c5c23389a22becd3`.

@@ -59,3 +59,22 @@ export val githubPagesConfigMatchesProductionExceptItsMount = fn() {
     test.assertTrue(find(textFile(plan, "index.html"), 'data-index="/ssg/search.json"') != nil)
     test.assertTrue(find(textFile(plan, "sitemap.xml"), "https://sluglang.github.io/ssg/guides/publishing/") != nil)
 }
+
+@test
+export val realWebsiteMergesLocalDocumentationLandingAndRootGuides = fn() {
+    each(["site.toml", "site-preview.toml", "site-github.toml"], fn(config:str) {
+        val model = site.discover(site.load("website", {config: config}))
+        test.assertEqual(model.origins["docs/index.md"], "website/content/docs/index.md")
+        test.assertEqual(model.origins["docs/configuration.md"], "docs/configuration.md")
+        test.assertEqual(model.origins["docs/slug-development-log.md"], nil)
+        test.assertEqual(model.origins["docs/implementation-plan.md"], nil)
+        test.assertEqual(model.origins["docs/ssg-brief.md"], nil)
+        val plan = site.plan(model)
+        val prefix:str = plan.config.site.base_path
+        test.assertTrue(find(textFile(plan, "docs/index.html"), 'href="' + prefix + '/docs/configuration/"') != nil)
+        test.assertTrue(find(textFile(plan, "docs/configuration/index.html"), 'href="' + prefix + '/docs/themes/"') != nil)
+        test.assertTrue(find(textFile(plan, "search.json"), prefix + "/docs/configuration/") != nil)
+        test.assertTrue(plan.registry.bySource["docs/index.md"] != nil)
+        test.assertTrue(plan.registry.bySource["docs/configuration.md"] != nil)
+    })
+}

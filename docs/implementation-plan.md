@@ -7,7 +7,7 @@ delivery against it; it does not make the entire brief part of the current
 implementation. Checked items have implementation or recorded verification.
 Unchecked items remain work, including acceptance checks.
 
-Current position: milestones 2–4 are complete, with 169 passing Slug tests and 16 passing browser-client tests.
+Current position: milestones 2–4 are complete. The current local gate passes 194 Slug tests and 16 browser-client tests.
 The user resumed GitHub Pages publishing as a POC and selected the complete
 Slug v0.5.0 release. Verification and deployment passed; the POC is live at
 https://sluglang.github.io/ssg/ with HTTPS enforced.
@@ -18,6 +18,16 @@ page rendering uses the typed tree. Source-relative document links and generated
 URL validation and referenced local asset publication are implemented. Heading
 IDs, page-fragment checking, and nested TOCs are implemented. Whole-document
 text/code inspection and opt-in Slug highlighting are also implemented.
+
+Content composition increment:
+
+- [x] Add explicit external content mounts with logical prefixes and exact include/exclude selectors.
+- [x] Merge local landing pages and mounted chapters in one namespace, rejecting duplicate files and file/directory/case conflicts.
+- [x] Preserve physical origins for diagnostics and content-local asset reads.
+- [x] Apply sections, links, navigation, search, and sitemap stages to the merged site.
+- [x] Reject publication/staging/backup overlap with mount roots and retain non-writing check/failure-preservation guarantees.
+- [x] Watch mounted files, ignore excluded-file changes, recover from collisions, and reconfigure workspace subscriptions after mount changes.
+- [x] Dogfood a local website/content/docs/index.md beside 17 mounted public root docs/ guides, with root/subpath artifact checks.
 
 ## How to maintain this plan
 

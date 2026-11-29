@@ -18,9 +18,17 @@ logo. Its configuration selects ../themes/slug-docs directly, with no copied
 website/themes directory or preparation step. Project overrides flow through
 normal template/data/asset resolution. The unrelated examples/themed project
 selects the same shared source and exercises generic defaults at root/subpath
-mounts. Native watch subscribes separately to the shared theme; edits apply
+mounts. Native watch covers the shared theme; edits apply
 without reinstalling a package. Packaging remains an optional distribution
 workflow, implemented in Slug. Python is used by separate verification tooling.
+
+The combined site also mounts 17 public technical guides directly from root
+docs/ under the logical docs/ prefix. website/content/docs/index.md and its local
+section metadata provide the landing page; directories merge without copying
+documents. Duplicate logical files fail instead of overriding one another. The
+configuration uses an explicit public-guide allowlist, so internal briefs, plans,
+capability audits, and development logs remain unpublished. The complete site
+currently contains 33 pages with one navigation tree, search index, and sitemap.
 
 The shared head partial loads themes/slug-docs/assets/code-copy.js for homepage and
 documentation code blocks. The progressive enhancement wraps pre/code blocks
@@ -30,8 +38,7 @@ whitespace, and keeps normal selection when clipboard support is unavailable.
 The client requires browser Clipboard API support and a permitted secure context;
 see the [Clipboard API contract](https://developer.mozilla.org/en-US/docs/Web/API/Clipboard/writeText).
 
-No generator implementation changes were required to build it. Three ordinary
-Slug regression tests now plan the real authored site, ensuring that future
+Slug regression tests plan the real authored and mounted site, ensuring that future
 source/config/template/reference changes continue to pass the public stages.
 An artifact checker additionally covers links and IDs authored in layouts, which
 are outside Markdown's own registry/fragment validation.

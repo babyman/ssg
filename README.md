@@ -14,6 +14,10 @@ See [configuration](docs/configuration.md), [content](docs/content.md),
 [sections](docs/sections.md), [routes](docs/routes.md), and
 [the configured example](examples/configured/site.toml).
 
+[Content mounts](docs/mounts.md) merge selected external documents into the same
+site. A local docs/index.md can provide the landing page while root docs/ supplies
+its chapters, with shared navigation, links, search, and sitemap output.
+
 Custom Mustache layouts and contained partials support distinct page presentations.
 Hierarchical navigation includes contextual flags, breadcrumbs, and section-scoped
 previous/next links. See [templates](docs/templates.md) and [navigation](docs/navigation.md).

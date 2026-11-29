@@ -97,7 +97,7 @@ export val rewrite = fn(document:markdown.Document, page:content.Page, destinati
 
 // Inventory only explicitly referenced, eligible discovered files. No source outside
 // this snapshot can become a published asset, including hidden/excluded inputs.
-export val assets = fn(document:markdown.Document, page:content.Page, root:str, files:list<str>):list<registry.Asset> {
+export val assets = fn(document:markdown.Document, page:content.Page, root:str, files:list<str>, origins:map<str, str> = {}):list<registry.Asset> {
     var found:map<str, registry.Asset> = {}
     val collect = fn(url:str, span:markdown.Span|nil, image:bool):nil {
         val target = classify(url)
@@ -107,7 +107,7 @@ export val assets = fn(document:markdown.Document, page:content.Page, root:str, 
         if (!contains(files, source) || paths.ends(source, ".md") || paths.basename(source) == "section.toml" || paths.basename(source) == "slug.toml") {
             fail(page, url, span, "SSG-LINK-003", "local asset is missing, excluded, or reserved: $source")
         }
-        val origin = fs.join([root, source])
+        val origin = origins[source] ?? fs.join([root, source])
         io.safe(origin)
         val info = fs.stat(origin)
         if (info == nil || info.kind != "file") { fail(page, url, span, "SSG-LINK-003", "expected a regular local asset: $source") }

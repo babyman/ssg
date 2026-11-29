@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Add content mounts that merge external documents with local landing pages,
+  preserving physical origins, relative links/assets, sections, navigation,
+  search, and sitemaps. Reject duplicate logical files and unsafe publication
+  overlaps; support exact include/exclude selectors and native watch updates.
+- Combine the marketing website with 17 public root docs/ guides under /docs/;
+  keep internal plans/devlogs unpublished and verify the resulting 33-page site.
 - Read shared theme directories directly from theme.path, including sibling
   paths, and keep only project additions/overrides in website/. Remove copied
   website/example themes and their automatic preparation step. Watch external

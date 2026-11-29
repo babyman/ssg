@@ -1,0 +1,66 @@
+val fs = import("slug.io.fs")
+val strings = import("slug.string")
+val paths = import("ssg.paths")
+val io = import("ssg.io")
+val configuration = import("ssg.config")
+val {each, any, filter} = import("slug.std")
+
+export type Inventory = {files:list<str>, directories:list<str>, origins:map<str, str>}
+
+export val selected = fn(path:str, mount:configuration.Mount):bool {
+    val matches = fn(selector:str):bool { path == selector || paths.starts(path, selector + "/") }
+    (len(mount.include) == 0 || any(mount.include, matches)) && !any(mount.exclude, matches)
+}
+
+// Merge logical directories, but never silently replace files or case-folded
+// names. Keep physical origins separate from the logical source namespace.
+export val scan = fn(config:configuration.SiteConfig):Inventory {
+    var origins:map<str, str> = {}
+    var entries:map<str, map> = {}
+    var directories:map<str, bool> = {"": true}
+    val add = fn(path:str, kind:str, origin:str):nil {
+        val key = strings.lower(path)
+        val previous = entries[key]
+        if (previous != nil && !(kind == "directory" && previous.kind == "directory" && previous.path == path)) {
+            throw Error {
+                type: "ssg.content", code: "SSG-CONTENT-003", msg: "duplicate or conflicting logical source: $path ($origin and ${previous.origin})",
+                data: {source: origin, related_source: previous.origin, path: path},
+            }
+        }
+        entries = entries + {[key]: {path: path, kind: kind, origin: origin}}
+        if (kind == "directory") { directories = directories + {[path]: true} }
+        else { origins = origins + {[path]: origin} }
+        nil
+    }
+    val folders = fn(path:str, origin:str):nil {
+        var prefix = ""
+        each(strings.split(path, "/"), fn(part:str) {
+            if (part != "") {
+                prefix = if (prefix == "") { part } else { prefix + "/" + part }
+                add(prefix, "directory", origin)
+            }
+        })
+    }
+    val merge = fn(root:str, prefix:str, tree:io.Tree):nil {
+        each(tree.directories, fn(folder:str) {
+            val logical = strings.join(filter([prefix, folder], fn(part:str):bool { part != "" }), "/")
+            if (logical != "") { folders(logical, fs.join([root, folder])) }
+        })
+        each(tree.files, fn(file:str) {
+            val logical = if (prefix == "") { file } else { prefix + "/" + file }
+            val origin = fs.join([root, file])
+            val parent = paths.parent(logical)
+            if (parent != ".") { folders(parent, origin) }
+            add(logical, "file", origin)
+        })
+    }
+    merge(config.content, "", io.scan(config.content, config.excluded))
+    each(config.mounts, fn(mount:configuration.Mount) {
+        val tree = io.scan(mount.root, mount.exclude)
+        merge(mount.root, mount.prefix, {
+            files: filter(tree.files, fn(file:str):bool { selected(file, mount) }),
+            directories: filter(tree.directories, fn(folder:str):bool { selected(folder, mount) }),
+        })
+    })
+    {files: strings.sort(keys(origins)), directories: strings.sort(keys(directories)), origins: origins}
+}

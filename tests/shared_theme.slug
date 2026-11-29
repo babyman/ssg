@@ -95,5 +95,7 @@ export val watchFingerprintsSharedThemeAssetsAndSelectsExternalRoot = fn() {
     val first = watch.inputs(settings)
     io.write(root + "/theme/assets/large.txt", "b" * 1100000)
     test.assertTrue(watch.inputs(settings) != first)
-    test.assertEqual(watch.externalTheme(config.load("website")), "themes/slug-docs")
+    // With sibling content mounts, the workspace subscription also covers the theme.
+    test.assertEqual(watch.projectRoot(config.load("website")), ".")
+    test.assertEqual(watch.externalTheme(config.load("website")), "")
 }

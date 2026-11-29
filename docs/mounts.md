@@ -1,0 +1,78 @@
+# Content mounts
+
+Content mounts bring documents from other local directories into one logical
+site. The normal content root remains the primary source. Mounted files are
+read directly; no copy or symlink is required.
+
+```toml
+[content]
+mounts = [
+    { path = "../docs", prefix = "docs", include = ["configuration.md", "templates.md"] },
+]
+```
+
+`path` resolves from the project root, including when --config selects a nested
+TOML file. `prefix` is a nonempty relative logical directory, without a leading
+slash. A mount can use parent components or an absolute path under the same
+rules as [shared themes](themes.md). All other input/output paths retain their
+existing containment rules. At most 16 mounts are allowed.
+
+## Merge a local landing page with mounted chapters
+
+```text
+website/content/docs/index.md  -> /docs/
+docs/configuration.md          -> /docs/configuration/
+docs/templates.md              -> /docs/templates/
+```
+
+The website's site.toml selects ../docs with prefix docs. Directories merge;
+files do not replace one another. If both sources provide docs/index.md or
+docs/section.toml, discovery fails with SSG-CONTENT-003 before publication.
+Case-only names and file/directory conflicts also fail. Mount order never grants
+override precedence. Explicit page routes still use the existing global
+[collision checks](routes.md).
+
+## Select what is public
+
+`include` and `exclude` accept normalized relative file or directory names.
+Directory selectors include their descendants. Empty or absent include means
+all eligible files; exclude always wins. These are exact selectors, not glob
+patterns. Hidden entries are never discovered. Referenced local assets and
+section.toml files must be selected too. A configured mount explicitly authorizes
+reading that directory; symlinks and unsupported file kinds are rejected during
+the scan, even when a file would not match the include list. Excluded directories
+are pruned before scanning their descendants.
+
+The website uses a public-guide allowlist, keeping implementation plans,
+development logs, and capability audit notes out of the site. An excluded file
+cannot enter the output through a Markdown link or image reference.
+
+## Links, sections, and presentation
+
+Relative document and asset links resolve in the merged logical namespace.
+configuration.md beside a mounted docs/templates.md resolves to
+docs/configuration.md, even if the destination belongs to the local content
+tree. Use ../index.md to reach the site's primary landing page from docs/.
+Links referring to physical checkout paths are not rewritten into unrelated
+mounts; use their logical names or an external repository URL.
+
+Frontmatter, section metadata/defaults, menus, navigation, TOCs, search, and
+sitemaps use the same pipeline for local and mounted pages. Physical filenames
+remain available as diagnostic origins. Content-local assets are read from
+their real source and published at their logical mounted path. They retain the
+existing size, type, and collision limits.
+
+## Watch and publication
+
+Native --watch subscribes to the common workspace ancestor of the project and
+its content mounts, with generated output/staging/backup paths excluded.
+Input reconciliation considers selected mounted files, so edits to excluded
+documents do not trigger publication. Separate external-theme subscriptions
+remain available when needed. Watch refuses to subscribe to the entire
+filesystem solely to span unrelated mount roots; use a shared workspace below
+the filesystem root. Ordinary check/build can still use those roots.
+
+Mounted roots cannot overlap publication, staging, or backup directories.
+Non-writing check and failure-preservation guarantees apply to the complete
+merged site. No file outside the discovered selected inventory can become a
+content-local asset.

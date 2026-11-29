@@ -17,7 +17,8 @@ there are no local downloads, runtime builds, staging, or PATH fallbacks.
 The gate runs shared-theme and installation-file protection tests in Slug,
 then Slug/client/Pages-target tests and deterministic root/subpath checks. Both
 the website and Field Notes consume themes/slug-docs directly; no preparation
-or copied theme is required. The gate checks
+or copied theme is required. Public root docs/ guides are mounted directly beside
+the website's local documentation landing page. The gate checks
 artifacts and expected link failures, then rebuilds website/dist for the proposed
 ssg.sluglang.org canonical root. Run one verifier/build writer at a time.
 
@@ -32,7 +33,7 @@ python3 tests/check-website.py website/dist --base-path /ssg --canonical https:/
 ## Hosted workflow
 
 client.yml runs browser tests on pushes and PRs. website.yml deploys automatically
-when a push to master changes website/**, themes/**, or the reference-theme
+when a push to master changes website/**, docs/**, themes/**, or the reference-theme
 preparation helper. Merging a PR with these changes
 produces that push and runs the same pipeline once. Other branches and changes
 outside these paths do not trigger this workflow. Changes to src/ssg/theme_install.slug

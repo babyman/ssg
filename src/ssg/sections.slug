@@ -47,7 +47,7 @@ export val directory = fn(source:str):str {
 }
 
 // Include ancestors, empty directories, and configured sections without landing pages.
-export val discover = fn(config:configuration.SiteConfig, files:list<str>, folders:list<str> = []):list<Section> {
+export val discover = fn(config:configuration.SiteConfig, files:list<str>, folders:list<str> = [], origins:map<str, str> = {}):list<Section> {
     var directories:map<str, bool> = {"": true}
     val addAncestors = fn(folder:str):nil {
         var prefix = ""
@@ -67,8 +67,8 @@ export val discover = fn(config:configuration.SiteConfig, files:list<str>, folde
     each(files, fn(file:str) { addAncestors(directory(file)) })
     var result:list<Section> = []
     each(strings.sort(keys(directories)), fn(folder:str) {
-        val source = fs.join([config.content, folder, "section.toml"])
         val relative = if (folder == "") { "section.toml" } else { folder + "/section.toml" }
+        val source = origins[relative] ?? fs.join([config.content, folder, "section.toml"])
         val info = fs.stat(source)
         if (info != nil && info.kind != "file") { fail(source, "section.toml", "expected a regular TOML file") }
         val configured = contains(files, relative)

@@ -5,12 +5,33 @@ val preview = import("ssg.preview")
 val io = import("ssg.io")
 val paths = import("ssg.paths")
 val time = import("slug.time")
+val sources = import("ssg.sources")
 val {each} = import("slug.std")
 
+export val projectRoot = fn(settings:config.SiteConfig):str {
+    var root = settings.root
+    each(settings.mounts, fn(mount:config.Mount) {
+        val contains = fn():bool { root == "." || root == "/" || mount.root == root || paths.starts(mount.root, root + "/") }
+        val ascend = fn():nil {
+            if (contains()) { return nil }
+            root = paths.parent(root)
+            // paths.parent is project-relative; retain the absolute filesystem root.
+            if (paths.starts(settings.root, "/") && root == ".") { root = "/" }
+            recur()
+        }
+        ascend()
+    })
+    root
+}
+
 export val exclusions = fn(settings:config.SiteConfig):list<str> {
-    val prefix = if (settings.root == "/") { "/" } else { settings.root + "/" }
-    val output = if (settings.root == ".") { settings.output } else { settings.output[len(prefix):] }
-    [".git", output, output + ".ssg-stage", output + ".ssg-backup"]
+    val root = projectRoot(settings)
+    val prefix = if (root == "/") { "/" } else { root + "/" }
+    val output = if (root == ".") { settings.output } else { settings.output[len(prefix):] }
+    val projectGit = if (root == settings.root) { ".git" } else {
+        (if (root == ".") { settings.root } else { settings.root[len(prefix):] }) + "/.git"
+    }
+    [".git", output, output + ".ssg-stage", output + ".ssg-backup"] + (if (projectGit == ".git") { [] } else { [projectGit] })
 }
 
 // Themes inside the project are covered by its recursive subscription. Shared
@@ -18,8 +39,9 @@ export val exclusions = fn(settings:config.SiteConfig):list<str> {
 export val externalTheme = fn(settings:config.SiteConfig):str {
     if (settings.theme == nil) { return "" }
     val theme = settings.theme.root
-    if (theme == settings.root || paths.starts(theme, settings.root + "/") ||
-        (settings.root == "." && !paths.starts(theme, "/"))) { return "" }
+    val root = projectRoot(settings)
+    if (theme == root || paths.starts(theme, root + "/") || root == "/" ||
+        (root == "." && !paths.starts(theme, "/"))) { return "" }
     theme
 }
 
@@ -36,8 +58,14 @@ export val inputs = fn(settings:config.SiteConfig):map {
         } else { info }}
     }
     record(settings.source)
+    val inventory = sources.scan(settings)
+    state = state + {"<content-directories>": inventory.directories}
+    each(inventory.files, fn(file:str) {
+        val origin = inventory.origins[file]
+        if (origin != nil) { record(origin) }
+    })
     val themeRoots:list<str> = if (settings.theme != nil) { [settings.theme.root] } else { [] }
-    each([settings.content, settings.assets, settings.templates, settings.data] + themeRoots, fn(root:str) {
+    each([settings.assets, settings.templates, settings.data] + themeRoots, fn(root:str) {
         io.safe(root)
         val info = fs.stat(root)
         if (info == nil) { state = state + {[root]: nil} }
@@ -62,8 +90,10 @@ val cancelled = fn(done:chan<str>):bool {
 export val serve = fn(project:str, overrides:map, port:num, stop:chan<str>, ready:fn, report:fn):nil {
     val initial = site.load(project, overrides)
     var watchedOutput = initial.output
+    var watchedRoot = projectRoot(initial)
+    if (watchedRoot == "/" && initial.root != "/") { paths.fail("watch requires a shared workspace ancestor below the filesystem root for content mounts") }
     var watchedTheme = externalTheme(initial)
-    var subscription:fs.Watcher = fs.watch(initial.root, true, exclusions(initial))
+    var subscription:fs.Watcher = fs.watch(watchedRoot, true, exclusions(initial))
     defer { fs.close(subscription) }
     var themeSubscription:fs.Watcher|nil = if (watchedTheme == "") { nil } else { fs.watch(watchedTheme, true) }
     defer { if (themeSubscription != nil) { fs.close(themeSubscription) } }
@@ -73,9 +103,11 @@ export val serve = fn(project:str, overrides:map, port:num, stop:chan<str>, read
     val refresh = fn():config.SiteConfig {
         val settings = site.load(project, overrides)
         val theme = externalTheme(settings)
-        if (settings.output != watchedOutput || theme != watchedTheme) {
+        val root = projectRoot(settings)
+        if (root == "/" && settings.root != "/") { paths.fail("watch requires a shared workspace ancestor below the filesystem root for content mounts") }
+        if (settings.output != watchedOutput || theme != watchedTheme || root != watchedRoot) {
             // Establish the new exclusions before publishing to the new location.
-            val next = fs.watch(settings.root, true, exclusions(settings))
+            val next = fs.watch(root, true, exclusions(settings))
             val openTheme = fn():fs.Watcher|nil {
                 defer onerror(error) { fs.close(next); throw error }
                 if (theme == "") { nil } else { fs.watch(theme, true) }
@@ -87,6 +119,7 @@ export val serve = fn(project:str, overrides:map, port:num, stop:chan<str>, read
             themeSubscription = nextTheme
             themeReady = if (nextTheme != nil) { fs.ready(nextTheme) } else { noTheme }
             watchedOutput = settings.output
+            watchedRoot = root
             watchedTheme = theme
             fs.close(previous)
             if (previousTheme != nil) { fs.close(previousTheme) }

@@ -21,15 +21,16 @@ recursively merging objects. Authored configuration wins over the theme's
 defaults, markdown, and features tables. Site identity and menus belong to the
 project. Themes cannot set project paths or execute build hooks.
 
-Shared paths may contain parent components; all other configured input/output
-paths retain their containment rules. Every existing path component is checked
+Shared paths and explicit [content-mount inputs](mounts.md) may contain parent
+components; standard configured input/output paths retain their containment
+rules. Every existing path component is checked
 for symbolic links, including components before a `..`. Publication, staging,
 and backup directories cannot overlap the theme. Absolute theme paths require
 an absolute --project; relative resolution cannot climb above the working
 directory. Use an absolute --project when referring to a higher ancestor.
 
 Build/check read the source theme directly. Native --watch monitors external
-themes with a separate filesystem subscription, switches subscriptions when a
+themes through the workspace or a separate subscription, switching subscriptions when a
 valid theme selection changes, and keeps the last successful preview on errors.
 
 ## Package contract
@@ -39,7 +40,7 @@ JSON/TOML data/, and optional README.md/LICENSE. Its manifest declares format=1,
 context=1, a lowercase identifier, and a numeric major.minor.patch version.
 Optional defaults.template, markdown.heading_ids/highlight, and features.search
 settings are supported. The selected default layout and all its dependencies
-must exist. See the [reference manifest](../themes/slug-docs/theme.toml).
+must exist. See the [reference manifest](https://github.com/sluglang/ssg/blob/master/themes/slug-docs/theme.toml).
 
 The existing theme check/pack/unpack CLI validates and distributes themes as
 deterministic `.ssg-theme` JSON bundles with hex bytes and SHA-256 file checks.

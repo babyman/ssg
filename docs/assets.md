@@ -5,6 +5,11 @@ assets/<path>. Referenced content-local files are copied at their path relative
 to the content root. All copying preserves exact bytes; no minification, image
 conversion, execution, or recursive CSS/HTML dependency processing occurs.
 
+With [content mounts](mounts.md), these paths are relative to the merged logical
+content namespace. A selected docs/diagram.svg can come from a mounted directory;
+model.origins identifies its physical source, and publication still uses the
+logical docs/diagram.svg destination.
+
 ```text
 content/guide/index.md
 content/guide/diagram.svg     -> dist/guide/diagram.svg

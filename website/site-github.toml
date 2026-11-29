@@ -21,6 +21,7 @@ main = [
     { label = "Get started", page = "getting-started/index.md" },
     { label = "Guides", page = "guides/index.md" },
     { label = "Reference", page = "reference/index.md" },
+    { label = "Documentation", page = "docs/index.md" },
 ]
 footer = [
     { label = "First site", page = "getting-started/first-site.md" },
@@ -35,3 +36,8 @@ explore = [
 
 [theme]
 path = "../themes/slug-docs"
+
+[content]
+mounts = [
+    { path = "../docs", prefix = "docs", include = ["assets.md", "configuration.md", "content.md", "data.md", "deployment.md", "headings.md", "highlighting.md", "links.md", "menus.md", "mounts.md", "navigation.md", "preview.md", "routes.md", "search-sitemaps.md", "sections.md", "templates.md", "themes.md"] },
+]

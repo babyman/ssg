@@ -15,7 +15,10 @@ export type SiteConfig = {
     title:str, site:map, strict:bool, cleanUrls:bool, headingIds:bool, highlight:bool, search:bool, sitemap:bool, drafts:bool, defaultTemplate:str, source:str,
     excluded:list<str>, warnings:list<str>, menus:menus.Definitions,
     theme:themes.Package|nil,
+    mounts:list<Mount>,
 }
+
+export type Mount = {root:str, prefix:str, include:list<str>, exclude:list<str>}
 
 val table = fn(document:map, key:str, source:str):map {
     match document[key] {
@@ -73,12 +76,12 @@ val inside = fn(child:str, parent:str):bool {
     parent == "." || child == parent || paths.starts(child, parent + "/")
 }
 
-// Only explicitly selected theme inputs may leave the project. Other config
+// Only explicitly selected shared inputs may leave the project. Other config
 // paths retain the project-relative/no-parent-traversal contract.
-export val resolveThemePath = fn(root:str, value:str, source:str):str {
-    if (value == "") { diagnostic.config(source, "theme.path", "expected a nonempty local theme path") }
+export val resolveInputPath = fn(root:str, value:str, source:str, property:str):str {
+    if (value == "") { diagnostic.config(source, property, "expected a nonempty local input path") }
     if (paths.starts(value, "/") && !paths.starts(root, "/")) {
-        diagnostic.config(source, "theme.path", "absolute theme paths require an absolute --project path for overlap checks")
+        diagnostic.config(source, property, "absolute input paths require an absolute --project path for overlap checks")
     }
     val absolute = paths.starts(value, "/") || paths.starts(root, "/")
     var parts:list<str> = []
@@ -97,7 +100,7 @@ export val resolveThemePath = fn(root:str, value:str, source:str):str {
             // Inspect before collapsing: link/../theme must not hide a link.
             io.safe(current())
             if (len(parts) == 0) {
-                diagnostic.config(source, "theme.path", "path crosses the working-directory boundary; use an absolute --project or theme path")
+                diagnostic.config(source, property, "path crosses the working-directory boundary; use an absolute --project or input path")
             }
             parts = parts[0:len(parts) - 1]
         } else if (part != "" && part != ".") {
@@ -107,6 +110,10 @@ export val resolveThemePath = fn(root:str, value:str, source:str):str {
         }
     })
     current()
+}
+
+export val resolveThemePath = fn(root:str, value:str, source:str):str {
+    resolveInputPath(root, value, source, "theme.path")
 }
 
 val known = fn(document:map, allowed:list<str>, source:str, prefix:str, strict:bool):list<str> {
@@ -119,6 +126,48 @@ val known = fn(document:map, allowed:list<str>, source:str, prefix:str, strict:b
         }
     })
     warnings
+}
+
+val selections = fn(raw:any|nil, source:str, property:str):list<str> {
+    val values = match raw { nil => []; values:list => values; _ => diagnostic.config(source, property, "expected a list of file/directory paths") }
+    var result:list<str> = []
+    each(values, fn(item:any|nil) {
+        val value = match item { value:str => value; _ => diagnostic.config(source, property, "expected string paths") }
+        val normalized = relative(value, source, property)
+        if (normalized == "." || normalized != value) { diagnostic.config(source, property, "expected normalized relative file/directory paths") }
+        paths.urlPath(value)
+        each(strings.split(value, "/"), fn(part:str) {
+            if (paths.starts(part, ".")) { diagnostic.config(source, property, "hidden paths are not supported") }
+        })
+        if (contains(result, value)) { diagnostic.config(source, property, "duplicate path: $value") }
+        result = result :+ value
+    })
+    result
+}
+
+val mountSettings = fn(raw:map, root:str, source:str):list<Mount> {
+    known(raw, ["mounts"], source, "content.", true)
+    val values = match raw.mounts { nil => []; values:list => values; _ => diagnostic.config(source, "content.mounts", "expected a list of inline tables") }
+    if (len(values) > 16) { diagnostic.config(source, "content.mounts", "at most 16 mounts are supported") }
+    var result:list<Mount> = []
+    each(values, fn(item:any|nil) {
+        val property = "content.mounts[${len(result) + 1}]"
+        val entry = match item { value:map => value; _ => diagnostic.config(source, property, "expected an inline table") }
+        known(entry, ["path", "prefix", "include", "exclude"], source, property + ".", true)
+        val input = resolveInputPath(root, text(entry, "path", "", source, property + "."), source, property + ".path")
+        val prefix = relative(text(entry, "prefix", "", source, property + "."), source, property + ".prefix")
+        if (prefix == ".") { diagnostic.config(source, property + ".prefix", "expected a nonempty logical section path") }
+        paths.urlPath(prefix)
+        each(strings.split(prefix, "/"), fn(part:str) {
+            if (paths.starts(part, ".")) { diagnostic.config(source, property + ".prefix", "hidden prefixes are not supported") }
+        })
+        val info = fs.stat(input)
+        if (info == nil || info.kind != "directory") { diagnostic.config(source, property + ".path", "mount directory not found: $input") }
+        result = result :+ {root: input, prefix: prefix,
+            include: selections(entry.include, source, property + ".include"),
+            exclude: selections(entry.exclude, source, property + ".exclude")}
+    })
+    result
 }
 
 val directory = fn(root:str, relativePath:str, source:str, property:str, required:bool):str {
@@ -173,7 +222,8 @@ export val load = fn(project:str = ".", overrides:map = {}):SiteConfig {
     val build = table(raw, "build", source)
     val fileStrict = boolean(build, "strict", true, source, "build.")
     val strict = boolean(overrides, "strict", fileStrict, "CLI/API")
-    var warnings = known(raw, ["site", "paths", "build", "defaults", "markdown", "features", "menus", "theme"], source, "", strict)
+    var warnings = known(raw, ["site", "paths", "build", "defaults", "markdown", "features", "menus", "theme", "content"], source, "", strict)
+    val mounts = mountSettings(table(raw, "content", source), root, source)
     warnings = warnings + known(build, ["strict", "clean_urls", "drafts"], source, "build.", strict)
     val cleanUrls = boolean(build, "clean_urls", true, source, "build.")
     val fileDrafts = boolean(build, "drafts", false, source, "build.")
@@ -204,6 +254,12 @@ export val load = fn(project:str = ".", overrides:map = {}):SiteConfig {
             val full = paths.normalize(fs.join([root, destination]))
             if (inside(full, themePath) || inside(themePath, full)) { diagnostic.config(outputSource, "paths.output", "publication path overlaps selected theme $themePath") }
         }
+        each(mounts, fn(mount:Mount) {
+            val full = paths.normalize(fs.join([root, destination]))
+            if (inside(full, mount.root) || inside(mount.root, full)) {
+                diagnostic.config(outputSource, "paths.output", "publication path overlaps content mount ${mount.root}")
+            }
+        })
         if (inside(configName, destination)) {
             diagnostic.config(outputSource, "paths.output", "publication path overlaps configuration file $configName")
         }
@@ -262,6 +318,6 @@ export val load = fn(project:str = ".", overrides:map = {}):SiteConfig {
         headingIds: boolean(markdown, "heading_ids", true, source, "markdown."),
         drafts: drafts, defaultTemplate: defaultTemplate,
         excluded: excluded, warnings: warnings, menus: menuConfig.definitions,
-        theme: selectedTheme,
+        theme: selectedTheme, mounts: mounts,
     }
 }
