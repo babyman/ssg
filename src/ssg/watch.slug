@@ -13,6 +13,16 @@ export val exclusions = fn(settings:config.SiteConfig):list<str> {
     [".git", output, output + ".ssg-stage", output + ".ssg-backup"]
 }
 
+// Themes inside the project are covered by its recursive subscription. Shared
+// external themes get their own subscription, without watching a broad ancestor.
+export val externalTheme = fn(settings:config.SiteConfig):str {
+    if (settings.theme == nil) { return "" }
+    val theme = settings.theme.root
+    if (theme == settings.root || paths.starts(theme, settings.root + "/") ||
+        (settings.root == "." && !paths.starts(theme, "/"))) { return "" }
+    theme
+}
+
 // Compare relevant input state on invalidation, including bytes, not just mtimes.
 // Oversized files cannot be consumed by this generator; retain their metadata
 // without imposing a new size restriction on otherwise ignored content files.
@@ -52,17 +62,34 @@ val cancelled = fn(done:chan<str>):bool {
 export val serve = fn(project:str, overrides:map, port:num, stop:chan<str>, ready:fn, report:fn):nil {
     val initial = site.load(project, overrides)
     var watchedOutput = initial.output
+    var watchedTheme = externalTheme(initial)
     var subscription:fs.Watcher = fs.watch(initial.root, true, exclusions(initial))
     defer { fs.close(subscription) }
+    var themeSubscription:fs.Watcher|nil = if (watchedTheme == "") { nil } else { fs.watch(watchedTheme, true) }
+    defer { if (themeSubscription != nil) { fs.close(themeSubscription) } }
+    val noTheme = chan<bool>()
+    defer { close(noTheme) }
+    var themeReady:chan<bool> = if (themeSubscription != nil) { fs.ready(themeSubscription) } else { noTheme }
     val refresh = fn():config.SiteConfig {
         val settings = site.load(project, overrides)
-        if (settings.output != watchedOutput) {
+        val theme = externalTheme(settings)
+        if (settings.output != watchedOutput || theme != watchedTheme) {
             // Establish the new exclusions before publishing to the new location.
             val next = fs.watch(settings.root, true, exclusions(settings))
+            val openTheme = fn():fs.Watcher|nil {
+                defer onerror(error) { fs.close(next); throw error }
+                if (theme == "") { nil } else { fs.watch(theme, true) }
+            }
+            val nextTheme = openTheme()
             val previous = subscription
+            val previousTheme = themeSubscription
             subscription = next
+            themeSubscription = nextTheme
+            themeReady = if (nextTheme != nil) { fs.ready(nextTheme) } else { noTheme }
             watchedOutput = settings.output
+            watchedTheme = theme
             fs.close(previous)
+            if (previousTheme != nil) { fs.close(previousTheme) }
         }
         settings
     }
@@ -108,19 +135,26 @@ export val serve = fn(project:str, overrides:map, port:num, stop:chan<str>, read
             report({kind: "rebuilt", pages: planned.pages, output: current.output, basePath: current.site.base_path})
             nil
         }
-        val drain = fn():bool {
-            match fs.drain(subscription) {
+        val drain = fn(watcher:fs.Watcher):bool {
+            match fs.drain(watcher) {
                 nil => paths.fail("filesystem watch closed unexpectedly; restart preview")
                 batch:fs.WatchBatch => batch.rescan || len(batch.paths) > 0
             }
         }
+        val drainEvent = fn(event:str):bool {
+            if (event == "theme") {
+                if (themeSubscription == nil) { return false }
+                drain(themeSubscription)
+            } else { drain(subscription) }
+        }
         val consume = fn():nil {
             val event = select {
-                recv done /> fn(_) { false }
-                recv fs.ready(subscription) /> fn(_) { true }
+                recv done /> fn(_) { "stop" }
+                recv fs.ready(subscription) /> fn(_) { "project" }
+                recv themeReady /> fn(_) { "theme" }
             }
-            if (!event) { return nil }
-            val dirty = drain()
+            if (event == "stop") { return nil }
+            val dirty = drainEvent(event)
             if (dirty) {
                 val deadline = time.monotonicMs() + 1000
                 val debounce = fn():bool {
@@ -128,12 +162,13 @@ export val serve = fn(project:str, overrides:map, port:num, stop:chan<str>, read
                     if (remaining <= 0) { return true }
                     val event = select {
                         recv done /> fn(_) { "stop" }
-                        recv fs.ready(subscription) /> fn(_) { "event" }
+                        recv fs.ready(subscription) /> fn(_) { "project" }
+                        recv themeReady /> fn(_) { "theme" }
                         after (if (remaining < 150) { remaining } else { 150 }) /> fn(_) { "quiet" }
                     }
                     if (event == "stop") { return false }
                     if (event == "quiet") { return true }
-                    drain()
+                    drainEvent(event)
                     recur()
                 }
                 if (!debounce()) { return nil }

@@ -162,7 +162,7 @@ val mark = fn(nodes:list<Node>, current:content.Page):list<Node> {
         val active = node.source == current.source
         val ancestor = !active && node.kind == "section" &&
             (current.section == node.path || paths.starts(current.section, node.path + "/"))
-        node copy {active: active, ancestor: ancestor, children: mark(node.children, current)}
+        node + {active: active, ancestor: ancestor, children: mark(node.children, current)}
     })
 }
 
@@ -214,7 +214,7 @@ export val context = fn(tree:Tree, current:content.Page):Context {
             description: identity.description, metadata: identity.metadata, order: identity.order,
             source: identity.source, route: identity.route, url: identity.url,
             canonical_url: identity.canonical_url, has_page: identity.has_page,
-            pages: map(group, fn(item:Summary):Summary { item copy {active: item.source == current.source} }),
+            pages: map(group, fn(item:Summary):Summary { item + {active: item.source == current.source} }),
             children: mark(tree.bySection[current.section] ?? [], current),
         },
     }

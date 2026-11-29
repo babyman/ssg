@@ -2,10 +2,10 @@
 title = "Field Notes"
 description = "A small handbook for observing the outdoors."
 language = "en"
-base_path = "/handbook"
+url = "https://example.com/handbook/"
 
 [theme]
-path = "themes/slug-docs"
+path = "../../themes/slug-docs"
 
 [menus]
 main = [{ label = "Handbook", page = "index.md" }]

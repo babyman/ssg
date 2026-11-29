@@ -200,17 +200,18 @@ Acceptance checks:
 - [x] Keep the last successful site after rebuild errors and shut down cleanly.
 - [ ] Add consistent structured diagnostics with codes, source locations, related sources, and suggestions.
 - [ ] Support text/JSON diagnostic formatting and useful build summaries.
-- [ ] Define a versioned theme package contract: manifest/identity/version, compatibility requirements, layouts/partials, static assets, and optional defaults/data.
+- [x] Define a versioned theme package contract: manifest/identity/version, compatibility requirements, layouts/partials, static assets, and optional defaults/data.
 - [x] Audit installed archive/checksum APIs before selecting a distributable package format.
-- [ ] Load explicitly selected local/vendored themes and define project-over-theme override precedence for templates, partials, defaults, and assets.
-- [ ] Include theme inputs in discovery exclusions, validation, output collision checks, and watch invalidation.
+- [x] Load explicitly selected local/vendored themes and define project-over-theme override precedence for templates, partials, defaults, and assets.
+- [x] Include theme inputs in discovery exclusions, validation, output collision checks, and watch invalidation.
 - [ ] Add theme validation and deterministic packaging with bounded, contained file access and useful diagnostics.
-- [ ] Extract the website's presentation into a reusable reference theme with configurable site identity and navigation.
+- [x] Extract the website's presentation into a reusable reference theme with configurable site identity and navigation.
   - [x] Separate reusable theme sources into themes/slug-docs and keep product homepage/data/branding in website.
   - [x] Render generic documentation without product data and round-trip the package independently of its source directory.
   - [x] Add guarded preparation of generated local installations and an unrelated Field Notes consumer fixture.
   - [x] Implement preparation and its filesystem/package tests in Slug, with a small script entrypoint and no Python theme helper.
-  - [ ] Verify complete website and Field Notes builds with a working installed Markdown module.
+  - [x] Verify complete website and Field Notes builds with a working installed Markdown module.
+  - [x] Consume shared source paths directly without copied theme directories; keep only additions/overrides in the website.
 - [ ] Add init without overwriting existing user files.
 - [ ] Integrate theme selection/vendoring with init, retaining a minimal default and preserving existing user files.
 - [ ] Add clean restricted to verified generator-owned output.
@@ -224,17 +225,17 @@ Acceptance checks:
 - [ ] Verify clean refuses unowned output.
 - [ ] Validate CLI exit statuses and machine-readable diagnostics for representative failures.
 - [ ] Initialize a fresh site with the packaged reference theme, then check/build/serve it without the theme author's checkout or machine paths.
-- [ ] Verify theme assets, search, code-copy controls, and project overrides under both root and subpath mounts.
+- [x] Verify theme assets, search, code-copy controls, and project overrides under both root and subpath mounts.
 - [ ] Test invalid/incompatible manifests, missing files, traversal/symlink entries, collisions, and failure preservation before installation/publication.
 - [ ] Verify repeated theme packages are deterministic and a vendored/pinned theme builds without network access or build-time theme scripts.
 - [ ] Verify watch rebuilds for selected theme changes and init refuses to overwrite existing content/configuration.
 
-Theme packaging and initialization are drafted in the working tree, but are not
-verified or ready for publication. The archive audit found SHA-256 and byte/JSON
-encoding APIs, with no archive API; the draft uses a deterministic `.ssg-theme`
-JSON bundle. Verification is blocked by the installed Markdown module failing
-to compile at `markdown.slug:792` (see the development log). Leave implementation
-and acceptance boxes unchecked until the full application checks pass again.
+Shared-theme loading, project overrides, package round-trips, and the complete
+website/Field Notes root/subpath builds are verified locally. The existing
+installation now compiles Markdown after updating the application's removed
+copy syntax to record updates with +. Packaging uses deterministic `.ssg-theme`
+JSON with SHA-256 and byte encoding; no archive API is assumed. Initialization
+and the remaining negative package/CLI acceptance checks still need completion.
 Project overrides win over theme-provided files/defaults, and the resolved build
 continues through the ordinary registry/validation/publication stages. Client-side
 JS/CSS are static theme assets; themes do not execute code during builds.
@@ -336,12 +337,12 @@ template/data/asset edits, new descendants, changes during builds, and output/mo
 reconfiguration. Input reconciliation prevents generated-output feedback, and a
 single coordinator serializes full rebuilds. Native root loss exits nonzero;
 unsupported watch platforms fail explicitly. Browser refresh is manual.
-The user added theme packaging to the DevX scope. Next define the theme manifest,
-file/default/asset resolution contracts and audit distribution APIs, then extract
-the website presentation as a reference package. Implement local theme loading/
-validation and package-aware `init` together so a fresh themed site can check,
-build, and serve. Ownership-checked `clean`, consistent diagnostics, and browser
-live reload follow; incremental caching remains separate.
+Shared-theme resolution and the extracted reference theme now pass the complete
+local gate, including root/subpath consumers and native external-theme watch.
+Next finish negative package/CLI cases and package-aware init acceptance so a
+fresh themed site can check, build, and serve independently. Ownership-checked
+clean, consistent diagnostics, and browser live reload follow; incremental
+caching remains separate.
 
 Keep registry-before-render validation, contained source loading, deterministic
 output, failure preservation, and non-writing check guarantees. Continue logging

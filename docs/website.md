@@ -14,13 +14,13 @@ search, and a content-local starter configuration download.
 
 The reusable presentation source lives in themes/slug-docs, outside website/.
 The website owns its product homepage template, homepage stylesheet/data, and
-logo. The Slug helper `scripts/prepare-reference-theme.slug` packages and unpacks the source into
-an ignored website/themes/slug-docs installation. Project overrides then flow
-through the same template/data/asset resolution as any theme consumer. The
-unrelated examples/themed project exercises generic defaults; end-to-end
-verification remains pending the installed Markdown compilation fix.
-Theme preparation itself is implemented in Slug and runs independently of
-Markdown; Python remains part of the separate website verification tooling.
+logo. Its configuration selects ../themes/slug-docs directly, with no copied
+website/themes directory or preparation step. Project overrides flow through
+normal template/data/asset resolution. The unrelated examples/themed project
+selects the same shared source and exercises generic defaults at root/subpath
+mounts. Native watch subscribes separately to the shared theme; edits apply
+without reinstalling a package. Packaging remains an optional distribution
+workflow, implemented in Slug. Python is used by separate verification tooling.
 
 The shared head partial loads themes/slug-docs/assets/code-copy.js for homepage and
 documentation code blocks. The progressive enhancement wraps pre/code blocks

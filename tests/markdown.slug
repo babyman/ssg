@@ -22,11 +22,11 @@ export val typedRewritesPreserveSourceAndInput = fn() {
     var definition:md.Span|nil = nil
     val updated = md.transform(original, fn(node:md.Node):md.Node {
         match node {
-            heading:md.Node.Heading => heading copy {id: "hello"}
+            heading:md.Node.Heading => heading + {id: "hello"}
             link:md.Node.Link => {
                 linkSpan = link.span
                 definition = link.definition
-                link copy {url: "/guide/?from=home#start"}
+                link + {url: "/guide/?from=home#start"}
             }
             _ => node
         }

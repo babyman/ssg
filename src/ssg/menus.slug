@@ -179,7 +179,7 @@ export val context = fn(resolved:Resolved, currentSource:str, currentUrl:str):Re
         var entries:list<Entry> = []
         each(resolved[menuName] ?? [], fn(entry:Entry) {
             val active = !entry.external && (if (entry.source == "") { entry.path == currentUrl } else { entry.source == currentSource })
-            entries = entries :+ (entry copy {active: active})
+            entries = entries :+ (entry + {active: active})
         })
         result = result + {[menuName]: entries}
     })

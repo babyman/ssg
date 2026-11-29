@@ -18,6 +18,11 @@ host is exposed: preview always binds to `127.0.0.1`.
 
 ## What preview serves
 
+With a selected shared theme, native `--watch` also subscribes to the external
+theme directory. Theme template/data/asset edits rebuild the same site without
+copying or reinstalling files. A valid theme-path change switches the subscription;
+failed rebuilds retain the previous successful preview.
+
 The server captures the exact generated strings/bytes from the successful output
 plan after publication. It serves that snapshot without opening filesystem
 paths in response to requests. Source files, ownership markers, directory listings,

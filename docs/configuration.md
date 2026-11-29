@@ -79,10 +79,26 @@ guide/index.html at /guide/. Routes never derive from titles.
 --project resolves against the process working directory. All other paths,
 including --config and --output, are relative to that project root even
 when the selected TOML file is in a nested directory. Absolute configured
-paths and parent traversal are rejected. Paths use POSIX semantics.
+paths and parent traversal are rejected for these paths. Paths use POSIX semantics.
+
+`[theme] path` explicitly selects a local input and may refer to a sibling theme:
+
+```toml
+[theme]
+path = "../themes/slug-docs"
+```
+
+It resolves relative to the project root, including with nested --config files.
+The theme is read directly; project templates/assets/data take precedence and
+no copied theme is required. Only theme.path allows parent components. Symlink
+components are rejected even before a following `..` is collapsed. With a
+relative --project, parent resolution must remain within the working-directory
+boundary; use an absolute --project to reference ancestors above it. Absolute
+theme paths also require an absolute --project so overlap checks use comparable
+paths. No filesystem cwd/realpath API is assumed. See [themes](themes.md).
 
 Output, staging, and backup locations must not overlap content, assets,
-templates, data, or the selected configuration file. In project-root
+templates, data, the selected theme, or the selected configuration file. In project-root
 content mode, output and its staging/backup directories are explicitly
 excluded from discovery; the same applies to configured asset/template/data
 directories. Existing reserved root directories remain excluded.

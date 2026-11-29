@@ -51,7 +51,7 @@ export val realWebsitePreviewPlansCanonicalSubpathResources = fn() {
 export val githubPagesConfigMatchesProductionExceptItsMount = fn() {
     val normal = site.load("website")
     val github = site.load("website", {config: "site-github.toml"})
-    test.assertEqual(github copy {source: normal.source, site: normal.site}, normal)
+    test.assertEqual(github + {source: normal.source, site: normal.site}, normal)
     test.assertEqual(github.site.base_path, "/ssg")
     test.assertEqual(github.site.url, "https://sluglang.github.io/ssg/")
     val plan = site.plan(site.discover(github))

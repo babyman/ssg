@@ -26,6 +26,13 @@ renames, preserving the contents behind other hard-link names. A richer stat API
 would permit explicit hard-link detection; this is a documented capability gap,
 not evidence of a filesystem-library defect.
 
+Shared-theme resolution uses explicit local paths without copying. The inspected
+filesystem API has no cwd/realpath export, so relative parent resolution remains
+within the working-directory boundary; absolute --project paths support higher
+ancestors. Absolute theme paths require absolute projects to keep overlap checks
+comparable. The current installed runtime also removes copy syntax in favor of
+record updates with +; application call sites and tests now use that syntax.
+
 No runtime rebuilds, installations, native clutch staging, network access,
 or source execution are part of a site build.
 

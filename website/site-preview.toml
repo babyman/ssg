@@ -34,4 +34,4 @@ explore = [
 ]
 
 [theme]
-path = "themes/slug-docs"
+path = "../themes/slug-docs"

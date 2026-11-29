@@ -163,6 +163,53 @@ def exercise_shutdown(runner, scratch, lose_root):
     print("Verified native watch terminal root-loss failure" if lose_root else "Verified native watch SIGTERM during rebuild")
 
 
+def exercise_shared_theme(runner, scratch):
+    root = scratch / "theme-consumer"
+    root.mkdir()
+    (root / "index.md").write_text("# Shared theme\n")
+    for name in ["shared-a", "shared-b"]:
+        theme = scratch / name
+        (theme / "templates").mkdir(parents=True)
+        (theme / "assets").mkdir()
+        (theme / "theme.toml").write_text("format=1\ncontext=1\nname='example'\nversion='1.0.0'\n")
+        (theme / "templates/default.mustache").write_text(name + " {{{page.html}}}")
+        (theme / "assets/example.txt").write_text("original")
+    (root / "site.toml").write_text("[theme]\npath='../shared-a'\n")
+    log = scratch / "shared-theme.log"
+    command = [str(runner), str(REPO / "src/main.slug"), "serve", "--watch", "--project", str(root), "--port", "0"]
+    with log.open("w") as output:
+        process = subprocess.Popen(command, cwd=REPO, stdout=output, stderr=subprocess.STDOUT)
+        try:
+            found = wait_for(lambda: re.search(r"Preview: http://127\.0\.0\.1:(\d+)/", log.read_text()), process, log)
+            port = int(found[1])
+            page = lambda: fetch(port, "/")[2]
+            assert b"shared-a" in page()
+            theme = scratch / "shared-a"
+            (theme / "templates/default.mustache").write_text("Edited theme {{{page.html}}}")
+            wait_for(lambda: b"Edited theme" in page(), process, log)
+            (theme / "assets/example.txt").write_text("updated asset")
+            wait_for(lambda: fetch(port, "/assets/example.txt")[2] == b"updated asset", process, log)
+            good = page()
+            (theme / "templates/default.mustache").write_text("{{> missing}}")
+            wait_for(lambda: "Rebuild failed" in log.read_text(), process, log)
+            assert page() == good
+            (theme / "templates/default.mustache").write_text("Recovered theme {{{page.html}}}")
+            wait_for(lambda: b"Recovered theme" in page(), process, log)
+            (root / "site.toml").write_text("[theme]\npath='../shared-b'\n")
+            wait_for(lambda: b"shared-b" in page(), process, log)
+            (scratch / "shared-b/templates/default.mustache").write_text("Switched subscription {{{page.html}}}")
+            wait_for(lambda: b"Switched subscription" in page(), process, log)
+            process.send_signal(signal.SIGTERM)
+            process.wait(timeout=8)
+            assert process.returncode == 0 and "Preview stopped" in log.read_text(), log.read_text()
+            assert not (root / "themes").exists()
+        finally:
+            if process.poll() is None:
+                process.kill()
+                process.wait()
+    print("Verified shared-theme native events, asset edits, failure recovery, subscription changes, and shutdown")
+
+
 if __name__ == "__main__":
     if not __debug__:
         raise SystemExit("Run without optimized Python; these checks use assertions")
@@ -178,3 +225,4 @@ if __name__ == "__main__":
         exercise(runner, Path(scratch))
         exercise_shutdown(runner, Path(scratch), False)
         exercise_shutdown(runner, Path(scratch), True)
+        exercise_shared_theme(runner, Path(scratch))

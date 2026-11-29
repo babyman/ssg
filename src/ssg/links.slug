@@ -87,8 +87,8 @@ val resolve = fn(url:str, span:markdown.Span|nil, page:content.Page, destination
 export val rewrite = fn(document:markdown.Document, page:content.Page, destinations:registry.Registry, basePath:str = ""):markdown.Document {
     markdown.transform(document, fn(node:markdown.Node):markdown.Node {
         match node {
-            link:markdown.Node.Link => link copy {url: resolve(link.url, link.span, page, destinations, false, basePath)}
-            image:markdown.Node.Image => image copy {url: resolve(image.url, image.span, page, destinations, true, basePath)}
+            link:markdown.Node.Link => link + {url: resolve(link.url, link.span, page, destinations, false, basePath)}
+            image:markdown.Node.Image => image + {url: resolve(image.url, image.span, page, destinations, true, basePath)}
             _ => node
         }
     })

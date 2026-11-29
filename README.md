@@ -34,10 +34,10 @@ use deployed/canonical URLs and exclude hidden/draft pages. The loopback
 Alias paths are reserved but redirect pages are
 not generated yet. Requested unavailable features fail explicitly.
 
-The next DevX work includes versioned theme packages and theme-aware project
-initialization, followed by safe cleanup and richer diagnostics. Themes will
-bundle presentation/assets with project overrides; packaging and initialization
-remain planned features tracked in the implementation checklist.
+Versioned [themes](docs/themes.md) provide shared or vendored layouts, assets,
+and defaults with project overrides. Builds read the selected local theme
+directly; packaging is available for distribution. Theme-aware initialization,
+safe cleanup, and richer diagnostics remain tracked in the implementation checklist.
 
 ## Our own website
 
@@ -46,7 +46,6 @@ authoring guides, and configuration/CLI/library references. The source is in
 website/; the generated artifact is website/dist. Build it from this checkout:
 
 ```sh
-"$SLUG_HOME/target/release/slug" scripts/prepare-reference-theme.slug
 "$SLUG_HOME/target/release/slug" src/main.slug check --project website
 "$SLUG_HOME/target/release/slug" src/main.slug build --project website
 ```
@@ -63,10 +62,10 @@ master, and optional manual verification/deployment.
 
 The reusable documentation theme lives in [themes/slug-docs](themes/slug-docs/README.md).
 Website-specific homepage layouts, product data, and branding stay in website/.
-Preparation packages and installs an ignored local theme copy; re-run it after
-changing the theme source. The [Field Notes example](examples/themed/README.md)
-uses the same theme without website-specific data. This theme integration is
-still a draft pending the installed Markdown compilation fix and full checks.
+The website selects ../themes/slug-docs directly in site.toml; no preparation
+or copied theme is required. The [Field Notes example](examples/themed/README.md)
+selects the same source without website-specific data. Source edits apply on the
+next build, and native watch follows the external theme as well as the project.
 
 ## Run
 

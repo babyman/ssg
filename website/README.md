@@ -7,7 +7,6 @@ JavaScript bundler, or website framework is involved.
 ## Build from the repository root
 
 ```sh
-"$SLUG_HOME/target/release/slug" scripts/prepare-reference-theme.slug
 "$SLUG_HOME/target/release/slug" src/main.slug check --project website
 "$SLUG_HOME/target/release/slug" src/main.slug build --project website
 python3 tests/check-website.py website/dist --canonical https://ssg.sluglang.org/
@@ -59,9 +58,9 @@ publishing. Upload only the dist contents to the selected static host; see
 - assets/ contains the homepage stylesheet and Slug SVG favicon.
 - data/ supplies inert homepage/project values.
 - ../themes/slug-docs/ owns the reusable docs layout, shared partials/styles,
-  generic defaults, and code-copy enhancement. Preparation packages/unpacks it
-  into the ignored themes/slug-docs/ local installation. Re-run preparation after
-  editing the source theme; keep website overrides in templates/assets/data.
+  generic defaults, and code-copy enhancement. site.toml points directly to
+  ../themes/slug-docs; keep website overrides in templates/assets/data.
+  There is no website/themes copy or preparation step.
 - content/reference/starter-site.toml is a referenced content-local download.
 
 Use source-relative .md links in Markdown and logical paths in menus. Layout
@@ -90,9 +89,9 @@ uses the complete v0.5.0 archive; local verification uses the existing installat
 Website changes pushed or merged to master verify and deploy automatically;
 manual verification-only and deployment runs remain available.
 
-The new theme installation workflow remains a draft while the configured
-Markdown module fails compilation. Python/client checks can run independently;
-full theme/site checks and publication have not been verified for this draft.
+Shared-theme root/subpath builds and the complete local verification gate pass
+with the existing installation. Hosted publication of these changes has not
+been run. Native --watch observes both project and shared-theme source edits.
 
 Individual tests remain available:
 

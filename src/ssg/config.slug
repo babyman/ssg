@@ -73,6 +73,42 @@ val inside = fn(child:str, parent:str):bool {
     parent == "." || child == parent || paths.starts(child, parent + "/")
 }
 
+// Only explicitly selected theme inputs may leave the project. Other config
+// paths retain the project-relative/no-parent-traversal contract.
+export val resolveThemePath = fn(root:str, value:str, source:str):str {
+    if (value == "") { diagnostic.config(source, "theme.path", "expected a nonempty local theme path") }
+    if (paths.starts(value, "/") && !paths.starts(root, "/")) {
+        diagnostic.config(source, "theme.path", "absolute theme paths require an absolute --project path for overlap checks")
+    }
+    val absolute = paths.starts(value, "/") || paths.starts(root, "/")
+    var parts:list<str> = []
+    val current = fn():str {
+        val joined = strings.join(parts, "/")
+        if (absolute) { "/" + joined } else if (joined == "") { "." } else { joined }
+    }
+    if (!paths.starts(value, "/")) {
+        each(strings.split(paths.normalize(root), "/"), fn(part:str) {
+            if (part != "" && part != ".") { parts = parts :+ part }
+        })
+    }
+    io.safe(current())
+    each(strings.split(value, "/"), fn(part:str) {
+        if (part == "..") {
+            // Inspect before collapsing: link/../theme must not hide a link.
+            io.safe(current())
+            if (len(parts) == 0) {
+                diagnostic.config(source, "theme.path", "path crosses the working-directory boundary; use an absolute --project or theme path")
+            }
+            parts = parts[0:len(parts) - 1]
+        } else if (part != "" && part != ".") {
+            paths.normalize(part)
+            parts = parts :+ part
+            io.safe(current())
+        }
+    })
+    current()
+}
+
 val known = fn(document:map, allowed:list<str>, source:str, prefix:str, strict:bool):list<str> {
     var warnings:list<str> = []
     // TOML keys are strings. Sorting makes the first diagnostic deterministic.
@@ -131,10 +167,8 @@ export val load = fn(project:str = ".", overrides:map = {}):SiteConfig {
     var raw:map = if (configInfo == nil) { {} } else { parseFile(source) }
     val themeTable = table(raw, "theme", source)
     known(themeTable, ["path"], source, "theme.", true)
-    val themeRelative:str|nil = if (raw.theme == nil) { nil } else {
-        val selected = relative(text(themeTable, "path", "", source, "theme."), source, "theme.path")
-        if (selected == ".") { diagnostic.config(source, "theme.path", "theme must be a separate project-relative directory") }
-        selected
+    val themePath:str|nil = if (raw.theme == nil) { nil } else {
+        resolveThemePath(root, text(themeTable, "path", "", source, "theme."), source)
     }
     val build = table(raw, "build", source)
     val fileStrict = boolean(build, "strict", true, source, "build.")
@@ -160,23 +194,28 @@ export val load = fn(project:str = ".", overrides:map = {}):SiteConfig {
     if (outputRelative == ".") { diagnostic.config(outputSource, "paths.output", "must not be the project root") }
     each([outputRelative, outputRelative + ".ssg-stage", outputRelative + ".ssg-backup"], fn(destination:str) {
         // Root content is the convention-based exception: publication paths are pruned from discovery.
-        val inputs = [assetRelative, templateRelative, dataRelative] + (if (contentRelative == ".") { [] } else { [contentRelative] }) + (if (themeRelative != nil) { [themeRelative] } else { [] })
+        val inputs = [assetRelative, templateRelative, dataRelative] + (if (contentRelative == ".") { [] } else { [contentRelative] })
         each(inputs, fn(input:str) {
             if (inside(destination, input) || inside(input, destination)) {
                 diagnostic.config(outputSource, "paths.output", "publication path $destination overlaps input $input")
             }
         })
+        if (themePath != nil) {
+            val full = paths.normalize(fs.join([root, destination]))
+            if (inside(full, themePath) || inside(themePath, full)) { diagnostic.config(outputSource, "paths.output", "publication path overlaps selected theme $themePath") }
+        }
         if (inside(configName, destination)) {
             diagnostic.config(outputSource, "paths.output", "publication path overlaps configuration file $configName")
         }
     })
 
-    val selectedTheme:themes.Package|nil = if (themeRelative == nil) { nil } else {
+    val selectedTheme:themes.Package|nil = if (themePath == nil) { nil } else {
         each([assetRelative, templateRelative, dataRelative] + (if (contentRelative == ".") { [] } else { [contentRelative] }), fn(input:str) {
-            if (inside(themeRelative, input) || inside(input, themeRelative)) { diagnostic.config(source, "theme.path", "theme overlaps input $input") }
+            val full = paths.normalize(fs.join([root, input]))
+            if (inside(themePath, full) || inside(full, themePath)) { diagnostic.config(source, "theme.path", "theme overlaps input $input") }
         })
-        if (inside(configName, themeRelative)) { diagnostic.config(source, "theme.path", "theme overlaps the site configuration") }
-        themes.load(paths.normalize(fs.join([root, themeRelative])))
+        if (inside(source, themePath)) { diagnostic.config(source, "theme.path", "theme overlaps the site configuration") }
+        themes.load(themePath)
     }
     if (selectedTheme != nil) {
         each(["defaults", "markdown", "features"], fn(key:str) {
@@ -207,7 +246,9 @@ export val load = fn(project:str = ".", overrides:map = {}):SiteConfig {
     val reserved = ["dist", "dist.ssg-stage", "dist.ssg-backup", "assets", "templates", "data", "themes", "src", "tests", "docs", "slug-lang", "clutch", "target", "examples", "resources"]
     val excluded = if (contentRelative == ".") {
         reserved + [outputRelative, outputRelative + ".ssg-stage", outputRelative + ".ssg-backup",
-            assetRelative, templateRelative, dataRelative, configName] + (if (themeRelative != nil) { [themeRelative] } else { [] })
+            assetRelative, templateRelative, dataRelative, configName] + (if (themePath != nil && inside(themePath, root)) {
+                [if (root == ".") { themePath } else { themePath[len(root) + 1:] }]
+            } else { [] })
     } else { [] }
     {
         root: root, source: source,

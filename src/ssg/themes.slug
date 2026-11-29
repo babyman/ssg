@@ -221,5 +221,5 @@ export val unpack = fn(bundle:str, destination:str):Package {
     val package = load(stage)
     fs.rename(stage, output)
     published = true
-    package copy {root: output}
+    package + {root: output}
 }

@@ -14,9 +14,10 @@ python3 scripts/verify-website.py
 This requires the existing full Slug installation, absolute SLUG_HOME, Node, and
 Python 3 without optimization. It invokes only $SLUG_HOME/target/release/slug;
 there are no local downloads, runtime builds, staging, or PATH fallbacks.
-The gate first runs Slug tests for installation-file protection and packages/unpacks the
-reference theme from themes/slug-docs into the ignored website/themes/slug-docs
-directory, then runs Slug/client/Pages-target tests, checks deterministic root/subpath
+The gate runs shared-theme and installation-file protection tests in Slug,
+then Slug/client/Pages-target tests and deterministic root/subpath checks. Both
+the website and Field Notes consume themes/slug-docs directly; no preparation
+or copied theme is required. The gate checks
 artifacts and expected link failures, then rebuilds website/dist for the proposed
 ssg.sluglang.org canonical root. Run one verifier/build writer at a time.
 

@@ -1,0 +1,99 @@
+val test = import("slug.test")
+val fs = import("slug.io.fs")
+val config = import("ssg.config")
+val site = import("ssg.site")
+val watch = import("ssg.watch")
+val io = import("ssg.io")
+val {each} = import("slug.std")
+val {temporaryProject, find} = import("support")
+
+val fixture = fn(root:str):nil {
+    io.write(root + "/project/content/index.md", "# Example")
+    io.write(root + "/project/site.toml", "[theme]\npath = '../theme'\n")
+    io.write(root + "/theme/theme.toml", "format=1\ncontext=1\nname='example'\nversion='1.0.0'\n")
+    io.write(root + "/theme/templates/default.mustache", '{{> heading}}<main>{{{page.html}}}</main>{{data.info.label}}')
+    io.write(root + "/theme/templates/partials/heading.mustache", '<header>Theme</header>')
+    io.write(root + "/theme/data/info.json", '{"label":"Theme data"}')
+    io.write(root + "/theme/assets/style.css", 'theme styles')
+}
+
+@test
+export val siblingThemeBuildsWithoutInstallingACopy = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    fixture(root)
+    val settings = site.load(root + "/project")
+    val selected = settings.theme
+    if (selected == nil) { throw Error {type: "test.failure", msg: "expected selected theme"} }
+    test.assertEqual(selected.root, root + "/theme")
+    site.build(root + "/project")
+    test.assertTrue(find(io.text(root + "/project/dist/index.html"), '<header>Theme</header>') != nil)
+    test.assertTrue(find(io.text(root + "/project/dist/index.html"), 'Theme data') != nil)
+    test.assertEqual(io.text(root + "/project/dist/assets/style.css"), "theme styles")
+    test.assertEqual(fs.stat(root + "/project/themes"), nil)
+    io.write(root + "/theme/templates/partials/heading.mustache", '<header>Edited source</header>')
+    site.build(root + "/project")
+    test.assertTrue(find(io.text(root + "/project/dist/index.html"), 'Edited source') != nil)
+}
+
+@test
+export val projectFilesOverrideSharedThemeByName = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    fixture(root)
+    io.write(root + "/project/templates/partials/heading.mustache", '<header>Project</header>')
+    io.write(root + "/project/data/info.json", '{"label":"Project data"}')
+    io.write(root + "/project/assets/style.css", 'project styles')
+    site.build(root + "/project")
+    val html = io.text(root + "/project/dist/index.html")
+    test.assertTrue(find(html, '<header>Project</header>') != nil)
+    test.assertTrue(find(html, 'Project data') != nil)
+    test.assertEqual(find(html, 'Theme data'), nil)
+    test.assertEqual(io.text(root + "/project/dist/assets/style.css"), "project styles")
+    io.write(root + "/project/templates/default.mustache", 'Project layout {{> heading}}')
+    site.build(root + "/project")
+    test.assertEqual(io.text(root + "/project/dist/index.html"), 'Project layout <header>Project</header>')
+}
+
+@test
+export val themePathResolutionKeepsOtherPathsContained = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    fixture(root)
+    test.assertEqual(config.resolveThemePath("website", "../themes/slug-docs", "test"), "themes/slug-docs")
+    test.assertEqual(config.resolveThemePath(root + "/project", "../theme", "test"), root + "/theme")
+    test.assertEqual(config.resolveThemePath(root + "/project", root + "/theme", "test"), root + "/theme")
+    test.assertThrows(fn() { config.resolveThemePath(".", "../theme", "test") }, "ssg.config")
+    test.assertThrows(fn() { config.resolveThemePath("website", root + "/theme", "test") }, "ssg.config")
+    each(["content", "assets", "templates", "data", "output"], fn(property:str) {
+        io.write(root + "/project/site.toml", "[paths]\n$property = '../theme'\n")
+        test.assertThrows(fn() { config.load(root + "/project") }, "ssg.config")
+    })
+}
+
+@test
+export val selectedThemesCannotOverlapPublicationOrOtherInputs = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    fixture(root)
+    each(["dist/theme", "dist.ssg-stage/theme", "dist.ssg-backup/theme", "assets/theme", "content/theme", ".", ".."], fn(path:str) {
+        io.write(root + "/project/site.toml", "[theme]\npath = '$path'\n")
+        test.assertThrows(fn() { config.load(root + "/project") }, "ssg.config")
+    })
+    io.write(root + "/project/site.toml", "[theme]\npath = '${root}/project/dist/theme'\n")
+    test.assertThrows(fn() { config.load(root + "/project") }, "ssg.config")
+}
+
+@test
+export val watchFingerprintsSharedThemeAssetsAndSelectsExternalRoot = fn() {
+    val root = temporaryProject()
+    defer { fs.removeAll(root) }
+    fixture(root)
+    io.write(root + "/theme/assets/large.txt", "a" * 1100000)
+    val settings = config.load(root + "/project")
+    test.assertEqual(watch.externalTheme(settings), root + "/theme")
+    val first = watch.inputs(settings)
+    io.write(root + "/theme/assets/large.txt", "b" * 1100000)
+    test.assertTrue(watch.inputs(settings) != first)
+    test.assertEqual(watch.externalTheme(config.load("website")), "themes/slug-docs")
+}

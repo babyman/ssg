@@ -169,7 +169,7 @@ export val registryRejectsForgedPageOutput = fn() {
     defer { fs.removeAll(root) }
     io.write(root + "/content/index.md", "# Home")
     val page = site.discover(site.load(root)).pages[0]
-    test.assertThrows(fn() { registry.build([page copy {output: "../escape"}], []) }, "ssg.validation")
-    test.assertThrows(fn() { registry.build([page copy {route: "//external/"}], []) }, "ssg.validation")
+    test.assertThrows(fn() { registry.build([page + {output: "../escape"}], []) }, "ssg.validation")
+    test.assertThrows(fn() { registry.build([page + {route: "//external/"}], []) }, "ssg.validation")
     test.assertThrows(fn() { registry.validateOutputs([{path: "../escape"}]) }, "ssg.validation")
 }

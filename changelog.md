@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Read shared theme directories directly from theme.path, including sibling
+  paths, and keep only project additions/overrides in website/. Remove copied
+  website/example themes and their automatic preparation step. Watch external
+  theme edits and theme-selection changes. Update record-update syntax for the
+  installed runtime and verify complete root/subpath builds locally.
 - Replace Python reference-theme preparation and its mocked tests with an
   importable Slug installer, a Slug script, and real filesystem/package tests.
   Preserve ownership receipts, local-edit protection, staged replacement, and

@@ -6,7 +6,20 @@ order = 40
 
 # Your layout, familiar templates.
 
-SSG supplies a built-in presentation, but a custom Mustache layout can replace it. This website uses its own home and documentation layouts, shared partials, and stylesheet.
+SSG supplies a built-in presentation, and custom Mustache layouts or a shared theme can replace it. This website reads its documentation theme directly from a sibling directory and keeps its own homepage and branding overrides.
+
+## Select a shared theme
+
+Point to a theme directory from your project's site.toml:
+
+```toml
+[theme]
+path = "../themes/slug-docs"
+```
+
+The path resolves relative to the project root. Builds read the theme directly; no copy or preparation step is required. Keep project additions and overrides in `templates/`, `assets/`, and `data/`. Matching layouts, partials, and asset files take precedence over the theme. Project data replaces whole matching top-level keys.
+
+Theme paths may refer to sibling directories; content and output paths retain their containment rules. Use an absolute project path when referring to ancestors above the working directory. Native `serve --watch` follows external theme changes as well as your project's files.
 
 ## Select a layout
 

@@ -7,13 +7,11 @@ portability fixture for the theme's generic defaults.
 From the repository root, with the configured existing Slug installation:
 
 ```sh
-"$SLUG_HOME/target/release/slug" scripts/prepare-reference-theme.slug --project examples/themed
 "$SLUG_HOME/target/release/slug" src/main.slug check --project examples/themed
 "$SLUG_HOME/target/release/slug" src/main.slug build --project examples/themed
 "$SLUG_HOME/target/release/slug" src/main.slug build --project examples/themed --config site-subpath.toml
 ```
 
-The installed `themes/slug-docs` copy and `dist` are generated and ignored.
-Preparation packages/unpacks the reusable source from `themes/slug-docs`.
-The theme/config implementation remains a draft until the installed Markdown
-module compiles again and the end-to-end acceptance checks pass.
+site.toml selects ../../themes/slug-docs directly. No local theme copy or
+preparation step is required; only dist is generated. The complete website
+verifier checks this unrelated consumer at both root and /handbook mounts.

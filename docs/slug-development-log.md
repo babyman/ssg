@@ -1997,3 +1997,81 @@ theme tests, then exits 1 in the full Slug suite: 13 tests pass with 19 discover
 errors from the same installed Markdown type_mismatch at markdown.slug:792.
 This separates working theme preparation from the unchanged installation
 blocker. No replacement runtime, staging, commit, or deployment was performed.
+
+## Consume shared themes directly, keeping only project overrides — 2026-11-28
+
+The user clarified that site.toml should select the shared source directly and
+the website should retain only its additions/overrides. Replaced website theme
+paths with ../themes/slug-docs and Field Notes paths with ../../themes/slug-docs.
+Removed the generated theme trees and receipts after checking their hashes
+against their installation receipts; no edited or unowned files were removed.
+The verifier no longer runs preparation. The Slug installer remains available
+as an optional vendoring/distribution workflow, independent of ordinary builds.
+
+Configuration now allows explicit sibling/absolute theme inputs while retaining
+the existing restrictions on content/assets/templates/data/output/config paths.
+Theme paths resolve from the project root, including nested --config files.
+Existing path components are inspected before collapsing parent components, so
+link/../theme cannot bypass link rejection. Theme/output/staging/backup overlaps
+and overlaps with other authored inputs/configuration are rejected. In-project
+themes are excluded from root discovery. Project layouts, partials, data, and
+matching asset paths continue to take precedence.
+
+Library suggestion / documented limitation: slug.io.fs has no working-directory
+or realpath function among the inspected exports. Relative project/theme path
+resolution is lexical and cannot climb above its working-directory boundary;
+an absolute --project permits references to higher ancestors. Absolute theme
+paths require an absolute --project for comparable overlap checks. Expected
+future capability: a current-directory path API to canonicalize both roots
+without reading a potentially stale PWD environment variable. Actual behavior
+is an intentionally explicit alternative using the installed APIs. Status:
+documented in configuration/themes guides; no invented API or runtime change.
+
+Native watch now maintains a separate subscription for external themes instead
+of watching their potentially broad common ancestor. It switches subscriptions
+when the valid theme selection changes, debounces both streams, fingerprints
+theme bytes, and retains the last successful snapshot on validation errors.
+The live macOS checks verify external template/asset edits, invalid-template
+recovery, changing the selected theme, further edits to the new theme, and clean
+SIGTERM. Existing burst/recovery/output-exclusion/shutdown/root-loss checks pass.
+The initial sandboxed watch run failed with native.io errno 5 (cannot monitor
+directory); the approved run outside the sandbox passed. This is a host access
+constraint, not evidence of a library defect.
+
+An installation change surfaced during validation: the configured runner now
+rejects the copy operator with the diagnostic that record updates use +. Updated
+the existing source/test record-update sites to the specified syntax.
+The earlier installed Markdown compilation blocker no longer reproduces with
+this installation. No compiler, module, or native library was downloaded,
+modified, rebuilt, or substituted by this work. The copied slug-lang guide's
+copy examples now differ from the installed runtime; the upstream package was
+left unchanged as required. Status: application compatibility fixed and verified.
+
+Also found an application fixture defect: Field Notes' subpath config set
+site.base_path even though that field is generator-owned. Reproduction: its
+check command failed with SSG-CONFIG-001. Replaced it with site.url set to
+https://example.com/handbook/, which correctly derives /handbook. Root/subpath
+checks now pass. This was previously hidden behind the installation blocker.
+
+Five new Slug tests cover copy-free sibling builds and source edits, project
+overrides, theme-only parent resolution, overlap validation, and >1 MiB asset
+fingerprints/external-watch selection. A native CLI probe confirms symlink
+components fail before parent collapse and create no output. The complete gate
+passes 184 Slug tests, 16 client tests, six Python checks, Field Notes root/subpath
+builds, deterministic 15-page website builds, and negative link checks. No
+website/themes or examples/themed/themes directory is recreated. Hosted release
+compatibility/deployment was not rerun; CI still pins its existing v0.5.0 release.
+
+Commands:
+
+```sh
+"$SLUG_HOME/target/release/slug" tests/themes-only.slug
+"$SLUG_HOME/target/release/slug" src/main.slug check --project website
+"$SLUG_HOME/target/release/slug" src/main.slug check --project examples/themed
+python3 -B scripts/verify-website.py
+python3 -B tests/check-watch.py
+git diff --check
+```
+
+All final checks pass; native watch requires the approved host execution noted
+above. No commit, push, or deployment was performed.

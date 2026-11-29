@@ -23,38 +23,24 @@ Copy controls are progressive browser assets; no theme code runs during builds.
 
 ## Consume the theme
 
-The source of truth is this directory, outside `website/`. In this repository:
-
-```sh
-"$SLUG_HOME/target/release/slug" scripts/prepare-reference-theme.slug
-"$SLUG_HOME/target/release/slug" scripts/prepare-reference-theme.slug --project examples/themed
-```
-
-The Slug preparation helper calls the generator's package/unpack functions
-directly using the existing installation, then installs a generated local copy
-at `<project>/themes/slug-docs`. It refuses to replace unowned or locally edited
-copies. Re-run after editing this source theme; direct edits to the installed
-copy are not the authoring workflow. Installation is a development step and
-does not happen while the site generator loads a site. Run one writer at a time.
-The logic is importable as `ssg.theme_install.prepare(project, source)`, and the
-script only parses arguments and reports its result. For absolute project paths,
-pass an absolute `--source` too. No Python installation is needed to prepare a theme.
-
-The installer hashes existing files and checks the ownership receipt before
-replacement, rejects symbolic links, and preserves incomplete workspaces for
-manual recovery. Existing files are never edited in place. The installed Slug
-filesystem API cannot identify hard links; they are read and replaced by name,
-rather than rejected by link count.
-
-The package/config/init implementation is still a draft; full verification is
-currently blocked by the installed Markdown module's compilation failure.
-
-Projects select the installed copy explicitly:
+The website consumes this shared directory directly. Its site.toml contains:
 
 ```toml
 [theme]
-path = "themes/slug-docs"
+path = "../themes/slug-docs"
 ```
+
+Paths resolve relative to the project root, including when --config selects a
+nested configuration file. The Field Notes example uses ../../themes/slug-docs.
+No installation, copied theme, or preparation command is required. Builds read
+these sources; native watch monitors external theme changes too. The website's
+own templates/assets/data contain only its additions and overrides.
+
+For a self-contained distribution, a theme may instead be unpacked into a local
+project directory and selected there. The optional Slug preparation helper and
+ssg.theme_install.prepare still support vendoring the reference theme with
+ownership receipts and local-edit protection. This is independent of normal
+builds and is not used by the website. No theme code executes during builds.
 
 Project layouts/partials and matching asset files override theme files. Project
 data replaces whole top-level keys; overriding `data/theme.toml` therefore means

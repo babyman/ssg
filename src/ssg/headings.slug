@@ -51,7 +51,7 @@ val append = fn(tree:list<Node>, entry:Node):list<Node> {
     if (len(tree) == 0 || tree[-1].level >= entry.level) { return tree :+ entry }
     val parent = tree[-1]
     val children = append(parent.children, entry)
-    tree[0:len(tree) - 1] :+ (parent copy {children: children})
+    tree[0:len(tree) - 1] :+ (parent + {children: children})
 }
 
 export val prepare = fn(document:md.Document, enabled:bool = true):Prepared {
@@ -74,7 +74,7 @@ export val prepare = fn(document:md.Document, enabled:bool = true):Prepared {
                 val entry:Node = {title: title, level: h.level, id: id, url: url(id), children: []}
                 val tree = append(toc, entry)
                 toc = tree
-                h copy {id: id}
+                h + {id: id}
             }
             _ => node
         }
